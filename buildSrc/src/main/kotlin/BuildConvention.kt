@@ -5,6 +5,7 @@ import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.dependencies
 import org.gradle.internal.extensions.core.extra
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
 class BuildConvention : Plugin<Project> {
     override fun apply(target: Project) {
@@ -22,6 +23,16 @@ class BuildConvention : Plugin<Project> {
             version = "0.3.4"
 
             pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
+
+            // Pin the JVM toolchain explicitly so every module targets the same bytecode
+            // version regardless of the ambient JDK a given `./gradlew` invocation happens to
+            // pick up (IDE run config, ad-hoc shell, a different machine, ...). Without this,
+            // published artifacts silently capture whatever JDK compiled them, and a consumer
+            // built under a different ambient JDK fails dependency resolution with a
+            // "compatible with JVM runtime version N" mismatch.
+            extensions.configure(KotlinJvmProjectExtension::class.java) {
+                jvmToolchain(17)
+            }
 
             dependencies {
                 "implementation"("org.jetbrains.kotlin:kotlin-stdlib")
@@ -43,8 +54,5 @@ class BuildConvention : Plugin<Project> {
             val testTask = tasks.getByName("test") as Test
             testTask.useJUnitPlatform()
         }
-
-        //target.dependencies.add("testImplementation", kotlin("test"))
-        //target.kotlin.jvmToolchain(17)
     }
 }

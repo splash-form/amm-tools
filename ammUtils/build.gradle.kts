@@ -1,6 +1,6 @@
 plugins {
-    // Apply the shared build logic from a convention plugin.
-    // The shared code is located in `buildSrc/src/main/kotlin/kotlin-jvm.gradle.kts`.
+    // Apply the shared build logic (JVM toolchain, common dependencies) from the
+    // convention.build-convention plugin in buildSrc/src/main/kotlin/BuildConvention.kt.
     kotlin("jvm")
     id("convention.build-convention")
     id("kotlin-publish")
