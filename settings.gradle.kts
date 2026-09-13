@@ -5,8 +5,13 @@
 
 dependencyResolutionManagement {
     // Use Maven Central as the default repository (where Gradle will download dependencies) in all subprojects.
+    // mavenLocal() is needed because this build includes grammar-tools (see includeBuild below):
+    // this repository list governs dependency resolution for the whole composite, including
+    // grammar-tools' own external dependency on org.splashform:bmmUtils (published from bmm-tools
+    // via `./gradlew :bmmUtils:publishToMavenLocal`), which its own settings.gradle.kts repos don't reach.
     @Suppress("UnstableApiUsage")
     repositories {
+        mavenLocal()
         mavenCentral()
     }
 }
@@ -17,6 +22,12 @@ plugins {
 }
 
 //rootProject.name = "amm-tools"
+
+// grammar-core and elParser are shared with bmm-tools via the sibling grammar-tools repo,
+// pulled in as an included build so `libGrammars`/implementation dependency substitution on
+// "org.splashform:grammar-core" / "org.splashform:elParser" resolves to real projects.
+includeBuild("../grammar-tools")
+
 include(":ammParser")
 include(":ammModel")
 include(":ammUtils")

@@ -23,10 +23,13 @@ val libGrammars by configurations.creating {
 }
 
 dependencies {
+    // grammar-core and elParser come from the included grammar-tools build (see settings.gradle.kts)
+    libGrammars("org.splashform:grammar-core:0.1.0")
+    libGrammars("org.splashform:elParser:0.1.0")
+
+    implementation("org.splashform:elParser:0.1.0")
     implementation(project(":ammModel"))
     implementation(project(":ammUtils"))
-
-    //testImplementation(project(":testFixtures"))
 
     antlr("org.antlr:antlr4:$antlrVersion")
     antlr("com.strumenta:antlr-kotlin-target:$antlrKotlinVersion")
