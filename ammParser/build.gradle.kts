@@ -23,7 +23,8 @@ val libGrammars by configurations.creating {
 }
 
 dependencies {
-    // grammar-core and elParser come from the included grammar-tools build (see settings.gradle.kts)
+    // grammar-core, elParser, and testFixtures come from the included grammar-tools build
+    // (see settings.gradle.kts)
     libGrammars("org.splashform:grammar-core:0.1.0")
     libGrammars("org.splashform:elParser:0.1.0")
 
@@ -36,6 +37,7 @@ dependencies {
 
     implementation("com.strumenta:antlr-kotlin-runtime:${antlrKotlinVersion}")
     testImplementation(kotlin("test"))
+    testImplementation("org.splashform:testFixtures:0.1.0")
 }
 
 val syncLibGrammars by tasks.registering(Sync::class) {

@@ -33,30 +33,29 @@ This repo pulls `grammar-tools` in as a Gradle **composite build**:
 includeBuild("../grammar-tools")
 ```
 
-`ammParser/build.gradle.kts` then references `grammar-core` and `elParser` by coordinate rather
-than `project()` (they aren't modules of this build):
+`ammParser/build.gradle.kts` then references `grammar-core`, `elParser`, and `testFixtures` by
+coordinate rather than `project()` (they aren't modules of this build):
 
 ```kotlin
 libGrammars("org.splashform:grammar-core:0.1.0")
 libGrammars("org.splashform:elParser:0.1.0")
 implementation("org.splashform:elParser:0.1.0")
+testImplementation("org.splashform:testFixtures:0.1.0")  // ReaderTestUtil, for reader tests
 ```
 
 Gradle substitutes these with the real projects from the included build because the group/name
 match — the version string is required syntactically but is not what drives substitution, so it
 does not need to be bumped in lockstep with `grammar-tools`' actual version.
 
-**Important:** because this build includes `grammar-tools`, this repo's
-`dependencyResolutionManagement.repositories` (in `settings.gradle.kts`) governs dependency
-resolution for the *whole* composite — including `elParser`'s own dependency on
-`org.splashform:bmmUtils`, published from `bmm-tools`. That's why `mavenLocal()` is listed ahead of
-`mavenCentral()` there: run `./gradlew :bmmUtils:publishToMavenLocal` from `bmm-tools` at least
-once (and again whenever `bmmUtils` changes) before building this repo.
+This is resolved entirely **at source level**: `elParser`'s own dependency on `grammarUtils`, and
+`testFixtures`' own dependency on `elParser`, are plain `project()` references inside
+`grammar-tools` (all three live in that repo together), so no `mavenLocal()` entry or
+publish-to-mavenLocal step is needed for any of it to build.
 
-To work on `grammar-core`/`elParser` source itself, edit the sibling `../grammar-tools` checkout
-directly — changes are picked up immediately here via the included build, no publish step needed
-for local iteration. `grammar-tools` is an independent git repo; push changes there directly to
-share them with `bmm-tools` or CI.
+To work on `grammar-core`/`elParser`/`testFixtures` source itself, edit the sibling
+`../grammar-tools` checkout directly — changes are picked up immediately here via the included
+build, no publish step needed for local iteration. `grammar-tools` is an independent git repo;
+push changes there directly to share them with `bmm-tools` or CI.
 
 This is the same wiring `bmm-tools` uses to consume `grammar-tools` — see its `CLAUDE.md` for the
 fuller rationale (it originally owned these modules before they were extracted).
