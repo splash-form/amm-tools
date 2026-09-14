@@ -11,7 +11,6 @@ class BuildConvention : Plugin<Project> {
     override fun apply(target: Project) {
 
         val slf4jVersion = target.extra["slf4jVersion"]
-        val reflectionsVersion = target.extra["reflectionsVersion"]
         val jUnitVersion = target.extra["jUnitVersion"]
         val commonsIoVersion = target.extra["commonsIoVersion"]
         val kotlinSerializationJsonVersion = target.extra["kotlinSerializationJsonVersion"]
@@ -41,7 +40,6 @@ class BuildConvention : Plugin<Project> {
                 "api"("org.slf4j:slf4j-api:$slf4jVersion")
                 "implementation"("org.slf4j:slf4j-simple:$slf4jVersion")
 
-                "implementation"("org.reflections:reflections:$reflectionsVersion")
                 "implementation"("commons-io:commons-io:$commonsIoVersion")
 
                 // Make the IntelliJ Platform Gradle Plugin available to convention plugins
