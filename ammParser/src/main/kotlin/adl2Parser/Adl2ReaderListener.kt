@@ -6,6 +6,7 @@ import elReader.ElSimpleListener
 import org.antlr.v4.kotlinruntime.ParserRuleContext
 import org.antlr.v4.kotlinruntime.tree.ErrorNode
 import org.antlr.v4.kotlinruntime.tree.TerminalNode
+import org.splashform.adl2Parser.BelReader
 import org.splashform.adl2Parser.OdinReader
 import org.splashform.ammParser.generated.Adl2Parser
 import org.splashform.ammParser.generated.Adl2ParserBaseListener
@@ -27,21 +28,23 @@ public class Adl2ReaderListener(
 
     private val odinReader: OdinReader = OdinReader(logging, keepAntlrErrors)
     private val cadl2Reader: Cadl2Reader = Cadl2Reader(logging, keepAntlrErrors)
-    private val elReader: ElReader = ElReader(logging, keepAntlrErrors)
+    private val elReader: BelReader = BelReader(logging, keepAntlrErrors)
 
     private val lineOffset: Int = lineOffset
 
     /**
      * Error collectors for each part of the parse
      */
-    val languageErrors: ANTLRParserErrors = ANTLRParserErrors()
-    val descriptionErrors: ANTLRParserErrors = ANTLRParserErrors()
-    val definitionErrors: ANTLRParserErrors = ANTLRParserErrors()
-    val rulesErrors: ANTLRParserErrors = ANTLRParserErrors()
-    val terminologyErrors: ANTLRParserErrors = ANTLRParserErrors()
-    val rmOverlayErrors: ANTLRParserErrors = ANTLRParserErrors()
-    val annotationsErrors: ANTLRParserErrors = ANTLRParserErrors()
-    val componentTerminologiesErrors: ANTLRParserErrors = ANTLRParserErrors()
+    val errorTrackers: MutableMap<String, ANTLRParserErrors> = mutableMapOf(
+        Adl2ReaderDefinitions.LANGUAGE_SECTION_NAME to ANTLRParserErrors(),
+        Adl2ReaderDefinitions.DESCRIPTION_SECTION_NAME to ANTLRParserErrors(),
+        Adl2ReaderDefinitions.DEFINITION_SECTION_NAME to ANTLRParserErrors(),
+        Adl2ReaderDefinitions.RULES_SECTION_NAME to ANTLRParserErrors(),
+        Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME to ANTLRParserErrors(),
+        Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME to ANTLRParserErrors(),
+        Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME to ANTLRParserErrors(),
+        Adl2ReaderDefinitions.COMPONENT_TERMINOLOGIES_SECTION_NAME to ANTLRParserErrors()
+    )
 
 
     /**
@@ -176,7 +179,7 @@ public class Adl2ReaderListener(
             ctx.LANGUAGE_HEADER().symbol.line,
             OdinSimpleListener()
         )
-        languageErrors.appendMessages(odinReader.errors)
+        errorTrackers[Adl2ReaderDefinitions.LANGUAGE_SECTION_NAME]!!.appendMessages(odinReader.errors)
     }
 
     /**
@@ -194,7 +197,7 @@ public class Adl2ReaderListener(
             ctx.DESCRIPTION_HEADER().symbol.line,
             OdinSimpleListener()
         )
-        descriptionErrors.appendMessages(odinReader.errors)
+        errorTrackers[Adl2ReaderDefinitions.DESCRIPTION_SECTION_NAME]!!.appendMessages(odinReader.errors)
     }
 
     /**
@@ -212,7 +215,7 @@ public class Adl2ReaderListener(
             ctx.DEFINITION_HEADER().symbol.line,
             Cadl2SimpleListener()
         )
-        definitionErrors.appendMessages(cadl2Reader.errors)
+        errorTrackers[Adl2ReaderDefinitions.DEFINITION_SECTION_NAME]!!.appendMessages(cadl2Reader.errors)
     }
 
     /**
@@ -230,8 +233,7 @@ public class Adl2ReaderListener(
             ctx.RULES_HEADER().symbol.line,
             ElSimpleListener()
         )
-        rulesErrors.appendMessages(elReader.errors)
-
+        errorTrackers[Adl2ReaderDefinitions.RULES_SECTION_NAME]!!.appendMessages(elReader.errors)
     }
 
     /**
@@ -249,7 +251,7 @@ public class Adl2ReaderListener(
             ctx.RM_OVERLAY_HEADER().symbol.line,
             OdinSimpleListener()
         )
-        rmOverlayErrors.appendMessages(odinReader.errors)
+        errorTrackers[Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME]!!.appendMessages(odinReader.errors)
     }
 
     /**
@@ -267,7 +269,7 @@ public class Adl2ReaderListener(
             ctx.TERMINOLOGY_HEADER().symbol.line,
             OdinSimpleListener()
         )
-        terminologyErrors.appendMessages(odinReader.errors)
+        errorTrackers[Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME]!!.appendMessages(odinReader.errors)
     }
 
     /**
@@ -285,7 +287,7 @@ public class Adl2ReaderListener(
             ctx.ANNOTATIONS_HEADER().symbol.line,
             OdinSimpleListener()
         )
-        annotationsErrors.appendMessages(odinReader.errors)
+        errorTrackers[Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME]!!.appendMessages(odinReader.errors)
 
     }
 
@@ -304,7 +306,7 @@ public class Adl2ReaderListener(
             ctx.COMPONENT_TERMINOLOGIES_HEADER().symbol.line,
             OdinSimpleListener()
         )
-        componentTerminologiesErrors.appendMessages(odinReader.errors)
+        errorTrackers[Adl2ReaderDefinitions.COMPONENT_TERMINOLOGIES_SECTION_NAME]!!.appendMessages(odinReader.errors)
     }
 
     /**

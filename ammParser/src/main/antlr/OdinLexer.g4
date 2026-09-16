@@ -21,5 +21,6 @@ WS       : [ \t\r]+     -> channel(HIDDEN) ;
 
 // ---------- URIs for use in ODIN ---------
 ODIN_URI: URI;
+SYM_LIST_CONTINUE: '...';
 
 

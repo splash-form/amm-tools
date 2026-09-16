@@ -30,7 +30,7 @@ odinObjectBlock :
 
 // TODO: naked URIs are allowed only in this context; future versions of ODIN will
 // only allow them as quoted Strings
-odinObjectValueBlock : rmTypeSpec? '<' ( primitiveObject | odinAttrVal+ | odinKeyedObject+ | ODIN_URI )? '>' ;
+odinObjectValueBlock : rmTypeSpec? '<' ( primitiveObject (',' SYM_LIST_CONTINUE)? | odinAttrVal+ | odinKeyedObject+ | ODIN_URI )? '>' ;
 rmTypeSpec : '(' rmTypeId ')' ;
 
 odinKeyedObject : odinKeySpec '=' odinObjectBlock ;
@@ -47,3 +47,11 @@ odinPathSegment: '/' LC_ID odinKeySpec? ;
 
 // ---------------- model identifiers --------------
 rmTypeId : UC_ID ( '<' rmTypeId ( ',' rmTypeId )* '>' )? ;
+
+//
+// The following are legacy versions of the modern EL-based versions in  PrimitiveTypesLexer
+//
+primitiveObject :
+      primitiveValues
+    | primitiveInterval
+    ;

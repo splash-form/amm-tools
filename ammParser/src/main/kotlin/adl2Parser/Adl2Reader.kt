@@ -1,5 +1,6 @@
 package org.splashform.adl2Parser
 
+import adl2Parser.Adl2ReaderListener
 import org.antlr.v4.kotlinruntime.*
 import org.antlr.v4.kotlinruntime.tree.ParseTreeListener
 import org.antlr.v4.kotlinruntime.tree.ParseTreeWalker
@@ -32,5 +33,11 @@ class Adl2Reader(logging: Boolean, keepAntlrErrors: Boolean) :
             val walker = ParseTreeWalker()
             walker.walk(listener, adlObjectCtx)
         }
+
+        // concatenate the errors from the subordinate Archetype sections to the tope-level error tracker
+        if (listener is Adl2ReaderListener)
+            listener.errorTrackers.forEach { key, errs ->
+                errors.appendMessages(errs)
+            }
     }
 }
