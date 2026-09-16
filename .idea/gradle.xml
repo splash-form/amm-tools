@@ -17,6 +17,8 @@
                   <project path="$PROJECT_DIR$/../grammar-tools" />
                   <project path="$PROJECT_DIR$/../grammar-tools/elParser" />
                   <project path="$PROJECT_DIR$/../grammar-tools/grammar-core" />
+                  <project path="$PROJECT_DIR$/../grammar-tools/grammarUtils" />
+                  <project path="$PROJECT_DIR$/../grammar-tools/testFixtures" />
                 </projects>
               </build>
               <build path="$PROJECT_DIR$/../grammar-tools/buildSrc" name="buildSrc">
@@ -41,6 +43,8 @@
             <option value="$PROJECT_DIR$/../grammar-tools/buildSrc" />
             <option value="$PROJECT_DIR$/../grammar-tools/elParser" />
             <option value="$PROJECT_DIR$/../grammar-tools/grammar-core" />
+            <option value="$PROJECT_DIR$/../grammar-tools/grammarUtils" />
+            <option value="$PROJECT_DIR$/../grammar-tools/testFixtures" />
           </set>
         </option>
       </GradleProjectSettings>
