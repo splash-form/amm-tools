@@ -1,4 +1,5 @@
 import com.strumenta.antlrkotlin.gradle.AntlrKotlinTask
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.internal.extensions.core.extra
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -57,6 +58,15 @@ tasks {
 val generateKotlinGrammarSource = tasks.register<AntlrKotlinTask>("generateKotlinGrammarSource") {
     dependsOn("cleanGenerateKotlinGrammarSource")
     dependsOn(syncLibGrammars)
+
+    // dependsOn only orders execution; AntlrKotlinTask's own `arguments` (which carries the
+    // -lib path) is a plain @Input string list, so without this explicit declaration Gradle's
+    // up-to-date/build-cache check never notices when antlr-lib's *contents* (synced from the
+    // grammar-tools included build) change, and can wrongly reuse a stale or incomplete cache
+    // entry.
+    inputs.dir(layout.buildDirectory.dir("antlr-lib"))
+        .withPropertyName("antlrLibGrammars")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 
     source = fileTree(layout.projectDirectory.dir("src/main/antlr")) {
         include("**/*.g4")
