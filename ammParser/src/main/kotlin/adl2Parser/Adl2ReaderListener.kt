@@ -20,7 +20,7 @@ import org.splashform.elParser.elReader.ElReader
  * the relevant syntax readers on the sub-parts, to generate q full AMM in memory representation
  * of an archetype.
  */
-public class Adl2ReaderListener(
+class Adl2ReaderListener(
     logging: Boolean,
     keepAntlrErrors: Boolean,
     lineOffset: Int
@@ -32,19 +32,23 @@ public class Adl2ReaderListener(
 
     private val lineOffset: Int = lineOffset
 
+    fun reset() {
+        errorTrackers = mutableMapOf(
+            Adl2ReaderDefinitions.LANGUAGE_SECTION_NAME to ANTLRParserErrors(),
+            Adl2ReaderDefinitions.DESCRIPTION_SECTION_NAME to ANTLRParserErrors(),
+            Adl2ReaderDefinitions.DEFINITION_SECTION_NAME to ANTLRParserErrors(),
+            Adl2ReaderDefinitions.RULES_SECTION_NAME to ANTLRParserErrors(),
+            Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME to ANTLRParserErrors(),
+            Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME to ANTLRParserErrors(),
+            Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME to ANTLRParserErrors(),
+            Adl2ReaderDefinitions.COMPONENT_TERMINOLOGIES_SECTION_NAME to ANTLRParserErrors()
+        )
+    }
+
     /**
      * Error collectors for each part of the parse
      */
-    val errorTrackers: MutableMap<String, ANTLRParserErrors> = mutableMapOf(
-        Adl2ReaderDefinitions.LANGUAGE_SECTION_NAME to ANTLRParserErrors(),
-        Adl2ReaderDefinitions.DESCRIPTION_SECTION_NAME to ANTLRParserErrors(),
-        Adl2ReaderDefinitions.DEFINITION_SECTION_NAME to ANTLRParserErrors(),
-        Adl2ReaderDefinitions.RULES_SECTION_NAME to ANTLRParserErrors(),
-        Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME to ANTLRParserErrors(),
-        Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME to ANTLRParserErrors(),
-        Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME to ANTLRParserErrors(),
-        Adl2ReaderDefinitions.COMPONENT_TERMINOLOGIES_SECTION_NAME to ANTLRParserErrors()
-    )
+    var errorTrackers: MutableMap<String, ANTLRParserErrors> = mutableMapOf()
 
 
     /**

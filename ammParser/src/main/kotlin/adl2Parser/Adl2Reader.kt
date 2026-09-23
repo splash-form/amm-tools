@@ -22,6 +22,10 @@ class Adl2Reader(logging: Boolean, keepAntlrErrors: Boolean) :
     }
 
     override fun doParse(lineOffset: Int, listener: ParseTreeListener) {
+        // clear the errors in the listener
+        if (listener is Adl2ReaderListener)
+            listener.reset()
+
         // The following gives us a parse tree of the Adl2 grammar, which uses a modal lexer
         // to find all the subordinate syntax (i.e. cADl, ODIN, EL) chunks and keep them as
         // text blocks
