@@ -262,9 +262,7 @@ definition
 					}
 					ELEMENT[id14] matches {	-- Multimedia
 						value matches {
-							DV_MULTIMEDIA[id97] matches {
-								media_type 
-							}
+							DV_MULTIMEDIA[id97]
 						}
 					}
 				}

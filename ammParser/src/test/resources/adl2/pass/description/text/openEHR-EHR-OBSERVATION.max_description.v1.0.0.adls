@@ -54,9 +54,7 @@ description
 
 
 definition
-	OBSERVATION[id1] matches {	-- most minimal
-		data 
-	}
+	OBSERVATION[id1]
 
 terminology
 	term_definitions = <

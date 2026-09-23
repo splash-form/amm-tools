@@ -40,9 +40,7 @@ And another">
 
 
 definition
-	ENTRY[id1] matches {	-- most minimal sdfasdjb adsnfsadf s dns cshdisdh;sidoew dfhswdisdh sd swdf
-		element_attr 
-	}
+	ENTRY[id1]
 
 terminology
 	term_definitions = <
