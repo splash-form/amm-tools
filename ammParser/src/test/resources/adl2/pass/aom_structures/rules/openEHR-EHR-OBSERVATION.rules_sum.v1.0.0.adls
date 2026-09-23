@@ -171,7 +171,12 @@ definition
 	}
 
 rules
-	score_sum: /data[id3]/events[id4]/data[id2]/items[id26]/value[id44]/magnitude = /data[id3]/events[id4]/data[id2]/items[id6]/value[id40]/value + /data[id3]/events[id4]/data[id2]/items[id10]/value[id39]/value + /data[id3]/events[id4]/data[id2]/items[id14]/value[id41]/value + /data[id3]/events[id4]/data[id2]/items[id18]/value[id42]/value + /data[id3]/events[id4]/data[id2]/items[id22]/value[id43]/value
+	score_sum: /data[id3]/events[id4]/data[id2]/items[id26]/value[id44]/magnitude =
+	    /data[id3]/events[id4]/data[id2]/items[id6]/value[id40]/value +
+	    /data[id3]/events[id4]/data[id2]/items[id10]/value[id39]/value +
+	    /data[id3]/events[id4]/data[id2]/items[id14]/value[id41]/value +
+	    /data[id3]/events[id4]/data[id2]/items[id18]/value[id42]/value +
+	    /data[id3]/events[id4]/data[id2]/items[id22]/value[id43]/value;
 
 terminology
 	term_definitions = <

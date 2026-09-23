@@ -202,8 +202,8 @@ definition
 	}
 
 rules
-	mean_arterial_pressure: /data[id2]/events[id7]/data[id4]/items[id1007]/value/magnitude = /data[id2]/events[id7]/data[id4]/items[id6]/value/magnitude + 0.33 * (/data[id2]/events[id7]/data[id4]/items[id5]/value/magnitude - /data[id2]/events[id7]/data[id4]/items[id6]/value/magnitude)
-	pulse_pressure: /data[id2]/events[id7]/data[id4]/items[id1008]/value/magnitude = /data[id2]/events[id7]/data[id4]/items[id5]/value/magnitude - /data[id2]/events[id7]/data[id4]/items[id6]/value/magnitude
+	mean_arterial_pressure: /data[id2]/events[id7]/data[id4]/items[id1007]/value/magnitude = /data[id2]/events[id7]/data[id4]/items[id6]/value/magnitude + 0.33 * (/data[id2]/events[id7]/data[id4]/items[id5]/value/magnitude - /data[id2]/events[id7]/data[id4]/items[id6]/value/magnitude);
+	pulse_pressure: /data[id2]/events[id7]/data[id4]/items[id1008]/value/magnitude = /data[id2]/events[id7]/data[id4]/items[id5]/value/magnitude - /data[id2]/events[id7]/data[id4]/items[id6]/value/magnitude;
 
 terminology
 	term_definitions = <

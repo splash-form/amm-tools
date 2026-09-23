@@ -54,7 +54,7 @@ definition
 	}
 
 rules
-        /data[id2]/items[id3]/items[id6]/value/value matches {false} implies exists /data[id2]/items[id3]/items[id4]
+        /data[id2]/items[id3]/items[id6]/value/value matches {false} implies exists /data[id2]/items[id3]/items[id4];
 
 terminology
 	term_definitions = <
