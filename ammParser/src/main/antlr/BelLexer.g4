@@ -9,7 +9,7 @@
 //
 
 lexer grammar BelLexer;
-import Cadl2PrimitiveConstraintsLexer, SymbolsLexer, GeneralIdsLexer;
+import Cadl2PrimitiveConstraintsLexer, AdlPathLexer, SymbolsLexer, GeneralIdsLexer;
 
 channels {
     COMMENT
