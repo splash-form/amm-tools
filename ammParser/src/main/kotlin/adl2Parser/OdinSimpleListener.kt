@@ -627,12 +627,12 @@ public open class OdinSimpleListener : OdinParserBaseListener() {
     /**
      * The default implementation does nothing.
      */
-    override fun enterTermCodeListValue(ctx: OdinParser.TermCodeListValueContext) {}
+    override fun enterTermCodeValues(ctx: OdinParser.TermCodeValuesContext) {}
 
     /**
      * The default implementation does nothing.
      */
-    override fun exitTermCodeListValue(ctx: OdinParser.TermCodeListValueContext) {}
+    override fun exitTermCodeValues(ctx: OdinParser.TermCodeValuesContext) {}
 
     /**
      * The default implementation does nothing.
