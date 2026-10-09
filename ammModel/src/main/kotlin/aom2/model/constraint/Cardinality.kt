@@ -37,15 +37,12 @@ class Cardinality(
         }
     }
 
-    var interval: MultiplicityInterval = interval
-        private set
+    val interval: MultiplicityInterval = interval
 
     /** Default status is: ordered, not unique, i.e. a list. */
     var isOrdered: Boolean = isOrdered
-        private set
 
     var isUnique: Boolean = isUnique
-        private set
 
     val upper: Int get() = interval.upper
     val lower: Int get() = interval.lower
@@ -60,14 +57,6 @@ class Cardinality(
 
     /** True if upper limit is greater than one, including unbounded. */
     val isMultiple: Boolean get() = interval.isMultiple
-
-    fun setUnordered() {
-        isOrdered = false
-    }
-
-    fun setUnique() {
-        isUnique = true
-    }
 
     /** True if this cardinality contains [other]. */
     fun contains(other: Cardinality): Boolean = interval.contains(other.interval)

@@ -20,7 +20,6 @@ abstract class OgItem protected constructor(nodeId: String) : OgVisitable, Compa
 
     /** Content of this node. */
     var contentItem: OgVisitable? = null
-        private set
 
     /** Parent node, or null if this is a root node. */
     var parent: OgNode<*>? = null
@@ -67,10 +66,6 @@ abstract class OgItem protected constructor(nodeId: String) : OgVisitable, Compa
         val oldId = nodeId
         nodeId = newNodeId
         parent?.replaceNodeId(oldId, newNodeId)
-    }
-
-    fun setContent(item: OgVisitable) {
-        contentItem = item
     }
 
     override fun enterSubtree(visitor: Any, depth: Int) {
@@ -122,7 +117,7 @@ abstract class OgItem protected constructor(nodeId: String) : OgVisitable, Compa
                 if (i < chain.size) {
                     val objNode = chain[i]
                     if (objNode.isAddressable) {
-                        pathItem.setObjectId(objNode.nodeId)
+                        pathItem.objectId = objNode.nodeId
                     }
                     i++
                 }

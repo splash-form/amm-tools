@@ -20,7 +20,7 @@ class ArchetypeSlot(rmTypeName: String, private val slotObjectId: String) : CObj
     init {
         require(rmTypeName.isNotEmpty()) { "Rm_type_name_valid" }
         require(slotObjectId.isNotEmpty()) { "Object_id_valid" }
-        setRmTypeName(rmTypeName)
+        this.rmTypeName = rmTypeName
     }
 
     override fun createDefaultRepresentation(): OgItem = OgObjectLeaf(slotObjectId)
@@ -51,7 +51,6 @@ class ArchetypeSlot(rmTypeName: String, private val slotObjectId: String) : CObj
      * archetypes or at runtime. Default false, i.e. unless explicitly set, slots remain open.
      */
     var isClosed: Boolean = false
-        private set
 
     /** True if this node is a subset, i.e. a redefinition, of [other]. False if they are the same or don't correspond. */
     fun isSubsetOf(other: ArchetypeSlot): Boolean = other.anyAllowed // FIXME: the non-any-allowed case is not yet implemented
@@ -74,10 +73,6 @@ class ArchetypeSlot(rmTypeName: String, private val slotObjectId: String) : CObj
         excludes.addAll(assertions)
     }
 
-    fun setClosed() {
-        isClosed = true
-    }
-
     /**
      * Apply any differences from [other] to this object node, including node_id, overridden
      * rm_type_name, occurrences and [isClosed]. This node is assumed to be in a flat archetype.
@@ -87,8 +82,8 @@ class ArchetypeSlot(rmTypeName: String, private val slotObjectId: String) : CObj
     internal override fun overlayDifferential(other: CObject) {
         super.overlayDifferential(other)
         if (other is ArchetypeSlot && other.isClosed) {
-            setClosed()
-            setSpecialisationStatusRedefined()
+            isClosed = true
+            specialisationStatus = SpecialisationStatus.REDEFINED
         }
     }
 

@@ -21,7 +21,6 @@ class MultiplicityInterval(
         private set
 
     var upperUnbounded: Boolean = upperUnbounded
-        private set
 
     companion object {
         private const val RANGE_MARKER = ".."
@@ -97,10 +96,6 @@ class MultiplicityInterval(
         require(newUpper >= 0) { "Upper_valid" }
         upper = newUpper
         upperUnbounded = false
-    }
-
-    fun setUpperUnbounded() {
-        upperUnbounded = true
     }
 
     /** Mutate this interval into the outer interval of it and [other]. */

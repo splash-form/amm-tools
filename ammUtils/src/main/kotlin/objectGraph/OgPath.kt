@@ -37,14 +37,12 @@ class OgPath(
 
     /** True if this path is relative to the root of the hierarchical structure. */
     var isAbsolute: Boolean = isAbsolute
-        private set
 
     /**
      * True if this path is a pattern which may apply anywhere from the reference point down.
      * Corresponds to Xpath '//' paths.
      */
     var isMovable: Boolean = isMovable
-        private set
 
     /**
      * True if this path refers to a node which is the last addressable node in a chain (not
@@ -222,16 +220,6 @@ class OgPath(
     fun compressPath(path: String) {
         require(path.isNotEmpty()) { "Path_valid" }
         items.first().setCompressedAttr(path)
-    }
-
-    // -------- Status Setting --------
-
-    fun setAbsolute() {
-        isAbsolute = true
-    }
-
-    fun setMovable() {
-        isMovable = true
     }
 
     // -------- Output --------

@@ -18,7 +18,7 @@ abstract class CPrimitiveObject protected constructor(
 
     init {
         require(nodeId == Adl2TermCodeTools.PRIMITIVE_NODE_ID || Adl2TermCodeTools.isValidIdCode(nodeId)) { "Object_id_valid" }
-        setRmTypeName(rmTypeName)
+        this.rmTypeName = rmTypeName
     }
 
     private val initialNodeId: String = nodeId
@@ -35,7 +35,7 @@ abstract class CPrimitiveObject protected constructor(
     val matchPath: String
         get() {
             val p = ogPath
-            p.last().clearObjectId()
+            p.last().objectId = ""
             return p.asString()
         }
 

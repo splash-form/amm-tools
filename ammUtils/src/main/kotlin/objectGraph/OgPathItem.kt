@@ -29,10 +29,8 @@ class OgPathItem(
 
     /** Id of the object of this path segment, for attributes with cardinality > 1. */
     var objectId: String = objectId
-        private set
 
-    var isFeatureCall: Boolean = isFeatureCall
-        private set
+    val isFeatureCall: Boolean = isFeatureCall
 
     init {
         require(attrName.isNotEmpty()) { "Attr_name_valid" }
@@ -46,14 +44,6 @@ class OgPathItem(
     /** True if this path segment is compressed, i.e. its attrName contains a path separator. */
     val isCompressed: Boolean
         get() = attrName.contains(OgDefinitions.SEGMENT_SEPARATOR)
-
-    fun clearObjectId() {
-        objectId = ""
-    }
-
-    fun setObjectId(anObjectId: String) {
-        objectId = anObjectId
-    }
 
     /**
      * Set attrName to a path ending in an attribute rather than the usual single attribute

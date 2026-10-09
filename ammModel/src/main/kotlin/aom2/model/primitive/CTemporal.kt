@@ -25,7 +25,6 @@ abstract class CTemporal protected constructor(
         private set
 
     var assumedValue: String? = null
-        private set
 
     override val hasAssumedValue: Boolean
         get() = assumedValue != null
@@ -41,10 +40,6 @@ abstract class CTemporal protected constructor(
 
     /** Always true: pattern-constraint value checking is not implemented, matching the Eiffel original. */
     fun validValue(value: String): Boolean = true
-
-    fun setAssumedValue(value: String) {
-        assumedValue = value
-    }
 
     fun asString(): String = buildString {
         pattern?.let { append(it) }

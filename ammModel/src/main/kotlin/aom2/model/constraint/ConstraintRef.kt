@@ -18,7 +18,7 @@ data class ExternalReference(val value: String, val syntax: String)
 class ConstraintRef(code: String) : CObject() {
 
     init {
-        setRmTypeName(AmmDefinitions.ANY_TYPE_NAME)
+        rmTypeName = AmmDefinitions.ANY_TYPE_NAME
     }
 
     /**
@@ -26,8 +26,7 @@ class ConstraintRef(code: String) : CObject() {
      * object, defined outside the archetype, usually in the ontology section of an ADL
      * archetype. (Called 'reference' in the AOM spec, but that is a keyword in Eiffel.)
      */
-    var target: String = code
-        private set
+    val target: String = code
 
     /**
      * Direct reference to an external resource, typically a URI; the syntax model enables it to
@@ -50,10 +49,6 @@ class ConstraintRef(code: String) : CObject() {
         require(extRef.isNotEmpty()) { "Ref_valid" }
         require(syntax.isNotEmpty()) { "Syntax_valid" }
         externalReference = ExternalReference(extRef, syntax)
-    }
-
-    fun setExternalReference(extRef: ExternalReference) {
-        externalReference = extRef
     }
 
     override fun enterSubtree(visitor: CVisitor, depth: Int) {

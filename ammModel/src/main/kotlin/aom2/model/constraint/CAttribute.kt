@@ -56,10 +56,8 @@ class CAttribute(
     val children: MutableList<CObject> = mutableListOf()
 
     var existence: MultiplicityInterval? = existence
-        private set
 
     var cardinality: Cardinality? = cardinality
-        private set
 
     /** Takes account of a differential path, if one exists. */
     override val path: String
@@ -158,7 +156,7 @@ class CAttribute(
                 val childOcc = childObj.effectiveOccurrences(rmPropMult)
                 result.setLower(result.lower + childOcc.lower)
                 if (childOcc.upperUnbounded) {
-                    result.setUpperUnbounded()
+                    result.upperUnbounded = true
                 } else if (!result.upperUnbounded) {
                     result.setUpper(result.upper + childOcc.upper)
                 }
@@ -264,35 +262,6 @@ class CAttribute(
     fun cardinalityMatches(other: CAttribute): Boolean = cardinality == other.cardinality
 
     // -------- Modification --------
-
-    /** Set existence constraint on this relation - applies whether single or multiple. */
-    fun setExistence(interval: MultiplicityInterval) {
-        existence = interval
-    }
-
-    fun setProhibited() {
-        existence = MultiplicityInterval.makeProhibited()
-    }
-
-    fun setMandated() {
-        existence = MultiplicityInterval.makeMandatory()
-    }
-
-    fun setOptional() {
-        existence = MultiplicityInterval.makeOptional()
-    }
-
-    fun setCardinality(value: Cardinality) {
-        cardinality = value
-    }
-
-    fun removeCardinality() {
-        cardinality = null
-    }
-
-    fun removeExistence() {
-        existence = null
-    }
 
     fun setDifferentialPath(path: String) {
         require(path.isNotEmpty()) { "Path_valid" }
@@ -441,12 +410,12 @@ class CAttribute(
     // -------- Source Control --------
 
     override fun setSubtreeSpecialisationStatus(status: SpecialisationStatus) {
-        setSpecialisationStatus(status)
+        specialisationStatus = status
         for (child in children) {
             if (child is CComplexObject) {
                 child.setSubtreeSpecialisationStatus(status)
             } else {
-                child.setSpecialisationStatus(status)
+                child.specialisationStatus = status
             }
         }
     }

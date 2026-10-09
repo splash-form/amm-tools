@@ -27,7 +27,7 @@ class CArchetypeRoot(
     val flatPath: String
         get() {
             val p = ogPath
-            p.last().setObjectId(archetypeRef)
+            p.last().objectId = archetypeRef
             return p.asString()
         }
 
@@ -43,7 +43,7 @@ class CArchetypeRoot(
      */
     fun convertToFlat(matchedArchetypeId: ArchetypeHrid) {
         archetypeRef = matchedArchetypeId.physicalId
-        setRmTypeName(matchedArchetypeId.rmClass)
+        rmTypeName = matchedArchetypeId.rmClass
     }
 
     /**

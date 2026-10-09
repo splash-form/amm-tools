@@ -55,11 +55,6 @@ abstract class ArchetypeConstraint protected constructor() : OgVisitable {
      * Eiffel original) are not yet converted; this is a placeholder forward reference.
      */
     var socParent: Any? = null
-        private set
-
-    internal fun setSocParent(node: Any) {
-        socParent = node
-    }
 
     /**
      * Flag to indicate this node is in a specialised archetype and makes no structural changes
@@ -67,11 +62,6 @@ abstract class ArchetypeConstraint protected constructor() : OgVisitable {
      * congruent node_id definition is allowed, since node ids are not lost in paths.
      */
     var isPathCompressible: Boolean = false
-        private set
-
-    fun setIsPathCompressible() {
-        isPathCompressible = true
-    }
 
     /** True if this node is a terminal node. */
     val isLeaf: Boolean
@@ -90,30 +80,13 @@ abstract class ArchetypeConstraint protected constructor() : OgVisitable {
     // -------- Source Control --------
 
     var specialisationStatus: SpecialisationStatus = SpecialisationStatus.UNDEFINED
-        private set
-
-    fun setSpecialisationStatusAdded() {
-        specialisationStatus = SpecialisationStatus.ADDED
-    }
-
-    fun setSpecialisationStatusRedefined() {
-        specialisationStatus = SpecialisationStatus.REDEFINED
-    }
-
-    fun setSpecialisationStatusInherited() {
-        specialisationStatus = SpecialisationStatus.INHERITED
-    }
-
-    fun setSpecialisationStatus(status: SpecialisationStatus) {
-        specialisationStatus = status
-    }
 
     /** Mark every node from here down as having specialisation status [status]. */
     open fun setSubtreeSpecialisationStatus(status: SpecialisationStatus) {
         specialisationStatus = status
     }
 
-    /** Deep version of [setSpecialisationStatusAdded]. */
+    /** Deep version of setting [specialisationStatus] to [SpecialisationStatus.ADDED]. */
     fun deepSetSpecialisationStatusAdded() {
         setSubtreeSpecialisationStatus(SpecialisationStatus.ADDED)
     }
@@ -124,11 +97,6 @@ abstract class ArchetypeConstraint protected constructor() : OgVisitable {
      * to convert an archetype to differential form.
      */
     var rolledUpSpecialisationStatus: SpecialisationStatus = SpecialisationStatus.UNDEFINED
-        private set
-
-    fun setRolledUpSpecialisationStatus(status: SpecialisationStatus) {
-        rolledUpSpecialisationStatus = status
-    }
 
     // -------- Representation --------
 
@@ -139,7 +107,7 @@ abstract class ArchetypeConstraint protected constructor() : OgVisitable {
             val cached = representationCache
             if (cached != null) return cached
             val created = createDefaultRepresentation()
-            created.setContent(this)
+            created.contentItem = this
             representationCache = created
             return created
         }

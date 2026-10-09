@@ -61,8 +61,8 @@ object OgPathParser {
             path.appendSegment(segments[i])
         }
         when {
-            movable -> path.setMovable()
-            absolute -> path.setAbsolute()
+            movable -> path.isMovable = true
+            absolute -> path.isAbsolute = true
         }
         return path
     }

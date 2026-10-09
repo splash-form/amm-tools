@@ -12,7 +12,6 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
 
     /** Type name from the reference model, of the object to instantiate. */
     var rmTypeName: String = AmmDefinitions.ANY_TYPE_NAME
-        private set
 
     val nodeId: String
         get() = representation.nodeId
@@ -56,7 +55,6 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
 
     /** Set if this node should be ordered with respect to an inherited sibling; only settable on specialised nodes. */
     var siblingOrder: SiblingOrder? = null
-        private set
 
     /** True if occurrences is set to {0}, i.e. prohibited. */
     override val isProhibited: Boolean
@@ -64,7 +62,6 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
 
     /** True if this node is deprecated within its model. */
     var isDeprecated: Boolean = false
-        private set
 
     // -------- Comparison --------
 
@@ -116,10 +113,6 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
 
     // -------- Modification --------
 
-    fun setRmTypeName(name: String) {
-        rmTypeName = name
-    }
-
     fun setOccurrences(occ: MultiplicityInterval) {
         require(validOccurrences(occ)) { "Occurrences_valid" }
         occurrences = occ
@@ -127,25 +120,6 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
 
     fun removeOccurrences() {
         occurrences = null
-    }
-
-    fun setSiblingOrder(order: SiblingOrder) {
-        siblingOrder = order
-    }
-
-    /** Set the sibling order of this node to be before the inherited sibling node with id [nodeId]. */
-    fun setSiblingOrderBefore(nodeId: String) {
-        require(nodeId.isNotEmpty())
-        siblingOrder = SiblingOrder.makeBefore(nodeId)
-    }
-
-    /** Set the sibling order of this node to be after the inherited sibling node with id [nodeId]. */
-    fun setSiblingOrderAfter(nodeId: String) {
-        siblingOrder = SiblingOrder.makeAfter(nodeId)
-    }
-
-    fun setIsDeprecated(value: Boolean) {
-        isDeprecated = value
     }
 
     fun setNodeId(objectId: String) {
@@ -166,15 +140,15 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
     internal open fun overlayDifferential(other: CObject) {
         if (other.nodeId != nodeId) {
             setNodeId(other.nodeId)
-            setSpecialisationStatusRedefined()
+            specialisationStatus = SpecialisationStatus.REDEFINED
         }
         if (!other.rmTypeName.equals(rmTypeName, ignoreCase = true)) {
             rmTypeName = other.rmTypeName
-            setSpecialisationStatusRedefined()
+            specialisationStatus = SpecialisationStatus.REDEFINED
         }
         other.occurrences?.let {
             setOccurrences(MultiplicityInterval(it.lower, it.upper, it.upperUnbounded))
-            setSpecialisationStatusRedefined()
+            specialisationStatus = SpecialisationStatus.REDEFINED
         }
     }
 
@@ -183,11 +157,11 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
         require(isRoot && other.isRoot) { "Current.is_root and other.is_root" }
         if (other.nodeId != nodeId) {
             setNodeId(other.nodeId)
-            setSpecialisationStatusRedefined()
+            specialisationStatus = SpecialisationStatus.REDEFINED
         }
         if (!other.rmTypeName.equals(rmTypeName, ignoreCase = true)) {
             rmTypeName = other.rmTypeName
-            setSpecialisationStatusRedefined()
+            specialisationStatus = SpecialisationStatus.REDEFINED
         }
     }
 

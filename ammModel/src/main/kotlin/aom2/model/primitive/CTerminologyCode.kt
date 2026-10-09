@@ -20,7 +20,7 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject("T
         }
 
         fun make(code: String): CTerminologyCode =
-            CTerminologyCode(Adl2TermCodeTools.PRIMITIVE_NODE_ID).also { it.setConstraint(code) }
+            CTerminologyCode(Adl2TermCodeTools.PRIMITIVE_NODE_ID).also { it.constraint = code }
     }
 
     /** Make with no constraint (any value allowed - only the type is constrained). */
@@ -28,7 +28,6 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject("T
 
     /** Single at- or ac-code. */
     var constraint: String = ""
-        private set
 
     /**
      * Constraint status of this terminology constraint. If null: in a top-level archetype,
@@ -36,13 +35,11 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject("T
      * the value from the corresponding node in the parent.
      */
     var constraintStatus: ConstraintStatus? = null
-        private set
 
     /** Expansion of [constraint] if it carries an ac-code; populated by terminology processing. */
     val valueSetTerms: MutableList<String> = mutableListOf()
 
     var assumedValue: String? = null
-        private set
 
     override val hasAssumedValue: Boolean
         get() = assumedValue != null
@@ -111,14 +108,6 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject("T
         valueSetTerms.addAll(terms)
     }
 
-    fun setConstraintStatus(status: ConstraintStatus) {
-        constraintStatus = status
-    }
-
-    internal fun setCode(code: String) {
-        constraint = code
-    }
-
     /** True if this constraint object knows about [valueCode]. */
     fun hasValueCode(valueCode: String): Boolean = constraint == valueCode || assumedValue == valueCode
 
@@ -126,14 +115,6 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject("T
         require(hasValueCode(oldCode))
         if (constraint == oldCode) constraint = newCode
         if (assumedValue == oldCode) assumedValue = newCode
-    }
-
-    fun setConstraint(code: String) {
-        constraint = code
-    }
-
-    fun setAssumedValue(value: String) {
-        assumedValue = value
     }
 
     fun asString(): String = "[$constraint]"

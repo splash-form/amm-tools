@@ -42,7 +42,7 @@ private fun buildLabTestPanelArchetype(): Archetype {
     val archetype = Archetype.makeEmptyDifferential(archetypeId, "en")
 
     val root = archetype.definition
-    root.setRmTypeName("CLUSTER")
+    root.rmTypeName = "CLUSTER"
     // makeEmptyDifferential already gave root the terminology's concept code (id1) as its node id.
 
     val rootItems = CAttribute.makeMultiple("items")

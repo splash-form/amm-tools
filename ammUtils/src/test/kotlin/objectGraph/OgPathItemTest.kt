@@ -43,7 +43,7 @@ class OgPathItemTest {
     fun `makeFromOther copies state independently`() {
         val original = OgPathItem("items", "at0001")
         val copy = OgPathItem(original)
-        copy.setObjectId("at0002")
+        copy.objectId = "at0002"
         assertEquals("at0001", original.objectId)
         assertEquals("at0002", copy.objectId)
     }

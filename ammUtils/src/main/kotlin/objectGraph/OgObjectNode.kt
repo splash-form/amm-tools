@@ -19,7 +19,7 @@ open class OgObjectNode(nodeId: String) : OgNode<OgAttributeNode>(nodeId) {
             val result = LinkedHashMap<OgPath, OgItem>()
             for (childAttr in this) {
                 val attrPath = OgPath.makeRelative(OgPathItem(childAttr.nodeId))
-                if (isRoot) attrPath.setAbsolute()
+                if (isRoot) attrPath.isAbsolute = true
                 result[attrPath] = childAttr
 
                 for (subChildObj in childAttr) {
@@ -43,14 +43,14 @@ open class OgObjectNode(nodeId: String) : OgNode<OgAttributeNode>(nodeId) {
                                 aPath.prependSegment(OgPathItem(childAttr.nodeId))
                             }
                             childAttr.differentialPath?.let { aPath.prependPath(it.deepTwin()) }
-                            if (isRoot) aPath.setAbsolute()
+                            if (isRoot) aPath.isAbsolute = true
                             result[aPath] = subItem
                         }
                     }
 
                     val leafPath = OgPath.makeRelative(OgPathItem(childAttr.nodeId, subChildObj.nodeId))
                     childAttr.differentialPath?.let { leafPath.prependPath(it.deepTwin()) }
-                    if (isRoot) leafPath.setAbsolute()
+                    if (isRoot) leafPath.isAbsolute = true
                     result[leafPath] = subChildObj
                 }
             }
@@ -167,7 +167,7 @@ open class OgObjectNode(nodeId: String) : OgNode<OgAttributeNode>(nodeId) {
         val diffPath = childWithId(candKey).differentialPath ?: return path
         val result = path.subPathFrom(diffPath.count)
         result.compressPath(candKey)
-        if (path.isAbsolute) result.setAbsolute()
+        if (path.isAbsolute) result.isAbsolute = true
         return result
     }
 }

@@ -36,7 +36,6 @@ class OgAttributeNode(nodeId: String, isMultiple: Boolean = false) : OgNode<OgIt
      * representation these correspond to alternatives, not multiple concurrent members.
      */
     var isMultiple: Boolean = isMultiple
-        private set
 
     val isSingle: Boolean
         get() = !isMultiple
@@ -57,11 +56,6 @@ class OgAttributeNode(nodeId: String, isMultiple: Boolean = false) : OgNode<OgIt
                 nodeId
             }
         }
-
-    /** Set [isMultiple] true (sometimes discovered after creation). */
-    fun setMultiple() {
-        isMultiple = true
-    }
 
     fun proxyChildWithTargetId(nodeKey: String): OgObjectProxy {
         require(hasProxyChildWithTargetId(nodeKey)) { "Valid_node_id" }

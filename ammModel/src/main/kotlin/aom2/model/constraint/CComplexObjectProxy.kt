@@ -25,7 +25,6 @@ class CComplexObjectProxy(
 
     /** Path to the referenced node. */
     var targetPath: String = path
-        private set
 
     /**
      * True if target occurrences are to be used as the value of occurrences in this object; by
@@ -43,11 +42,6 @@ class CComplexObjectProxy(
      */
     override fun occurrencesConformsTo(other: CObject): Boolean =
         if (other is CComplexObjectProxy) super.occurrencesConformsTo(other) else true
-
-    /** Set the reference path, which should be a valid ADL path string. */
-    fun setTargetPath(path: String) {
-        targetPath = path
-    }
 
     override fun enterSubtree(visitor: CVisitor, depth: Int) {
         visitor.startCComplexObjectProxy(this, depth)

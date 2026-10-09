@@ -15,8 +15,7 @@ class ArchetypeDescriptionItem(language: String, purpose: String) {
     }
 
     /** Language of this item. */
-    var language: String = language
-        private set
+    val language: String = language
 
     /** Purpose of the archetype. */
     var purpose: String = purpose

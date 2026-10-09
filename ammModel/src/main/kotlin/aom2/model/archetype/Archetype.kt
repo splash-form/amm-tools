@@ -91,20 +91,15 @@ open class Archetype protected constructor(
     // -------- Access (Stored) --------
 
     var archetypeId: ArchetypeHrid = archetypeId
-        private set
 
     /** Reference to the specialisation parent of this archetype, typically a semantic id (no minor/patch version). */
     var parentArchetypeId: String? = null
-        private set
 
     var definition: CComplexObject = definition
-        private set
 
     var rules: MutableList<Assertion>? = null
-        private set
 
     var terminology: ArchetypeTerminology = terminology
-        private set
 
     // -------- Status --------
 
@@ -121,15 +116,12 @@ open class Archetype protected constructor(
 
     /** True if the archetype is completely validated, including with respect to specialisation parents. */
     var isValid: Boolean = false
-        private set
 
     /** Marker that structure has changed such that cached elements need regenerating / re-validation is needed. */
     var isDirty: Boolean = true
-        private set
 
     /** True if this archetype was generated from another one, rather than being an original authored archetype. */
     var isGenerated: Boolean = false
-        private set
 
     val hasRules: Boolean
         get() = rules != null
@@ -248,20 +240,12 @@ open class Archetype protected constructor(
 
     fun setDifferential() {
         isDifferential = true
-        terminology.setDifferential()
+        terminology.isDifferential = true
     }
 
     fun setFlat() {
         isDifferential = false
-        terminology.setFlat()
-    }
-
-    fun setIsGenerated() {
-        isGenerated = true
-    }
-
-    fun clearIsGenerated() {
-        isGenerated = false
+        terminology.isDifferential = false
     }
 
     fun setGeneratedFlat() {
@@ -274,40 +258,7 @@ open class Archetype protected constructor(
         isGenerated = true
     }
 
-    fun setIsDirty() {
-        isDirty = true
-    }
-
-    fun clearIsDirty() {
-        isDirty = false
-    }
-
-    fun setIsValid() {
-        isValid = true
-    }
-
     // -------- Modification --------
-
-    fun setArchetypeId(id: ArchetypeHrid) {
-        archetypeId = id
-    }
-
-    fun setParentArchetypeId(id: String?) {
-        parentArchetypeId = id
-    }
-
-    fun setDefinition(node: CComplexObject) {
-        definition = node
-    }
-
-    fun setRules(assertions: MutableList<Assertion>) {
-        rules = assertions
-    }
-
-    fun setTerminology(ont: ArchetypeTerminology) {
-        terminology = ont
-        isDirty = true
-    }
 
     fun addRule(rule: Assertion) {
         val list = rules ?: mutableListOf<Assertion>().also { rules = it }
@@ -338,12 +289,6 @@ open class Archetype protected constructor(
         val result = Adl2TermCodeTools.newRefinedCodeAtLevel(parentId, specialisationDepth, highCode)
         highestRedefinedIdCodes[parentId] = highCode + 1
         return result
-    }
-
-    fun setOriginalLanguage(language: String) {
-        // Mirrors the Eiffel original delegating straight to the terminology; our terminology
-        // has no setter for this (it's set at construction), so this is a placeholder for when
-        // ArchetypeTerminology grows one.
     }
 
     fun addLanguage(languageTag: String) {

@@ -49,7 +49,7 @@ open class AuthoredArchetype protected constructor(
             val terminology = ArchetypeTerminology.makeDifferentialEmpty(originalLanguage, 0)
             val definition = CComplexObject(archetypeId.rmClass, terminology.conceptCode)
             return AuthoredArchetype(archetypeId, definition, terminology, LATEST_ADL_VERSION, rmRelease).also {
-                it.setIsValid()
+                it.isValid = true
                 it.setDifferential()
                 it.description = ArchetypeDescription()
             }
@@ -66,9 +66,9 @@ open class AuthoredArchetype protected constructor(
             val terminology = ArchetypeTerminology.makeDifferentialEmpty(originalLanguage, specDepth)
             val definition = CComplexObject(archetypeId.rmClass, terminology.conceptCode)
             return AuthoredArchetype(archetypeId, definition, terminology, LATEST_ADL_VERSION, rmRelease).also {
-                it.setIsValid()
+                it.isValid = true
                 it.setDifferential()
-                it.setParentArchetypeId(parentId)
+                it.parentArchetypeId = parentId
                 it.description = ArchetypeDescription()
             }
         }
@@ -87,40 +87,16 @@ open class AuthoredArchetype protected constructor(
 
     /** Semver-compatible version of ADL/AOM used in this archetype. */
     var adlVersion: String = adlVersion
-        private set
 
     /** Semver-compatible release of the reference model this archetype was based on. */
     var rmRelease: String = rmRelease
-        private set
 
     var description: ArchetypeDescription = ArchetypeDescription()
-        private set
 
     /** Other top-level meta-data. */
     val otherMetadata: MutableMap<String, String> = mutableMapOf()
 
     var isControlled: Boolean = false
-        private set
-
-    fun setIsControlled(value: Boolean) {
-        isControlled = value
-    }
-
-    fun setAdlVersion(version: String) {
-        adlVersion = version
-    }
-
-    fun setRmRelease(version: String) {
-        rmRelease = version
-    }
-
-    fun setBuildUid(buildUid: String) {
-        this.buildUid = buildUid
-    }
-
-    fun setDescription(description: ArchetypeDescription) {
-        this.description = description
-    }
 
     fun setOtherMetadata(metadata: Map<String, String>) {
         otherMetadata.clear()

@@ -49,12 +49,10 @@ class ArchetypeTerminology private constructor(
     }
 
     /** Original language of the terminology, as set at archetype creation or parsing time. */
-    var originalLanguage: String = originalLanguage
-        private set
+    val originalLanguage: String = originalLanguage
 
     /** Term code of the concept of the terminology as a whole. */
-    var conceptCode: String = conceptCode
-        private set
+    val conceptCode: String = conceptCode
 
     /** Term definitions, keyed by code, keyed by language. */
     val termDefinitions: MutableMap<String, MutableMap<String, ArchetypeTerm>> = mutableMapOf()
@@ -66,7 +64,6 @@ class ArchetypeTerminology private constructor(
     val valueSets: MutableMap<String, ValueSet> = mutableMapOf()
 
     var isDifferential: Boolean = isDifferential
-        private set
 
     val isFlat: Boolean
         get() = !isDifferential
@@ -169,16 +166,6 @@ class ArchetypeTerminology private constructor(
             Adl2TermCodeTools.isRedefinedChildCode(it, code) &&
                 Adl2TermCodeTools.specialisationDepthFromCode(it) - codeSpecLevel == 1
         }
-    }
-
-    // -------- Status Setting --------
-
-    fun setFlat() {
-        isDifferential = false
-    }
-
-    internal fun setDifferential() {
-        isDifferential = true
     }
 
     // -------- Comparison --------

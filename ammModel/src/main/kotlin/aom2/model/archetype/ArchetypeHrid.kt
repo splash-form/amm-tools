@@ -185,7 +185,7 @@ class ArchetypeHrid private constructor(
                 val qualClassParts = parts[0].split(SECTION_SEPARATOR)
                 val releaseVersion = parts[2].substring(VERSION_DELIMITER.length) + ".0.0"
                 return makeAdl14(qualClassParts[0], qualClassParts[1], qualClassParts[2], parts[1], parts[2].substring(VERSION_DELIMITER.length))
-                    .also { it.releaseVersionOverride(releaseVersion) }
+                    .also { it.releaseVersion = releaseVersion }
             }
         }
     }
@@ -241,11 +241,6 @@ class ArchetypeHrid private constructor(
 
     /** The full numeric version, consisting of 3 parts, e.g. "1.8.2". */
     var releaseVersion: String = releaseVersion
-        private set
-
-    private fun releaseVersionOverride(value: String) {
-        releaseVersion = value
-    }
 
     val majorVersion: String
         get() = releaseVersion.substring(0, releaseVersion.indexOf(AXIS_SEPARATOR))
@@ -264,11 +259,9 @@ class ArchetypeHrid private constructor(
 
     /** Status of version: release candidate, released, build, alpha, beta. */
     var versionStatus: String = versionStatus
-        private set
 
     /** Build/commit number of this archetype. */
-    var buildCount: String = buildCount
-        private set
+    val buildCount: String = buildCount
 
     /** The 'physical' form of the id, i.e. with complete version information. */
     val physicalId: String
@@ -300,14 +293,6 @@ class ArchetypeHrid private constructor(
     fun setConceptId(conceptId: String) {
         require(isValidConceptId(conceptId)) { "valid_concept_id" }
         this.conceptId = conceptId
-    }
-
-    fun setReleaseVersion(releaseVersion: String) {
-        this.releaseVersion = releaseVersion
-    }
-
-    fun setVersionStatus(versionStatus: String) {
-        this.versionStatus = versionStatus
     }
 
     override fun equals(other: Any?): Boolean = other is ArchetypeHrid && physicalId == other.physicalId

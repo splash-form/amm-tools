@@ -22,7 +22,7 @@ open class CComplexObject(rmTypeName: String, private val objectId: String) : CD
     init {
         require(rmTypeName.isNotEmpty()) { "Rm_type_name_valid" }
         require(Adl2TermCodeTools.isValidIdCode(objectId)) { "Object_id_valid" }
-        setRmTypeName(rmTypeName)
+        this.rmTypeName = rmTypeName
     }
 
     /** This object's attributes, in order of insertion. */
@@ -130,7 +130,7 @@ open class CComplexObject(rmTypeName: String, private val objectId: String) : CD
     // -------- Source Control --------
 
     override fun setSubtreeSpecialisationStatus(status: SpecialisationStatus) {
-        setSpecialisationStatus(status)
+        specialisationStatus = status
         for (attr in attributes) {
             attr.setSubtreeSpecialisationStatus(status)
         }
