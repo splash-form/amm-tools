@@ -1,0 +1,81 @@
+package org.splashform.ammModel.aom2.model.primitive
+
+import org.splashform.ammModel.aom2.model.constraint.CVisitor
+import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
+
+/**
+ * Constrainer type for instances of BOOLEAN.
+ */
+class CBoolean private constructor(nodeId: String) : CPrimitiveObject("Boolean", nodeId) {
+
+    companion object {
+        fun makeIdentifiedDefault(nodeId: String): CBoolean {
+            require(Adl2TermCodeTools.isValidIdCode(nodeId)) { "Object_id_valid" }
+            return CBoolean(nodeId)
+        }
+
+        fun makeTrue(): CBoolean = CBoolean(Adl2TermCodeTools.PRIMITIVE_NODE_ID).also { it.allowedValues.add(true) }
+
+        fun makeFalse(): CBoolean = CBoolean(Adl2TermCodeTools.PRIMITIVE_NODE_ID).also { it.allowedValues.add(false) }
+
+        fun makeTrueFalse(): CBoolean =
+            CBoolean(Adl2TermCodeTools.PRIMITIVE_NODE_ID).also { it.allowedValues.addAll(listOf(false, true)) }
+    }
+
+    /** Make an unconstrained boolean (any value allowed - only the type is constrained). */
+    constructor() : this(Adl2TermCodeTools.PRIMITIVE_NODE_ID)
+
+    /** The allowed value(s): empty means any value allowed. */
+    val allowedValues: MutableList<Boolean> = mutableListOf()
+
+    var assumedValue: Boolean? = null
+        private set
+
+    override val hasAssumedValue: Boolean
+        get() = assumedValue != null
+
+    override val anyAllowed: Boolean
+        get() = allowedValues.isEmpty()
+
+    val isSingleValue: Boolean
+        get() = allowedValues.size == 1
+
+    val singleValue: Boolean
+        get() = allowedValues.first()
+
+    val trueValid: Boolean
+        get() = allowedValues.contains(true)
+
+    val falseValid: Boolean
+        get() = allowedValues.contains(false)
+
+    fun validValue(value: Boolean): Boolean = anyAllowed || allowedValues.contains(value)
+
+    fun cValueConformsTo(other: CBoolean): Boolean =
+        other.anyAllowed || (allowedValues.size < other.allowedValues.size && allowedValues.all { other.allowedValues.contains(it) })
+
+    fun cValueCongruentTo(other: CBoolean): Boolean =
+        allowedValues.size == other.allowedValues.size && allowedValues.all { other.allowedValues.contains(it) }
+
+    fun setAssumedValue(value: Boolean) {
+        require(validValue(value)) { "valid_assumed_value" }
+        assumedValue = value
+    }
+
+    fun constraintAsString(): String = allowedValues.joinToString(", ")
+
+    fun asString(): String = buildString {
+        append(constraintAsString())
+        assumedValue?.let { append("; ").append(it) }
+    }
+
+    override fun enterSubtree(visitor: CVisitor, depth: Int) {
+        super.enterSubtree(visitor, depth)
+        visitor.startCBoolean(this, depth)
+    }
+
+    override fun exitSubtree(visitor: CVisitor, depth: Int) {
+        super.exitSubtree(visitor, depth)
+        visitor.endCBoolean(this, depth)
+    }
+}

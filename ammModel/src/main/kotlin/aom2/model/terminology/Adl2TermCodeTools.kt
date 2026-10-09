@@ -1,0 +1,292 @@
+package org.splashform.ammModel.aom2.model.terminology
+
+import org.splashform.ammModel.aom2.model.constraint.SpecialisationStatus
+
+/**
+ * Tools for manipulating ADL 2 archetype codes. There are 3 types of codes:
+ *  - id codes, used to identify nodes - idN, idN.M etc, e.g. id1, id20, id2.0.7
+ *  - at codes, used to identify value terms - atN, atN.N etc
+ *  - ac codes, used to identify ref sets - acN, acN.N etc
+ *
+ * The 'dot' form (id1.0.4 etc) signifies specialisation levels. Intervening '0's are allowed,
+ * indicating that the code is a child of a parent more than one level up, e.g. 'at21.0.3' is the
+ * 3rd specialisation of the top-level code 'at21', in the 2nd specialisation level.
+ *
+ * New codes can also be introduced in specialised archetypes, which are not themselves
+ * specialisations of any existing code. These have the form 'at0.0.N', e.g. 'at0.0.2'.
+ *
+ * ADL 1.4-specific conversion utilities from the Eiffel original are not converted here;
+ * this toolchain is ADL 2 only.
+ */
+object Adl2TermCodeTools {
+
+    const val SPECIALISATION_SEPARATOR: Char = '.'
+    const val ID_CODE_LEADER: String = "id"
+    const val VALUE_CODE_LEADER: String = "at"
+    const val VALUE_SET_CODE_LEADER: String = "ac"
+    private const val ZERO_FILLER: String = ".0"
+    const val ANNOTATED_CODE_TEXT_DELIMITER: Char = '|'
+
+    /** Special code that identifies all terminal primitive objects. */
+    const val PRIMITIVE_NODE_ID: String = "${ID_CODE_LEADER}9999"
+    private const val URI_CODE_EXTRACTOR_SEARCH_PATTERN: String = "/id/"
+
+    private const val CODE_REGEX_PATTERN = """(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))*"""
+    private const val QUALIFIED_CODE_STRING_REGEX_PATTERN = """[a-zA-Z0-9._\-()]+::[a-zA-Z0-9._\-|*^+?$]+"""
+
+    private val rootIdCodeRegex = Regex("^${ID_CODE_LEADER}1(\\.1)*$")
+    private val idCodeRegex = Regex("^$ID_CODE_LEADER$CODE_REGEX_PATTERN$")
+    private val valueCodeRegex = Regex("^$VALUE_CODE_LEADER$CODE_REGEX_PATTERN$")
+    private val valueSetCodeRegex = Regex("^$VALUE_SET_CODE_LEADER$CODE_REGEX_PATTERN$")
+    private val anyCodeRegex = Regex("^($ID_CODE_LEADER|$VALUE_CODE_LEADER|$VALUE_SET_CODE_LEADER)$CODE_REGEX_PATTERN$")
+    private val qualifiedCodeStringRegex = Regex("^$QUALIFIED_CODE_STRING_REGEX_PATTERN$")
+
+    // -------- Comparison --------
+
+    /** Is [code] any kind of ADL archetype local code? */
+    fun isAdlCode(code: String): Boolean = isIdCode(code) || isValueCode(code) || isValueSetCode(code)
+
+    fun isIdCode(code: String): Boolean = code.startsWith(ID_CODE_LEADER)
+
+    fun isValueCode(code: String): Boolean = code.startsWith(VALUE_CODE_LEADER)
+
+    fun isValueSetCode(code: String): Boolean = code.startsWith(VALUE_SET_CODE_LEADER)
+
+    /** True if [code] is a valid root concept code of an archetype, e.g. id1, id1.1, id1.1.1. */
+    fun isValidRootIdCode(code: String): Boolean = rootIdCodeRegex.matches(code)
+
+    fun isValidIdCode(code: String): Boolean = idCodeRegex.matches(code)
+
+    fun isValidValueCode(code: String): Boolean = valueCodeRegex.matches(code)
+
+    fun isValidValueSetCode(code: String): Boolean = valueSetCodeRegex.matches(code)
+
+    /** Is [code] a valid "at", "ac" or "id" code? */
+    fun isValidCode(code: String): Boolean = anyCodeRegex.matches(code)
+
+    /** True if [code] has been specialised, i.e. has a non-zero code index anywhere above the last index. */
+    fun isRedefinedCode(code: String): Boolean {
+        require(isValidCode(code)) { "Code_valid" }
+        if (!code.contains(SPECIALISATION_SEPARATOR)) return false
+        val lastDot = code.lastIndexOf(SPECIALISATION_SEPARATOR)
+        val idxStr = code.substring(leaderLength(code), lastDot).replace(SPECIALISATION_SEPARATOR.toString(), "")
+        return idxStr.toIntOrNull()?.let { it > 0 } ?: false
+    }
+
+    /** True if [code] is a redefined child of [otherCode]. */
+    fun isRedefinedChildCode(code: String, otherCode: String): Boolean =
+        isRedefinedCode(code) && code.startsWith(otherCode)
+
+    /** True if [code] is of the form terminology_id::code. */
+    fun isQualifiedCodestring(code: String): Boolean = qualifiedCodeStringRegex.matches(code)
+
+    /** True if [childCode] conforms to [parentCode] in the sense of specialisation (same or more specialised). */
+    fun codesConformant(childCode: String, parentCode: String): Boolean =
+        isValidCode(childCode) && childCode.startsWith(parentCode) &&
+            (childCode.length == parentCode.length || childCode[parentCode.length] == SPECIALISATION_SEPARATOR)
+
+    /** True if [string] starts with "http://" and contains "/id/". */
+    fun isTerminologyUri(string: String): Boolean =
+        string.startsWith("http://") && string.contains(URI_CODE_EXTRACTOR_SEARCH_PATTERN)
+
+    // -------- Access --------
+
+    /** Infer the number of levels of specialisation from [code]. */
+    fun specialisationDepthFromCode(code: String): Int {
+        require(isValidCode(code)) { "code_valid" }
+        return code.count { it == SPECIALISATION_SEPARATOR }
+    }
+
+    /**
+     * Semantic parent code of this specialised code:
+     *  id4.1   => id4
+     *  id4.0.1 => id4
+     *  id4.1.1 => id4.1
+     */
+    fun specialisedCodeParent(code: String): String {
+        require(isRedefinedCode(code)) { "Code_valid" }
+        var result = code.substring(0, code.lastIndexOf(SPECIALISATION_SEPARATOR))
+        var sepLoc = result.lastIndexOf(SPECIALISATION_SEPARATOR)
+        while (sepLoc >= 0 && result.substring(sepLoc + 1) == "0") {
+            result = result.substring(0, result.length - 2)
+            sepLoc = result.lastIndexOf(SPECIALISATION_SEPARATOR)
+        }
+        return result
+    }
+
+    /** All semantic parent codes of this specialised code, using [specialisedCodeParent]. */
+    fun specialisedCodeParents(code: String): List<String> {
+        require(isRedefinedCode(code)) { "Code_valid" }
+        val result = mutableListOf<String>()
+        var curCode = code
+        while (isRedefinedCode(curCode)) {
+            val parentCode = specialisedCodeParent(curCode)
+            result.add(parentCode)
+            curCode = parentCode
+        }
+        return result
+    }
+
+    /**
+     * Immediate parent segment of this specialised code:
+     *  id4.1   => id4
+     *  id4.0.1 => id4.0
+     */
+    fun specialisedCodeBase(code: String): String {
+        require(specialisationDepthFromCode(code) > 0) { "Code_valid" }
+        return code.substring(0, code.lastIndexOf(SPECIALISATION_SEPARATOR))
+    }
+
+    /** Code tail from a specialised code, e.g. "at32.0.1" -> "1"; "at4.3" -> "3". */
+    fun specialisedCodeTail(code: String): String {
+        require(isValidCode(code)) { "code_valid" }
+        require(isRedefinedCode(code)) { "not_root_code" }
+        return code.substring(code.lastIndexOf(SPECIALISATION_SEPARATOR) + 1)
+    }
+
+    /** Get the valid form of [code] at [level]. */
+    fun codeAtLevel(code: String, level: Int): String {
+        require(level >= 0) { "Level_valid" }
+        require(codeExistsAtLevel(code, level)) { "Code_valid" }
+        if (specialisationDepthFromCode(code) < level) return code
+
+        var i = specialisationDepthFromCode(code)
+        var idx = code.length
+        while (i != level) {
+            idx = code.lastIndexOf(SPECIALISATION_SEPARATOR, idx - 1)
+            i--
+        }
+        while (idx >= 2 && code.substring(idx - 2, idx) == ZERO_FILLER) {
+            idx -= 2
+        }
+        return code.substring(0, idx)
+    }
+
+    /**
+     * Determine the specialisation level at which [code] was originally defined, e.g.
+     *  id22     => 0, id22.1 => 0, id22.0.1 => 0, id0.4 => 1, id0.4.1 => 1, id0.0.0.1 => 3
+     */
+    fun codeAncestorLevel(code: String): Int {
+        require(isValidCode(code)) { "Code_valid" }
+        var result = 0
+        var i = leaderLength(code)
+        while (i + 2 <= code.length && code.substring(i, i + 2) == "0.") {
+            i += 2
+            result++
+        }
+        return result
+    }
+
+    /** The specialisation status (added, inherited, redefined) of [code], at [depth]. */
+    fun specialisationStatusFromCode(code: String, depth: Int): SpecialisationStatus {
+        require(isValidCode(code)) { "Code_valid" }
+        require(depth >= 0) { "Depth_valid" }
+        if (depth > specialisationDepthFromCode(code)) return SpecialisationStatus.INHERITED
+
+        val codeDefinedInThisLevel = codeIndexAtLevel(code, depth) > 0
+        return when {
+            codeDefinedInThisLevel && depth > 0 && codeExistsAtLevel(code, depth - 1) -> SpecialisationStatus.REDEFINED
+            codeDefinedInThisLevel -> SpecialisationStatus.ADDED
+            depth > 0 && codeExistsAtLevel(code, depth - 1) -> SpecialisationStatus.INHERITED
+            else -> SpecialisationStatus.UNDEFINED
+        }
+    }
+
+    /** The numeric part of [code] at [depth], e.g. "at1.4" at depth 1 -> 4. */
+    fun codeIndexAtLevel(code: String, depth: Int): Int {
+        require(isValidCode(code)) { "Valid_code_string" }
+        require(depth in 0..specialisationDepthFromCode(code)) { "Depth_valid" }
+        val codeNumPart = code.substring(leaderLength(code))
+
+        var lpos = 0
+        var depthCount = 0
+        while (lpos < codeNumPart.length && depthCount != depth) {
+            if (codeNumPart[lpos] == SPECIALISATION_SEPARATOR) depthCount++
+            lpos++
+        }
+        var rpos = codeNumPart.indexOf(SPECIALISATION_SEPARATOR, lpos)
+        rpos = if (rpos < 0) codeNumPart.length else rpos
+        return codeNumPart.substring(lpos, rpos).toInt()
+    }
+
+    /** Is [code] valid at [level] or less, i.e. does it correspond to a real node from [level] or higher? */
+    fun codeExistsAtLevel(code: String, level: Int): Boolean {
+        require(isValidCode(code)) { "Code_valid" }
+        require(level >= 0) { "Level_valid" }
+        if (level >= specialisationDepthFromCode(code)) return true
+
+        var i = specialisationDepthFromCode(code)
+        var idx = code.length
+        while (i != level) {
+            idx = code.lastIndexOf(SPECIALISATION_SEPARATOR, idx - 1)
+            i--
+        }
+        val s = code.substring(leaderLength(code), idx).replace(SPECIALISATION_SEPARATOR.toString(), "")
+        return (s.toIntOrNull() ?: 0) > 0
+    }
+
+    // -------- Factory --------
+
+    /** Make a new id code for use as the root concept code of an archetype, e.g. level 0 -> id1, level 1 -> id1.1. */
+    fun newRootIdCodeAtLevel(atLevel: Int): String {
+        require(atLevel >= 0) { "level_valid" }
+        return buildString {
+            append(ID_CODE_LEADER).append('1')
+            repeat(atLevel) { append(SPECIALISATION_SEPARATOR).append('1') }
+        }
+    }
+
+    /** Generate a new code of the form 'idN', unique with respect to [highestCode] already in use. */
+    fun newAddedIdCodeAtLevel(atLevel: Int, highestCode: Int): String =
+        newAddedCodeAtLevel(ID_CODE_LEADER, atLevel, highestCode)
+
+    fun newAddedValueCodeAtLevel(atLevel: Int, highestCode: Int): String =
+        newAddedCodeAtLevel(VALUE_CODE_LEADER, atLevel, highestCode)
+
+    fun newAddedValueSetCodeAtLevel(atLevel: Int, highestCode: Int): String =
+        newAddedCodeAtLevel(VALUE_SET_CODE_LEADER, atLevel, highestCode)
+
+    /** Create a new at|ac|id-code at specialisation depth [atLevel], based on [parentCode]. */
+    fun newRefinedCodeAtLevel(parentCode: String, atLevel: Int, highestCode: Int): String {
+        require(atLevel > 0) { "level_valid" }
+        return buildString {
+            append(parentCode)
+            var i = specialisationDepthFromCode(parentCode) + 1
+            while (i < atLevel) {
+                append(ZERO_FILLER)
+                i++
+            }
+            append(SPECIALISATION_SEPARATOR).append(highestCode + 1)
+        }
+    }
+
+    /** Extract a terminology code from a URI of the IHTSDO form "http://domain/id/$code_string[/...]". */
+    fun terminologyCodeFromUri(uri: String): String {
+        val idPatIdx = uri.indexOf(URI_CODE_EXTRACTOR_SEARCH_PATTERN)
+        if (idPatIdx < 0) return ""
+        val startIdx = idPatIdx + URI_CODE_EXTRACTOR_SEARCH_PATTERN.length
+        val slashIdx = uri.indexOf('/', startIdx)
+        return if (slashIdx >= 0) uri.substring(startIdx, slashIdx) else uri.substring(startIdx)
+    }
+
+    // -------- Conversion --------
+
+    /** Create an annotated term of the form 'code separator|term text|', as commonly used in SNOMED CT. */
+    fun annotatedCode(code: String, text: String, separator: String): String =
+        "$code$separator$ANNOTATED_CODE_TEXT_DELIMITER$text$ANNOTATED_CODE_TEXT_DELIMITER"
+
+    // -------- Implementation --------
+
+    private fun leaderLength(code: String): Int = when {
+        isIdCode(code) -> ID_CODE_LEADER.length
+        isValueCode(code) -> VALUE_CODE_LEADER.length
+        isValueSetCode(code) -> VALUE_SET_CODE_LEADER.length
+        else -> 0
+    }
+
+    private fun newAddedCodeAtLevel(codeLeader: String, atLevel: Int, highestCode: Int): String = buildString {
+        append(codeLeader)
+        repeat(atLevel) { append("0").append(SPECIALISATION_SEPARATOR) }
+        append(highestCode + 1)
+    }
+}

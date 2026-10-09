@@ -1,0 +1,159 @@
+package org.splashform.ammModel.aom2.model.constraint
+
+import org.splashform.ammModel.aom2.model.archetype.ArchetypeHrid
+import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
+import org.splashform.ammUtils.objectGraph.OgItem
+import org.splashform.ammUtils.objectGraph.OgObjectNode
+
+/**
+ * Object node representing any non-simple type in an ADL parse tree. Can be any of the
+ * following:
+ *  - a normal object with child properties
+ *  - a constraint referring to other archetype(s) ([CArchetypeRoot])
+ *  - a coded reference to a constraint defined elsewhere, usually in the terminology section
+ *  - an 'any' node, meaning no constraint other than the type
+ *
+ * Note: second-order (tuple) constraints across sibling attributes — the Eiffel
+ * `attribute_tuples`/`C_ATTRIBUTE_TUPLE` feature — are not converted in this pass (see
+ * `constraint_model/2nd_order` in the Eiffel source); this class has no equivalent field.
+ */
+open class CComplexObject(rmTypeName: String, private val objectId: String) : CDefinedObject() {
+
+    init {
+        require(rmTypeName.isNotEmpty()) { "Rm_type_name_valid" }
+        require(Adl2TermCodeTools.isValidIdCode(objectId)) { "Object_id_valid" }
+        setRmTypeName(rmTypeName)
+    }
+
+    /** This object's attributes, in order of insertion. */
+    val attributes: MutableList<CAttribute> = mutableListOf()
+
+    private val objectRepresentation: OgObjectNode
+        get() = representation as OgObjectNode
+
+    fun attributeWithName(attrName: String): CAttribute {
+        require(hasAttribute(attrName)) { "an_attr_name_valid" }
+        return (objectRepresentation.childWithId(attrName).contentItem as CAttribute)
+    }
+
+    /** All [CAttribute]s whose paths match [matchPath]. */
+    fun attributesAtMatchPath(matchPath: String): List<CAttribute> =
+        objectRepresentation.attributeNodesAtPath(matchPath).mapNotNull { it.contentItem as? CAttribute }
+
+    /**
+     * All [CObject]s whose paths match [matchPath].
+     *
+     * Note: the Eiffel original's `objects_at_match_path` calls `attribute_nodes_at_path`
+     * (the same OG lookup as `attributes_at_match_path`) rather than `object_nodes_at_path`,
+     * which looks like a copy-paste bug — matching an attribute node's content item
+     * (always a `C_ATTRIBUTE`) against `{C_OBJECT}` can never succeed, so that method always
+     * returns empty. This converts the evidently-intended behaviour instead.
+     */
+    fun objectsAtMatchPath(matchPath: String): List<CObject> =
+        objectRepresentation.objectNodesAtPath(matchPath).mapNotNull { it.contentItem as? CObject }
+
+    /** The [CAttribute] at [path]. */
+    fun attributeAtPath(path: String): CAttribute {
+        require(hasAttributePath(path)) { "a_path_valid" }
+        val ogAttrs = objectRepresentation.attributeNodesAtPath(path)
+        return ogAttrs.first().contentItem as CAttribute
+    }
+
+    /** The [CObject] at [path]. */
+    fun objectAtPath(path: String): CObject {
+        require(hasObjectPath(path)) { "a_path_valid" }
+        val ogObjs = objectRepresentation.objectNodesAtPath(path)
+        return ogObjs.first().contentItem as CObject
+    }
+
+    /** All nodes below this point, including this node, keyed by path. */
+    val pathMap: Map<String, ArchetypeConstraint>
+        get() = buildMap {
+            for ((ogPath, ogItem) in objectRepresentation.pathMap) {
+                val ac = ogItem.contentItem as? ArchetypeConstraint ?: continue
+                put(ogPath.asString(), ac)
+            }
+        }
+
+    // -------- Status Report --------
+
+    /** True if any value allowed ('*' received in parsed input), i.e. no attributes and not prohibited. */
+    override val anyAllowed: Boolean
+        get() = attributes.isEmpty() && !isProhibited
+
+    val hasAttributes: Boolean
+        get() = attributes.isNotEmpty()
+
+    fun hasPath(path: String): Boolean = objectRepresentation.hasPath(path)
+
+    fun hasObjectPath(path: String): Boolean = objectRepresentation.hasObjectPath(path)
+
+    fun hasAttributePath(path: String): Boolean = objectRepresentation.hasAttributePath(path)
+
+    fun hasAttribute(attrName: String): Boolean {
+        require(attrName.isNotEmpty()) { "an_attr_name_valid" }
+        return objectRepresentation.hasChildWithId(attrName)
+    }
+
+    // -------- Modification --------
+
+    fun putAttribute(attr: CAttribute) {
+        require(!hasAttribute(attr.rmAttributePath)) { "Attribute_valid" }
+        objectRepresentation.putChild(attr.attributeRepresentation)
+        attributes.add(attr)
+        attr.setParent(this)
+    }
+
+    fun removeAttribute(attr: CAttribute) {
+        require(hasAttribute(attr.rmAttributePath)) { "Attribute_valid" }
+        attributes.removeAll { it === attr }
+        objectRepresentation.removeChild(attr.attributeRepresentation)
+    }
+
+    fun removeAttributeByName(attrName: String) {
+        require(hasAttribute(attrName)) { "Attribute_name_valid" }
+        val attr = attributeWithName(attrName)
+        attributes.removeAll { it === attr }
+        objectRepresentation.removeChild(attr.attributeRepresentation)
+    }
+
+    fun removeAllAttributes() {
+        objectRepresentation.removeAllChildren()
+        attributes.clear()
+    }
+
+    /** Used by the (not yet converted) template flattener to write a template-overlay node id. */
+    internal fun setTemplateNodeId(archetypeHrid: ArchetypeHrid) {
+        representation.setNodeId(archetypeHrid.asString())
+    }
+
+    // -------- Source Control --------
+
+    override fun setSubtreeSpecialisationStatus(status: SpecialisationStatus) {
+        setSpecialisationStatus(status)
+        for (attr in attributes) {
+            attr.setSubtreeSpecialisationStatus(status)
+        }
+    }
+
+    // -------- Output --------
+
+    open fun out(): String = buildString {
+        append(rmTypeName).append('[').append(nodeId).append("] ")
+        occurrences?.let { append(it.asString()) }
+    }
+
+    // -------- Visitor --------
+
+    override fun enterSubtree(visitor: CVisitor, depth: Int) {
+        visitor.startCComplexObject(this, depth)
+    }
+
+    override fun exitSubtree(visitor: CVisitor, depth: Int) {
+        visitor.endCComplexObject(this, depth)
+    }
+
+    // -------- Representation --------
+
+    override fun createDefaultRepresentation(): OgItem = OgObjectNode(objectId)
+}

@@ -1,0 +1,73 @@
+package org.splashform.ammModel.aom2.model.primitive
+
+/**
+ * Abstract constrainer type for instances of comparable primitive types: a list of
+ * [ValueInterval]s (accommodating a single interval, multiple intervals, a list of single
+ * values, or a mix), used by [CInteger] and [CReal].
+ */
+abstract class COrdered<T : Comparable<T>> protected constructor(
+    rmTypeName: String,
+    nodeId: String
+) : CPrimitiveObject(rmTypeName, nodeId) {
+
+    /** Single constraint represented by this object: a list of value-or-range intervals. */
+    val intervals: MutableList<ValueInterval<T>> = mutableListOf()
+
+    var assumedValue: T? = null
+        private set
+
+    override val hasAssumedValue: Boolean
+        get() = assumedValue != null
+
+    /** True if any value is allowed - only the type is constrained. */
+    override val anyAllowed: Boolean
+        get() = intervals.isEmpty()
+
+    fun validValue(value: T): Boolean = anyAllowed || intervals.any { it.contains(value) }
+
+    /** True if the constraint is a single value. */
+    val isSingleValue: Boolean
+        get() = intervals.size == 1 && intervals.first().isPoint
+
+    /** Single value, if single-valued. */
+    val singleValue: T
+        get() {
+            require(isSingleValue) { "is_single_value" }
+            return intervals.first().lower!!
+        }
+
+    // -------- Comparison --------
+
+    /** True if this node is a strict subset of [other]. */
+    fun cValueConformsTo(other: COrdered<T>): Boolean =
+        other.anyAllowed || intervals.all { ivl -> other.intervals.any { it.contains(ivl) } }
+
+    /** True if this node's value constraint is the same as [other]'s. */
+    fun cValueCongruentTo(other: COrdered<T>): Boolean = intervals == other.intervals
+
+    // -------- Modification --------
+
+    fun addValue(value: T) {
+        intervals.add(ValueInterval.point(value))
+    }
+
+    fun addInterval(interval: ValueInterval<T>) {
+        intervals.add(interval)
+    }
+
+    fun setAssumedValue(value: T) {
+        require(validValue(value)) { "valid_assumed_value" }
+        assumedValue = value
+    }
+
+    // -------- Output --------
+
+    fun constraintAsString(): String = intervals.joinToString(", ") { ivl ->
+        if (ivl.isPoint) ivl.asString() else "|${ivl.asString()}|"
+    }
+
+    fun asString(): String = buildString {
+        append(constraintAsString())
+        assumedValue?.let { append("; ").append(it) }
+    }
+}

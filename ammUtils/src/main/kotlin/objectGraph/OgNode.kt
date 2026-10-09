@@ -102,7 +102,7 @@ abstract class OgNode<T : OgItem> protected constructor(nodeId: String) : OgItem
      * Rename the key under which a child is indexed; this makes an object indexed by a new
      * node id that it doesn't itself carry (used when a differential path changes).
      */
-    internal fun replaceNodeId(oldKey: String, newKey: String) {
+    fun replaceNodeId(oldKey: String, newKey: String) {
         require(oldKey != newKey) { "Keys_different" }
         val node = childrenById.remove(oldKey) ?: return
         childrenById[newKey] = node
