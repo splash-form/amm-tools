@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.constraint
+package org.splashform.aom2.model.constraint
 
 /**
  * Status of a node's definition in source text, with respect to the specialisation hierarchy:

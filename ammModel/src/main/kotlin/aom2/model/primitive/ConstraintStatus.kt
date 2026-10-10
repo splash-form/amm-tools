@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.primitive
+package org.splashform.aom2.model.primitive
 
 /**
  * Status of a constraint, with values allowing for 'soft' constraints, which are effectively

@@ -1,8 +1,8 @@
 package aom2.model.terminology
 
-import org.splashform.ammModel.aom2.model.terminology.ArchetypeTerm
-import org.splashform.ammModel.aom2.model.terminology.ArchetypeTerminology
-import org.splashform.ammModel.aom2.model.terminology.ValueSet
+import org.splashform.aom2.model.terminology.ArchetypeTerm
+import org.splashform.aom2.model.terminology.ArchetypeTerminology
+import org.splashform.aom2.model.terminology.ValueSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

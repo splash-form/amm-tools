@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.constraint
+package org.splashform.aom2.model.constraint
 
 /**
  * Tree iterator for C_OBJECT structures that sends a [CVisitor] around the tree, dispatching

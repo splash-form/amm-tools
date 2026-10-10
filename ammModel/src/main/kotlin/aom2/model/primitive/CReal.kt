@@ -1,7 +1,7 @@
-package org.splashform.ammModel.aom2.model.primitive
+package org.splashform.aom2.model.primitive
 
-import org.splashform.ammModel.aom2.model.constraint.CVisitor
-import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
+import org.splashform.aom2.model.constraint.CVisitor
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import java.math.BigDecimal
 
 /**

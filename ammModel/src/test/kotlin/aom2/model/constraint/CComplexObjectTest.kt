@@ -1,11 +1,11 @@
 package aom2.model.constraint
 
-import org.splashform.ammModel.aom2.model.archetype.MultiplicityInterval
-import org.splashform.ammModel.aom2.model.constraint.CArchetypeRoot
-import org.splashform.ammModel.aom2.model.constraint.CAttribute
-import org.splashform.ammModel.aom2.model.constraint.CComplexObject
-import org.splashform.ammModel.aom2.model.constraint.Cardinality
-import org.splashform.ammModel.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.model.archetype.MultiplicityInterval
+import org.splashform.aom2.model.constraint.CArchetypeRoot
+import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.constraint.Cardinality
+import org.splashform.aom2.model.primitive.CTerminologyCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

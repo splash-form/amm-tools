@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.primitive
+package org.splashform.aom2.model.primitive
 
 /**
  * A closed interval over a comparable type, with inclusive bounds. Either bound may be absent

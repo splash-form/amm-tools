@@ -1,15 +1,10 @@
 package org.splashform.adl2Parser
 
-import adl2Parser.Adl2ReaderListener
 import org.antlr.v4.kotlinruntime.*
 import org.antlr.v4.kotlinruntime.tree.ParseTreeListener
 import org.antlr.v4.kotlinruntime.tree.ParseTreeWalker
-import org.splashform.ammParser.generated.Adl2Lexer
-import org.splashform.ammParser.generated.Adl2Parser
 import org.splashform.ammParser.generated.BelLexer
 import org.splashform.ammParser.generated.BelParser
-import org.splashform.ammParser.generated.OdinLexer
-import org.splashform.ammParser.generated.OdinParser
 import org.splashform.elParser.common.SyntaxReader
 
 

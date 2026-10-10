@@ -1,8 +1,8 @@
-package org.splashform.ammModel.aom2.model.primitive
+package org.splashform.aom2.model.primitive
 
-import org.splashform.ammModel.aom2.model.archetype.AmmDefinitions
-import org.splashform.ammModel.aom2.model.constraint.CLeafObject
-import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
+import org.splashform.aom2.model.archetype.AmmDefinitions
+import org.splashform.aom2.model.constraint.CLeafObject
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.ammUtils.objectGraph.OgItem
 import org.splashform.ammUtils.objectGraph.OgObjectLeaf
 

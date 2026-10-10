@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.constraint
+package org.splashform.aom2.model.constraint
 
 /**
  * ADL object nodes that are defined in line, rather than being defined as references to

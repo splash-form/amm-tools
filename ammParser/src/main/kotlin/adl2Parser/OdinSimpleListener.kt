@@ -1,5 +1,4 @@
-// Generated from /home/thomas/Splash/splashform/amm-tools/ammParser/src/main/antlr/OdinParser.g4 by ANTLR 4.13.1
-package adl2Parser
+package org.splashform.adl2Parser
 
 import org.antlr.v4.kotlinruntime.ParserRuleContext
 import org.antlr.v4.kotlinruntime.tree.ErrorNode

@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.archetype
+package org.splashform.aom2.model.archetype
 
 /**
  * Integer interval used for representing cardinality, occurrences, existence etc. The lower

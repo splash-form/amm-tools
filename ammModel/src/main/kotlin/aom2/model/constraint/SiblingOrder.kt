@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.constraint
+package org.splashform.aom2.model.constraint
 
 /**
  * Represents the order of a node with respect to sibling nodes of the same (ordered) parent.

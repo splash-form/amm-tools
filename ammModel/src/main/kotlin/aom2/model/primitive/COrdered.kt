@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.primitive
+package org.splashform.aom2.model.primitive
 
 /**
  * Abstract constrainer type for instances of comparable primitive types: a list of

@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.terminology
+package org.splashform.aom2.model.terminology
 
 /**
  * General concept of a terminology relationship: an id plus a list of member codes.

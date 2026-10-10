@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.terminology
+package org.splashform.aom2.model.terminology
 
 /**
  * ADL terminology: the per-archetype "ontology" of term/value/value-set definitions (keyed by

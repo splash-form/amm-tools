@@ -1,15 +1,15 @@
-package org.splashform.ammModel.aom2.model.constraint
+package org.splashform.aom2.model.constraint
 
-import org.splashform.ammModel.aom2.model.primitive.CBoolean
-import org.splashform.ammModel.aom2.model.primitive.CDate
-import org.splashform.ammModel.aom2.model.primitive.CDateTime
-import org.splashform.ammModel.aom2.model.primitive.CDuration
-import org.splashform.ammModel.aom2.model.primitive.CInteger
-import org.splashform.ammModel.aom2.model.primitive.CPrimitiveObject
-import org.splashform.ammModel.aom2.model.primitive.CReal
-import org.splashform.ammModel.aom2.model.primitive.CString
-import org.splashform.ammModel.aom2.model.primitive.CTerminologyCode
-import org.splashform.ammModel.aom2.model.primitive.CTime
+import org.splashform.aom2.model.primitive.CBoolean
+import org.splashform.aom2.model.primitive.CDate
+import org.splashform.aom2.model.primitive.CDateTime
+import org.splashform.aom2.model.primitive.CDuration
+import org.splashform.aom2.model.primitive.CInteger
+import org.splashform.aom2.model.primitive.CPrimitiveObject
+import org.splashform.aom2.model.primitive.CReal
+import org.splashform.aom2.model.primitive.CString
+import org.splashform.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.model.primitive.CTime
 
 /**
  * Generic visitor for the C_xxx constraint model classes. Drives dispatch during a tree walk

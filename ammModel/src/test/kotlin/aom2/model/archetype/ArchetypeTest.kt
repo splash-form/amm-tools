@@ -1,15 +1,15 @@
 package aom2.model.archetype
 
-import org.splashform.ammModel.aom2.model.constraint.ArchetypeSlot
-import org.splashform.ammModel.aom2.model.constraint.CAttribute
-import org.splashform.ammModel.aom2.model.constraint.CComplexObject
-import org.splashform.ammModel.aom2.model.primitive.CTerminologyCode
-import org.splashform.ammModel.aom2.model.terminology.ArchetypeTerm
-import org.splashform.ammModel.aom2.model.terminology.ValueSet
-import org.splashform.ammModel.aom2.model.archetype.Archetype
-import org.splashform.ammModel.aom2.model.archetype.ArchetypeHrid
-import org.splashform.ammModel.aom2.model.archetype.Assertion
-import org.splashform.ammModel.aom2.model.archetype.MultiplicityInterval
+import org.splashform.aom2.model.constraint.ArchetypeSlot
+import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.model.terminology.ArchetypeTerm
+import org.splashform.aom2.model.terminology.ValueSet
+import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.model.archetype.Assertion
+import org.splashform.aom2.model.archetype.MultiplicityInterval
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -122,7 +122,7 @@ class ArchetypeTest {
     fun `coded text constraint is reachable and expands against the terminology value set`() {
         val archetype = buildLabTestPanelArchetype()
         val definingCode = archetype.attributeAtPath("/items[id3]/items[id6]/value[id17]/defining_code")
-        val codeConstraint = definingCode.firstChild() as org.splashform.ammModel.aom2.model.primitive.CTerminologyCode
+        val codeConstraint = definingCode.firstChild() as org.splashform.aom2.model.primitive.CTerminologyCode
 
         assertEquals("ac1", codeConstraint.constraint)
         assertTrue(archetype.terminology.hasValueSet("ac1"))

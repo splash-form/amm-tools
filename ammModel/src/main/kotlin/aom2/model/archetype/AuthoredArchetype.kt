@@ -1,8 +1,8 @@
-package org.splashform.ammModel.aom2.model.archetype
+package org.splashform.aom2.model.archetype
 
-import org.splashform.ammModel.aom2.model.constraint.CComplexObject
-import org.splashform.ammModel.aom2.model.description.ArchetypeDescription
-import org.splashform.ammModel.aom2.model.terminology.ArchetypeTerminology
+import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.description.ArchetypeDescription
+import org.splashform.aom2.model.terminology.ArchetypeTerminology
 
 /**
  * Authored archetype abstraction: an [Archetype] plus authoring metadata (ADL/RM version,

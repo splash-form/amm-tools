@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.terminology
+package org.splashform.aom2.model.terminology
 
 /**
  * Relationship in terminology representing a 1:N value set.

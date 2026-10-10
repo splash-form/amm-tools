@@ -1,9 +1,9 @@
-package org.splashform.ammModel.aom2.model.archetype
+package org.splashform.aom2.model.archetype
 
 /**
  * Placeholder for an archetype assertion (used for archetype-level invariants in
- * [org.splashform.ammModel.aom2.model.archetype.Archetype.rules], and for slot include/exclude expressions in
- * [org.splashform.ammModel.aom2.model.constraint.ArchetypeSlot]).
+ * [org.splashform.aom2.model.archetype.Archetype.rules], and for slot include/exclude expressions in
+ * [org.splashform.aom2.model.constraint.ArchetypeSlot]).
  *
  * The real Eiffel `ASSERTION` wraps a parsed EL `EXPRESSION` tree (see the `assertion/` and EL
  * expression classes). That expression model is intentionally not converted in this pass — it

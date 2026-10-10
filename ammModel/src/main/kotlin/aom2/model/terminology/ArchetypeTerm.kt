@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.terminology
+package org.splashform.aom2.model.terminology
 
 /**
  * Archetype notion of a coded term: a code plus text and description.

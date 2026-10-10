@@ -1,6 +1,6 @@
-package org.splashform.ammModel.aom2.model.constraint
+package org.splashform.aom2.model.constraint
 
-import org.splashform.ammModel.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.model.archetype.ArchetypeHrid
 
 /**
  * Object node representing a root point of an archetype included within another archetype,

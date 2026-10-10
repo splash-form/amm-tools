@@ -1,10 +1,10 @@
 package aom2.model.primitive
 
-import org.splashform.ammModel.aom2.model.primitive.CBoolean
-import org.splashform.ammModel.aom2.model.primitive.CInteger
-import org.splashform.ammModel.aom2.model.primitive.CString
-import org.splashform.ammModel.aom2.model.primitive.CTerminologyCode
-import org.splashform.ammModel.aom2.model.primitive.ValueInterval
+import org.splashform.aom2.model.primitive.CBoolean
+import org.splashform.aom2.model.primitive.CInteger
+import org.splashform.aom2.model.primitive.CString
+import org.splashform.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.model.primitive.ValueInterval
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
