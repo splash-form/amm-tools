@@ -1,5 +1,15 @@
 package org.splashform.ammModel.aom2.model.archetype
 
+import org.splashform.ammModel.aom2.model.primitive.CBoolean
+import org.splashform.ammModel.aom2.model.primitive.CDate
+import org.splashform.ammModel.aom2.model.primitive.CDateTime
+import org.splashform.ammModel.aom2.model.primitive.CDuration
+import org.splashform.ammModel.aom2.model.primitive.CInteger
+import org.splashform.ammModel.aom2.model.primitive.CReal
+import org.splashform.ammModel.aom2.model.primitive.CString
+import org.splashform.ammModel.aom2.model.primitive.CTerminologyCode
+import org.splashform.ammModel.aom2.model.primitive.CTime
+
 /**
  * Basic archetype definitions: syntax element constants and a few small lookup tables used
  * across the AOM model classes.
@@ -56,24 +66,35 @@ object AmmDefinitions {
     // -------- Primitive type mapping --------
 
     /**
-     * AOM constraint class name (e.g. "C_INTEGER") keyed by the reference-model primitive type
+     * Internal AOM constraint class name (e.g. "CInteger") keyed by the reference-model primitive type
      * name(s) it constrains (both the plain name, e.g. "DATE", and the ISO8601 qualified name,
      * e.g. "ISO8601_DATE", map to the same AOM class).
      */
-    val PRIMITIVE_SUBTYPES: Map<String, String> = mapOf(
-        "INTEGER" to "C_INTEGER",
-        "REAL" to "C_REAL",
-        "BOOLEAN" to "C_BOOLEAN",
-        "STRING" to "C_STRING",
-        "TERMINOLOGY_CODE" to "C_TERMINOLOGY_CODE",
-        "DATE" to "C_DATE",
-        "TIME" to "C_TIME",
-        "DATE_TIME" to "C_DATE_TIME",
-        "DURATION" to "C_DURATION",
-        "ISO8601_DATE" to "C_DATE",
-        "ISO8601_TIME" to "C_TIME",
-        "ISO8601_DATE_TIME" to "C_DATE_TIME",
-        "ISO8601_DURATION" to "C_DURATION"
+    val PRIMITIVE_AOM_CONSTRAINER_TYPES: Map<String, String> = mapOf(
+        "Integer"   to CInteger::class.simpleName!!,
+        "Decimal"   to CReal::class.simpleName!!,  // note this difference
+        "Boolean"   to CBoolean::class.simpleName!!,
+        "String"    to CString::class.simpleName!!,
+        "Terminology_code" to CTerminologyCode::class.simpleName!!,
+        "Date"      to CDate::class.simpleName!!,
+        "Time"      to CTime::class.simpleName!!,
+        "Date_time" to CDateTime::class.simpleName!!,
+        "Duration"  to CDuration::class.simpleName!!
+    )
+
+    /**
+     * SPLASH RM type constrained by AOM2 primitive constrainer type.
+     */
+    val PRIMITIVE_AOM_CONSTRAINED_TYPES: Map<String, String> = mapOf(
+        CInteger::class.simpleName!!    to "Integer",
+        CReal::class.simpleName!!       to "Decimal",  // note this difference
+        CBoolean::class.simpleName!!    to "Boolean",
+        CString::class.simpleName!!     to "String",
+        CTerminologyCode::class.simpleName!! to "Terminology_code",
+        CDate::class.simpleName!!       to "Date",
+        CTime::class.simpleName!!       to "Time",
+        CDateTime::class.simpleName!!   to "Date_time",
+        CDuration::class.simpleName!!   to "Duration"
     )
 
     // -------- Occurrences --------

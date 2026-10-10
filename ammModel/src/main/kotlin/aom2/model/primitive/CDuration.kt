@@ -6,7 +6,7 @@ import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
 /**
  * Constrainer type for instances of DURATION.
  */
-class CDuration private constructor(nodeId: String) : CTemporal("Duration", nodeId) {
+class CDuration private constructor(nodeId: String) : CTemporal(nodeId) {
 
     companion object {
         fun makeIdentifiedDefault(nodeId: String): CDuration {

@@ -9,7 +9,7 @@ import java.math.BigDecimal
  */
 class CReal private constructor(
     nodeId: String
-) : COrdered<BigDecimal>("Real", nodeId) {
+) : COrdered<BigDecimal>(nodeId) {
 
     companion object {
         fun makeIdentifiedDefault(nodeId: String): CReal {

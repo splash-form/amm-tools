@@ -13,9 +13,8 @@ class AmmDefinitionsTest {
 
     @Test
     fun `primitive subtypes map both plain and ISO8601-qualified RM names to the same AOM class`() {
-        assertEquals("C_DATE", AmmDefinitions.PRIMITIVE_SUBTYPES["DATE"])
-        assertEquals("C_DATE", AmmDefinitions.PRIMITIVE_SUBTYPES["ISO8601_DATE"])
-        assertEquals("C_TERMINOLOGY_CODE", AmmDefinitions.PRIMITIVE_SUBTYPES["TERMINOLOGY_CODE"])
+        assertEquals("CDate", AmmDefinitions.PRIMITIVE_AOM_CONSTRAINER_TYPES["Date"])
+        assertEquals("CTerminologyCode", AmmDefinitions.PRIMITIVE_AOM_CONSTRAINER_TYPES["Terminology_code"])
     }
 
     @Test

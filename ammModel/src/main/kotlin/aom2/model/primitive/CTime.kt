@@ -6,7 +6,7 @@ import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
 /**
  * Constrainer type for instances of TIME.
  */
-class CTime private constructor(nodeId: String) : CTemporal("Time", nodeId) {
+class CTime private constructor(nodeId: String) : CTemporal(nodeId) {
 
     companion object {
         fun makeIdentifiedDefault(nodeId: String): CTime {

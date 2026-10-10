@@ -1,5 +1,6 @@
 package org.splashform.ammModel.aom2.model.primitive
 
+import org.splashform.ammModel.aom2.model.archetype.AmmDefinitions
 import org.splashform.ammModel.aom2.model.constraint.CLeafObject
 import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.ammUtils.objectGraph.OgItem
@@ -12,13 +13,12 @@ import org.splashform.ammUtils.objectGraph.OgObjectLeaf
  * here each concrete subclass passes it explicitly instead.
  */
 abstract class CPrimitiveObject protected constructor(
-    rmTypeName: String,
     nodeId: String = Adl2TermCodeTools.PRIMITIVE_NODE_ID
 ) : CLeafObject() {
 
     init {
         require(nodeId == Adl2TermCodeTools.PRIMITIVE_NODE_ID || Adl2TermCodeTools.isValidIdCode(nodeId)) { "Object_id_valid" }
-        this.rmTypeName = rmTypeName
+        this.rmTypeName = AmmDefinitions.PRIMITIVE_AOM_CONSTRAINED_TYPES[this::class.simpleName!!]!!
     }
 
     private val initialNodeId: String = nodeId

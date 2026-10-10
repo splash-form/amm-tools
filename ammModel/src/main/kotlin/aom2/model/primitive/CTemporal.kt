@@ -16,9 +16,8 @@ import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
  * returns `True` there).
  */
 abstract class CTemporal protected constructor(
-    rmTypeName: String,
     nodeId: String
-) : CPrimitiveObject(rmTypeName, nodeId) {
+) : CPrimitiveObject(nodeId) {
 
     /** ISO8601-based pattern, e.g. "yyyy-mm-XX". Null means any value allowed. */
     var pattern: String? = null

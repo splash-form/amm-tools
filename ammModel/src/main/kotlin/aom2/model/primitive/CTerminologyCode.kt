@@ -11,7 +11,7 @@ import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
  * If there is an assumed value for the ac-code case, [assumedValue] contains a single at-code,
  * which must come from the value set defined for the ac-code.
  */
-class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject("Terminology_code", nodeId) {
+class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
 
     companion object {
         fun makeIdentifiedDefault(nodeId: String): CTerminologyCode {

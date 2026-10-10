@@ -263,6 +263,26 @@ class CAttribute(
 
     // -------- Modification --------
 
+    fun setProhibited() {
+        existence = MultiplicityInterval.makeProhibited()
+    }
+
+    fun setMandated() {
+        existence = MultiplicityInterval.makeMandatory()
+    }
+
+    fun setOptional() {
+        existence = MultiplicityInterval.makeOptional()
+    }
+
+    fun removeCardinality() {
+        cardinality = null
+    }
+
+    fun removeExistence() {
+        existence = null
+    }
+
     fun setDifferentialPath(path: String) {
         require(path.isNotEmpty()) { "Path_valid" }
         attributeRepresentation.setDifferentialPath(OgPath(path))

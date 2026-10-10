@@ -6,7 +6,7 @@ import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
 /**
  * Constrainer type for instances of BOOLEAN.
  */
-class CBoolean private constructor(nodeId: String) : CPrimitiveObject("Boolean", nodeId) {
+class CBoolean private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
 
     companion object {
         fun makeIdentifiedDefault(nodeId: String): CBoolean {

@@ -6,9 +6,8 @@ package org.splashform.ammModel.aom2.model.primitive
  * values, or a mix), used by [CInteger] and [CReal].
  */
 abstract class COrdered<T : Comparable<T>> protected constructor(
-    rmTypeName: String,
     nodeId: String
-) : CPrimitiveObject(rmTypeName, nodeId) {
+) : CPrimitiveObject(nodeId) {
 
     /** Single constraint represented by this object: a list of value-or-range intervals. */
     val intervals: MutableList<ValueInterval<T>> = mutableListOf()

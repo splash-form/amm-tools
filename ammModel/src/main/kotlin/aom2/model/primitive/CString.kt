@@ -9,7 +9,7 @@ import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
  *  - a normal string, e.g. 'abcdef'
  *  - a regex string using `/` delimiters, e.g. '/[0-9]+/'
  */
-class CString private constructor(nodeId: String) : CPrimitiveObject("String", nodeId) {
+class CString private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
 
     companion object {
         const val REGEX_ANY_STRING: String = "/.*/"

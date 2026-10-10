@@ -8,7 +8,7 @@ import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
  */
 class CInteger private constructor(
     nodeId: String
-) : COrdered<Int>("Integer", nodeId) {
+) : COrdered<Int>(nodeId) {
 
     companion object {
         /** Make a default version with a node identifier - normally used to constrain just the type. */
