@@ -1,6 +1,6 @@
-package org.splashform.ammModel.aom2.model.terminology
+package org.splashform.aom2.model.terminology
 
-import org.splashform.ammModel.aom2.model.constraint.SpecialisationStatus
+import org.splashform.aom2.model.constraint.SpecialisationStatus
 
 /**
  * Tools for manipulating ADL 2 archetype codes. There are 3 types of codes:

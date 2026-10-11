@@ -1,6 +1,6 @@
 package aom2.model.archetype
 
-import org.splashform.ammModel.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.model.archetype.ArchetypeHrid
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

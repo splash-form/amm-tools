@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.description
+package org.splashform.aom2.model.description
 
 /**
  * Archetype meta-data details for one language.

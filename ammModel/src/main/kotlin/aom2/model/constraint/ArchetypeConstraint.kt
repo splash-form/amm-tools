@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.constraint
+package org.splashform.aom2.model.constraint
 
 import org.splashform.ammUtils.objectGraph.OgItem
 import org.splashform.ammUtils.objectGraph.OgPath
@@ -51,7 +51,7 @@ abstract class ArchetypeConstraint protected constructor() : OgVisitable {
 
     /**
      * Parent of this node in a second-order (tuple) constraint, if any. Second-order
-     * constraints ([org.splashform.ammModel.aom2.model.constraint] `C_2ND_ORDER` and friends in the
+     * constraints ([org.splashform.aom2.model.constraint] `C_2ND_ORDER` and friends in the
      * Eiffel original) are not yet converted; this is a placeholder forward reference.
      */
     var socParent: Any? = null

@@ -1,4 +1,4 @@
-package org.splashform.ammModel.aom2.model.archetype
+package org.splashform.aom2.model.archetype
 
 /**
  * Multi-axial human-readable archetype identifier of the form:

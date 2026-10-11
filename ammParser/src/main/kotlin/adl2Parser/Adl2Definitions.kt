@@ -1,4 +1,4 @@
-package adl2Parser
+package org.splashform.adl2Parser
 
 object Adl2Definitions {
     //

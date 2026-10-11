@@ -1,6 +1,6 @@
 package aom2.model.archetype
 
-import org.splashform.ammModel.aom2.model.archetype.AmmDefinitions
+import org.splashform.aom2.model.archetype.AmmDefinitions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

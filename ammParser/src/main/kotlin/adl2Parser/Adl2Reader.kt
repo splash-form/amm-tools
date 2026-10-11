@@ -1,6 +1,5 @@
 package org.splashform.adl2Parser
 
-import adl2Parser.Adl2ReaderListener
 import org.antlr.v4.kotlinruntime.*
 import org.antlr.v4.kotlinruntime.tree.ParseTreeListener
 import org.antlr.v4.kotlinruntime.tree.ParseTreeWalker

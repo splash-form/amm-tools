@@ -1,19 +1,15 @@
-// Generated from /home/thomas/Splash/splashform/amm-tools/ammParser/src/main/antlr/Adl2Parser.g4 by ANTLR 4.13.1
-package adl2Parser
+package org.splashform.adl2Parser
 
 import cadlReader.Cadl2SimpleListener
 import elReader.ElSimpleListener
 import org.antlr.v4.kotlinruntime.ParserRuleContext
 import org.antlr.v4.kotlinruntime.tree.ErrorNode
 import org.antlr.v4.kotlinruntime.tree.TerminalNode
-import org.splashform.adl2Parser.BelReader
-import org.splashform.adl2Parser.OdinReader
 import org.splashform.ammParser.generated.Adl2Parser
 import org.splashform.ammParser.generated.Adl2ParserBaseListener
 import org.splashform.antlr.ANTLRParserErrors
 import org.splashform.elParser.cadlReader.Cadl2Reader
 import org.splashform.elParser.common.SyntaxUtils
-import org.splashform.elParser.elReader.ElReader
 
 /**
  * An Adl2ParserListener that takes the meta-data and sub-parts of an archetype and dispatches

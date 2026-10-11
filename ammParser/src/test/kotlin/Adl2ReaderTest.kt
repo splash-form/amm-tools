@@ -1,7 +1,7 @@
 package org.splashform.commonReader
 
-import adl2Parser.Adl2Definitions
-import adl2Parser.Adl2ReaderListener
+import org.splashform.adl2Parser.Adl2Definitions
+import org.splashform.adl2Parser.Adl2ReaderListener
 import org.junit.jupiter.api.Test
 import org.splashform.antlr4.ReaderTestUtil
 import org.slf4j.Logger

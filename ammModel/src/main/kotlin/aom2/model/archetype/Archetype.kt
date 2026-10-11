@@ -1,13 +1,13 @@
-package org.splashform.ammModel.aom2.model.archetype
+package org.splashform.aom2.model.archetype
 
-import org.splashform.ammModel.aom2.model.constraint.ArchetypeConstraint
-import org.splashform.ammModel.aom2.model.constraint.CAttribute
-import org.splashform.ammModel.aom2.model.constraint.CComplexObject
-import org.splashform.ammModel.aom2.model.constraint.CIterator
-import org.splashform.ammModel.aom2.model.constraint.CObject
-import org.splashform.ammModel.aom2.model.primitive.CPrimitiveObject
-import org.splashform.ammModel.aom2.model.terminology.Adl2TermCodeTools
-import org.splashform.ammModel.aom2.model.terminology.ArchetypeTerminology
+import org.splashform.aom2.model.constraint.ArchetypeConstraint
+import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.constraint.CIterator
+import org.splashform.aom2.model.constraint.CObject
+import org.splashform.aom2.model.primitive.CPrimitiveObject
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
+import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.ammUtils.objectGraph.OgPath
 import kotlin.collections.iterator
 

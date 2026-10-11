@@ -1,14 +1,14 @@
-package org.splashform.ammModel.aom2.model.archetype
+package org.splashform.aom2.model.archetype
 
-import org.splashform.ammModel.aom2.model.primitive.CBoolean
-import org.splashform.ammModel.aom2.model.primitive.CDate
-import org.splashform.ammModel.aom2.model.primitive.CDateTime
-import org.splashform.ammModel.aom2.model.primitive.CDuration
-import org.splashform.ammModel.aom2.model.primitive.CInteger
-import org.splashform.ammModel.aom2.model.primitive.CReal
-import org.splashform.ammModel.aom2.model.primitive.CString
-import org.splashform.ammModel.aom2.model.primitive.CTerminologyCode
-import org.splashform.ammModel.aom2.model.primitive.CTime
+import org.splashform.aom2.model.primitive.CBoolean
+import org.splashform.aom2.model.primitive.CDate
+import org.splashform.aom2.model.primitive.CDateTime
+import org.splashform.aom2.model.primitive.CDuration
+import org.splashform.aom2.model.primitive.CInteger
+import org.splashform.aom2.model.primitive.CReal
+import org.splashform.aom2.model.primitive.CString
+import org.splashform.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.model.primitive.CTime
 
 /**
  * Basic archetype definitions: syntax element constants and a few small lookup tables used
@@ -21,10 +21,10 @@ import org.splashform.ammModel.aom2.model.primitive.CTime
  *    publishing concern, not core model).
  *  - ADL-version constants/regexes (`Adl_versions`, `Latest_adl_version`, etc.) — depend on
  *    `OPENEHR_VERSION`, and are about tooling compatibility, not archetype structure.
- *  - `artefact_types_table`/`artefact_types`/`artefact_type_from_class` — maps class names like
- *    `AUTHORED_ARCHETYPE` to artefact-type strings; meaningless without the template classes
- *    (`TEMPLATE`, `TEMPLATE_OVERLAY`, `OPERATIONAL_TEMPLATE`), which are out of scope (see the
- *    `Archetype`/`AuthoredArchetype` class docs).
+ *  - `artefact_types_table`/`artefact_type_from_class` — maps formal AOM class names like
+ *    `AUTHORED_ARCHETYPE` to the [ARTEFACT_TYPES] strings via reflection; not needed since this
+ *    toolchain's own classes just state their artefact type directly rather than inferring it
+ *    from a class name.
  *  - `Adl_tag_remove_characters`/`Adl_tag_underscore_characters`/`Adl_tag_character_replacements`
  *    — used only by `Archetype`'s interface-tag generation, also not converted (UI/codegen
  *    reporting, not core structure).
@@ -63,6 +63,9 @@ object AmmDefinitions {
 
     const val UNKNOWN_VALUE: String = "(Unknown)"
 
+    /** File extension of an ADL2 differential (source) archetype file. */
+    const val FILE_EXTENSION_ARCHETYPE_SOURCE: String = ".adls"
+
     // -------- Primitive type mapping --------
 
     /**
@@ -96,6 +99,36 @@ object AmmDefinitions {
         CDateTime::class.simpleName!!   to "Date_time",
         CDuration::class.simpleName!!   to "Duration"
     )
+
+    // -------- Artefact Types --------
+
+    /** Artefact-type keyword for a top-level ADL2 archetype. */
+    const val ARTEFACT_TYPE_ARCHETYPE: String = "archetype"
+
+    /** Artefact-type keyword for an operational template. */
+    const val ARTEFACT_TYPE_TEMPLATE: String = "template"
+
+    /** Artefact-type keyword for a template overlay. */
+    const val ARTEFACT_TYPE_TEMPLATE_OVERLAY: String = "template_overlay"
+
+    /** Artefact-type keyword for a compiled operational template. */
+    const val ARTEFACT_TYPE_OPERATIONAL_TEMPLATE: String = "operational_template"
+
+    /**
+     * All recognised artefact-type keywords. Only [ARTEFACT_TYPE_ARCHETYPE] is actually produced
+     * by this toolchain so far — the template/overlay classes themselves are not yet converted —
+     * but the full enumeration is kept so artefact-count keying (see `arch_library.ArchLibItem`)
+     * doesn't need revisiting once they are.
+     */
+    val ARTEFACT_TYPES: List<String> = listOf(
+        ARTEFACT_TYPE_ARCHETYPE,
+        ARTEFACT_TYPE_TEMPLATE,
+        ARTEFACT_TYPE_TEMPLATE_OVERLAY,
+        ARTEFACT_TYPE_OPERATIONAL_TEMPLATE
+    )
+
+    /** True if [artefactType] is one of [ARTEFACT_TYPES]. */
+    fun validArtefactType(artefactType: String): Boolean = artefactType in ARTEFACT_TYPES
 
     // -------- Occurrences --------
 
