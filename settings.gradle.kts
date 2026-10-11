@@ -28,6 +28,14 @@ plugins {
 // "org.splashform:grammar-core" / "org.splashform:elParser" resolves to real projects.
 includeBuild("../grammar-tools")
 
+// bmm-tools (bmmModel/bmmParser) is pulled in the same way, so dependency substitution on
+// "org.splashform:bmmModel" / "org.splashform:bmmParser" resolves to real projects — needed so
+// the archetype-repository catalogue code (Task03) can gate archetype loading on a real BMM
+// reference model via bmmModel's BmmModelAccess, and tests can load one via bmmParser's
+// BmmCompiler. bmm-tools' own settings.gradle.kts also includes ../grammar-tools; Gradle
+// de-duplicates nested includeBuild references to the same canonical directory.
+includeBuild("../bmm-tools")
+
 include(":ammParser")
 include(":ammModel")
 include(":ammUtils")
