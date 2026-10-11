@@ -17,45 +17,56 @@ definitions, structured the same way as the sibling `bmm-tools` project.
 ./gradlew clean        # Clean build outputs
 ```
 
-## Shared grammars: grammar-core and elParser
+## Shared grammars: grammar-core, elParser, and grammarUtils
 
 `ammParser`'s ANTLR grammars (`Adl2Lexer.g4`, `Adl2Parser.g4`) import foundational grammars
-(`OpenehrIdsLexer`, etc.) that this repo does not own. Those grammars — and the base ANTLR parser
-framework (`ElReader`, `Cadl2Reader`, error-handling infra) — live in the sibling
-[`grammar-tools`](../grammar-tools) repo, shared with `bmm-tools`, because grammar reuse across
-`.g4` files is a **source-level** concern (ANTLR needs the raw grammar text at generation time, not
-a compiled jar) and can't be satisfied by an ordinary binary Maven dependency alone.
+(`OpenehrIdsLexer`, etc.) that this repo does not own. Those grammars live in the sibling
+[`grammar-tools`](../grammar-tools) repo, shared with `bmm-tools`. The base ANTLR parser framework
+(`ElReader`, `Cadl2Reader`, error-handling infra) — `elParser` — lives in the sibling
+[`bmm-tools`](../bmm-tools) repo instead (moved there from `grammar-tools` to simplify the BMM/EL
+metamodel interdependencies). Grammar reuse across `.g4` files is a **source-level** concern (ANTLR
+needs the raw grammar text at generation time, not a compiled jar) and can't be satisfied by an
+ordinary binary Maven dependency alone — true of both repos' shared grammars.
 
-This repo pulls `grammar-tools` in as a Gradle **composite build**:
+This repo pulls in both sibling repos as Gradle **composite builds**:
 
 ```kotlin
 // settings.gradle.kts
 includeBuild("../grammar-tools")
+includeBuild("../bmm-tools")
 ```
 
-`ammParser/build.gradle.kts` then references `grammar-core`, `elParser`, and `testFixtures` by
-coordinate rather than `project()` (they aren't modules of this build):
+(`includeBuild("../bmm-tools")` is also needed for `bmmModel`/`bmmParser`, consumed by the
+archetype-repository catalogue code — see its own entry in `settings.gradle.kts`.)
+
+`ammParser/build.gradle.kts` then references `grammar-core`/`testFixtures` (from `grammar-tools`),
+`elParser` (from `bmm-tools`), and `grammarUtils` (from `grammar-tools`) all by coordinate rather
+than `project()` (none of them are modules of this build):
 
 ```kotlin
 libGrammars("org.splashform:grammar-core:0.1.0")
 libGrammars("org.splashform:elParser:0.1.0")
 implementation("org.splashform:elParser:0.1.0")
+implementation("org.splashform:grammarUtils:0.1.0")
 testImplementation("org.splashform:testFixtures:0.1.0")  // ReaderTestUtil, for reader tests
 ```
 
-Gradle substitutes these with the real projects from the included build because the group/name
-match — the version string is required syntactically but is not what drives substitution, so it
-does not need to be bumped in lockstep with `grammar-tools`' actual version.
+Gradle substitutes these with the real projects from whichever included build publishes that
+group/name — the version string is required syntactically but is not what drives substitution, so
+it does not need to be bumped in lockstep with either sibling repo's actual version. It makes no
+difference to this repo's build files which sibling repo a given coordinate's project actually
+lives in, only that it's reachable via one of the `includeBuild` entries above.
 
-This is resolved entirely **at source level**: `elParser`'s own dependency on `grammarUtils`, and
-`testFixtures`' own dependency on `elParser`, are plain `project()` references inside
-`grammar-tools` (all three live in that repo together), so no `mavenLocal()` entry or
-publish-to-mavenLocal step is needed for any of it to build.
+This is resolved entirely **at source level**: `elParser`'s own dependency on `grammarUtils` is by
+coordinate against the included `grammar-tools` build (the two live in separate repos now), so no
+`mavenLocal()` entry or publish-to-mavenLocal step is needed for any of it to build.
 
-To work on `grammar-core`/`elParser`/`testFixtures` source itself, edit the sibling
-`../grammar-tools` checkout directly — changes are picked up immediately here via the included
-build, no publish step needed for local iteration. `grammar-tools` is an independent git repo;
-push changes there directly to share them with `bmm-tools` or CI.
+To work on `grammar-core`/`testFixtures`/`grammarUtils` source, edit the sibling `../grammar-tools`
+checkout; to work on `elParser` source, edit the sibling `../bmm-tools` checkout. Either way,
+changes are picked up immediately here via the included build, no publish step needed for local
+iteration. Both are independent git repos; push changes there directly to share them with the
+other sibling repo or with CI.
 
 This is the same wiring `bmm-tools` uses to consume `grammar-tools` — see its `CLAUDE.md` for the
-fuller rationale (it originally owned these modules before they were extracted).
+fuller rationale (it originally owned `grammar-core`/`grammarUtils`/`testFixtures` before they were
+extracted, and `elParser` before it moved on to `grammar-tools` and then back to `bmm-tools`).
