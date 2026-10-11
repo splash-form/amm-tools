@@ -7,9 +7,9 @@ import org.antlr.v4.kotlinruntime.tree.ErrorNode
 import org.antlr.v4.kotlinruntime.tree.TerminalNode
 import org.splashform.ammParser.generated.Adl2Parser
 import org.splashform.ammParser.generated.Adl2ParserBaseListener
-import org.splashform.antlr.ANTLRParserErrors
+import org.splashform.grammarUtils.antlr.ANTLRParserErrors
 import org.splashform.elParser.cadlReader.Cadl2Reader
-import org.splashform.elParser.common.SyntaxUtils
+import org.splashform.grammarUtils.common.SyntaxUtils
 
 /**
  * An Adl2ParserListener that takes the meta-data and sub-parts of an archetype and dispatches

@@ -5,7 +5,7 @@ import org.antlr.v4.kotlinruntime.tree.ParseTreeListener
 import org.antlr.v4.kotlinruntime.tree.ParseTreeWalker
 import org.splashform.ammParser.generated.BelLexer
 import org.splashform.ammParser.generated.BelParser
-import org.splashform.elParser.common.SyntaxReader
+import org.splashform.grammarUtils.common.SyntaxReader
 
 
 class BelReader(logging: Boolean, keepAntlrErrors: Boolean) :

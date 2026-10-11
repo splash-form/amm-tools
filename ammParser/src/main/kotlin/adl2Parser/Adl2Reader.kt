@@ -5,7 +5,7 @@ import org.antlr.v4.kotlinruntime.tree.ParseTreeListener
 import org.antlr.v4.kotlinruntime.tree.ParseTreeWalker
 import org.splashform.ammParser.generated.Adl2Lexer
 import org.splashform.ammParser.generated.Adl2Parser
-import org.splashform.elParser.common.SyntaxReader
+import org.splashform.grammarUtils.common.SyntaxReader
 
 
 class Adl2Reader(logging: Boolean, keepAntlrErrors: Boolean) :
