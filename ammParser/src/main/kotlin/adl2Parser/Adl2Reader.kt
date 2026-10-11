@@ -39,7 +39,7 @@ class Adl2Reader(logging: Boolean, keepAntlrErrors: Boolean) :
 
         // concatenate the errors from the subordinate Archetype sections to the tope-level error tracker
         if (listener is Adl2ReaderListener)
-            listener.errorTrackers.forEach { key, errs ->
+            listener.errorTrackers.values.forEach { errs ->
                 errors.appendMessages(errs)
             }
     }
