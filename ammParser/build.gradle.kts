@@ -30,6 +30,10 @@ dependencies {
     libGrammars("org.splashform:elParser:0.2.2")
 
     implementation("org.splashform:elParser:0.2.2")
+    // SyntaxReader/SyntaxUtils/CommonErrorListener now live in grammarUtils (moved from
+    // elParser); elParser's own dependency on grammarUtils is `implementation`-scoped (not
+    // exposed transitively), so this needs its own declaration here.
+    implementation("org.splashform:grammarUtils:0.2.2")
     implementation(project(":ammModel"))
     implementation(project(":ammUtils"))
 
