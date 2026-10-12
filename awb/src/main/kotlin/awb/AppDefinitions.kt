@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 object AppDefinitions {
 
-    const val AWB_CFG_FILENAME: String = "awb.cfg"
+    const val AWB_CFG_FILENAME: String = "awb.cfg.json"
 
     // The URL to ADL Workbench's online help.
     const val ADL_HELP_PAGE_URL: String = "http://www.splashform.org/downloads"

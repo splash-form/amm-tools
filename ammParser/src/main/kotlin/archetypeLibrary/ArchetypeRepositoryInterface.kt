@@ -85,6 +85,6 @@ class ArchetypeRepositoryInterface(val localDirectory: String) {
     }
 
     companion object {
-        const val REPOSITORY_FILE_NAME: String = "_repo.idx"
+        const val REPOSITORY_FILE_NAME: String = "_repo.json"
     }
 }

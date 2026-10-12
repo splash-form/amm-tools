@@ -70,7 +70,7 @@ class ArchetypeLibraryInterface(libraryPath: String, val repositoryKey: String) 
     fun createLibrary(): ArchetypeLibrary = ArchetypeLibrary(this).also { it -> it.populate() }
 
     companion object {
-        const val LIB_FILE_NAME: String = "_repo_lib.idx"
+        const val LIB_FILE_NAME: String = "_repo_lib.json"
         private const val LIBRARY_DEFINITION_UNAVAILABLE: String = "(definition not found)"
     }
 }

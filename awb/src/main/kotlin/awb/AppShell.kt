@@ -51,7 +51,8 @@ object AppShell {
             throw RuntimeException("Error: '$cfgFilePath' does not contain $REFERENCE_MODELS (Map<String, String>)")
 
         // repositories and libraries should be set up by here
-        if (!ArchetypeEnv.libraryInterfaces.has(AppConfig.getString(CURRENT_LIBRARY_NAME)))
+        if (AppConfig.hasPath(CURRENT_LIBRARY_NAME) &&
+                !ArchetypeEnv.libraryInterfaces.has(AppConfig.getString(CURRENT_LIBRARY_NAME)))
             AppConfig.forgetPath(CURRENT_LIBRARY_NAME)
 
         // choose a library to be the new current

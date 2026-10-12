@@ -52,7 +52,7 @@
             <option value="$PROJECT_DIR$/ammModel" />
             <option value="$PROJECT_DIR$/ammParser" />
             <option value="$PROJECT_DIR$/ammUtils" />
-            <option value="$PROJECT_DIR$/app" />
+            <option value="$PROJECT_DIR$/awb" />
             <option value="$PROJECT_DIR$/buildSrc" />
             <option value="$PROJECT_DIR$/../bmm-tools" />
             <option value="$PROJECT_DIR$/../bmm-tools/bmmModel" />
