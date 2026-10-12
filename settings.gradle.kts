@@ -40,4 +40,4 @@ include(":ammParser")
 include(":ammModel")
 include(":ammUtils")
 
-include(":app")
+include("awb")
