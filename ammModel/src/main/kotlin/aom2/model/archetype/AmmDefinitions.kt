@@ -48,6 +48,8 @@ object AmmDefinitions {
 
     // -------- Syntax Elements --------
 
+    const val ADL_COMMENT_MARKER: String = "--"
+
     /** The '*' marker for "any value allowed" in parsed ADL input. */
     const val ARCHETYPE_ANY_CONSTRAINT: String = "*"
 

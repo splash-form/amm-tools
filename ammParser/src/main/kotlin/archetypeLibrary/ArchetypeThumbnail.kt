@@ -1,5 +1,6 @@
 package org.splashform.archetypeLibrary
 
+import jdk.internal.net.http.common.Log.errors
 import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 
@@ -11,17 +12,31 @@ import org.splashform.aom2.model.archetype.ArchetypeHrid
  * [adlVersion] isn't a recognised standard version) is not converted — this toolchain only
  * handles ADL2 archetypes so far.
  */
-class ArchetypeThumbnail(
-    val adlVersion: String,
-    id: String,
-    val artefactType: String,
-    val isDifferential: Boolean,
-    val isGenerated: Boolean
-) {
-    val archetypeId: ArchetypeHrid = ArchetypeHrid.makeFromString(id)
+class ArchetypeThumbnail(path: String) {
+
+    var parseErrors: String = ""
+
+    fun hasErrors(): Boolean {
+        return parseErrors.isNotEmpty()
+    }
+
+    val path: String = path
+    var adlVersion: String = ""
+    var id: String = ""
+    var artefactType: String = ""
+    var isDifferential: Boolean = false
+    var isGenerated: Boolean = false
+
+    val archetypeId: ArchetypeHrid
+        get() {
+            return if (!hasErrors())
+                ArchetypeHrid.makeFromString(id)
+            else
+                ArchetypeHrid.makeDefault()
+        }
 
     /** Id of the specialisation parent of this archetype, if any. */
-    var parentArchetypeId: String? = null
+    var parentArchetypeId: String = ""
 
     var otherDetails: Map<String, String>? = null
 
@@ -31,9 +46,15 @@ class ArchetypeThumbnail(
 
     /** True if a 'specialise' statement with a parent archetype id was found. */
     val isSpecialised: Boolean
-        get() = parentArchetypeId != null
+        get() = !parentArchetypeId.isEmpty()
 
     /** True if the differential form was generated. */
     val differentialGenerated: Boolean
         get() = isDifferential && isGenerated
+
+    fun addError(err: String) {
+        if (!hasErrors())
+            parseErrors += "Errors found in mini-parse of archetype $path:\n"
+        parseErrors += "    $err\n"
+    }
 }

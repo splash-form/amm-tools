@@ -55,22 +55,25 @@ class ArchetypeFileSource(dirName: String? = null) : ArchetypeLibrarySource() {
     override fun putArchetypeFromFile(fullPath: String) {
         lastAddedArchetype = null
         val thumbnail = ArchetypeMiniParser.parse(fullPath)
-        if (thumbnail == null) {
-            Logger.warn{"failed to parse archetype header in $fullPath"}
-            return
+
+        if (thumbnail.hasErrors())
+            Logger.warn{"failed to parse archetype header in $fullPath; errors:\n${thumbnail.parseErrors}"}
+        else {
+            val physicalId = thumbnail.archetypeId.physicalId
+            when {
+                !ArchetypeEnv.hasModelForArchetypeId(thumbnail.archetypeId) ->
+                    Logger.warn { "no RM model loaded for archetype id '$physicalId' in $fullPath" }
+
+                archPhysIdIndex.containsKey(physicalId) ->
+                    Logger.trace { "archetype '$physicalId' already indexed" }
+
+                else -> {
+                    val ara = ArchLibAuthoredArchetype(fullPath, this, thumbnail)
+                    archPhysIdIndex[physicalId] = ara
+                    lastAddedArchetype = ara
+                }
+            }
         }
-        if (!ArchetypeEnv.hasModelForArchetypeId(thumbnail.archetypeId)) {
-            Logger.warn{"no RM model loaded for archetype id '${thumbnail.archetypeId.physicalId}' in $fullPath"}
-            return
-        }
-        val archId = thumbnail.archetypeId.physicalId
-        if (archPhysIdIndex.containsKey(archId)) {
-            Logger.trace{"archetype '$archId' already indexed"}
-            return
-        }
-        val ara = ArchLibAuthoredArchetype(fullPath, this, thumbnail)
-        archPhysIdIndex[archId] = ara
-        lastAddedArchetype = ara
     }
 
     override fun readTextFromFile(fullPath: String) {
@@ -107,7 +110,9 @@ class ArchetypeFileSource(dirName: String? = null) : ArchetypeLibrarySource() {
                 else -> {
                     val archFullPath = entry.path
                     val thumbnail = ArchetypeMiniParser.parse(archFullPath)
-                    if (thumbnail != null) {
+                    if (thumbnail.hasErrors())
+                        Logger.warn{"failed to parse archetype header in $fullPath; errors:\n${thumbnail.parseErrors}"}
+                    else {
                         val archId = thumbnail.archetypeId.physicalId
                         when {
                             !ArchetypeEnv.hasModelForArchetypeId(thumbnail.archetypeId) ->

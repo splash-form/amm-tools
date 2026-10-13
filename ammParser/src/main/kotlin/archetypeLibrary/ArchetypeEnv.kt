@@ -18,11 +18,11 @@ object ArchetypeEnv {
     val archetypeExporter: ArchetypeExporter by lazy { ArchetypeExporter() }
 
     fun hasModelForArchetypeId(id: ArchetypeHrid): Boolean =
-        BmmModelAccess.bmmModels.values.any { it -> it.hasClassDefinition(id.rmClass) }
+        BmmModelAccess.bmmModels.values.any { model -> model.hasClassDefinition(id.rmClass) }
 
     /** The RM model for [id]. Requires [hasModelForArchetypeId]. */
     fun modelForArchetypeId(id: ArchetypeHrid): BmmModel {
         require(hasModelForArchetypeId(id))
-        return BmmModelAccess.bmmModels.values.first { it -> it.hasClassDefinition(id.rmClass) }
+        return BmmModelAccess.bmmModels.values.first { model -> model.hasClassDefinition(id.rmClass) }
     }
 }
