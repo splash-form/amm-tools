@@ -30,7 +30,7 @@ class ArchLibFilesysItem(dirPath: String? = null) : ArchLibModelItem() {
      * directory listing) without this tree claiming ownership of its logical parent, which is
      * set elsewhere (by the RM-class-tree attachment in `ArchetypeLibrary.populateItemIndex`).
      */
-    internal override fun putChild(child: ArchLibItem) {
+    override fun putChild(child: ArchLibItem) {
         require(child !== this && !hasChild(child))
         childrenList.add(child)
         childrenList.sortBy { it -> it.qualifiedName }

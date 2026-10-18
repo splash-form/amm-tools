@@ -1,5 +1,7 @@
 package org.splashform.archetypeLibrary
 
+import org.splashform.grammarUtils.Logger
+
 /**
  * Set of archetype libraries read by the tool at startup, keyed by "maintainer-short_name".
  * Converted from the Eiffel `ARCHETYPE_LIBRARY_INTERFACES`.
@@ -40,7 +42,7 @@ class ArchetypeLibraryInterfaces : Iterable<ArchetypeLibraryInterface> {
         removalKeys.forEach { it -> interfaces.remove(it) }
     }
 
-    internal fun wipeOut() {
+    internal fun clear() {
         interfaces.clear()
     }
 
@@ -49,13 +51,14 @@ class ArchetypeLibraryInterfaces : Iterable<ArchetypeLibraryInterface> {
         interfaces.remove(libraryKey)
     }
 
-    internal fun extend(libraryPath: String, repositoryKey: String) {
-        val archLibIf = ArchetypeLibraryInterface(libraryPath, repositoryKey)
-        if (archLibIf.hasDefinition) {
+    internal fun extend(path: String, repositoryKey: String) {
+        Logger.trace{"    ---------- READ library at $path ---------"}
+
+        val archLibIf = ArchetypeLibraryInterface(path, repositoryKey)
+        if (archLibIf.hasDefinition)
             interfaces[archLibIf.key] = archLibIf
-        } else {
+        else
             failedInterfaces.add(archLibIf)
-        }
     }
 
     /** Reload an existing library interface's definition, which could change its key. */

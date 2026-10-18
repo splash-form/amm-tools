@@ -8,6 +8,7 @@ import org.splashform.awb.AppConfig.REPOSITORY_LOCATIONS
 import org.splashform.awb.AppDefinitions.AWB_CFG_FILENAME
 import org.splashform.awb.AwbAppSettings
 import org.splashform.bmmCompiler.BmmCompiler
+import org.splashform.bmmModel.definitions.BmmDefinitions.BMM_FILES_LOCATION
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.LoggerConfig
@@ -31,7 +32,7 @@ object AppShell {
             throw IllegalArgumentException("Error: '$cfgFilePath' is not a valid config file")
         AppConfig.init(cfgFileFile)
 
-        // read RMs
+        // read RMs, and also profiles
         if (AppConfig.hasPath(REFERENCE_MODELS)) {
             val rms = AppConfig.getStringMap(REFERENCE_MODELS)
             rms.values.forEach { path ->
@@ -40,26 +41,31 @@ object AppShell {
         } else
             throw RuntimeException("Error: '$cfgFilePath' does not contain $REFERENCE_MODELS (Map<String, String>)")
 
-        // read archetype repositories
+        // read archetype repositories - these will be Git repository root points
+        // so we need to add the /bmm on the end for the location of the bmml files
         if (AppConfig.hasPath(REPOSITORY_LOCATIONS)) {
             val repos = AppConfig.getStringMap(REPOSITORY_LOCATIONS)
             repos.values.forEach { path ->
+                Logger.trace{"========= READ repository at $path ========"}
                 if (ArchetypeEnv.repositoryInterfaces.repositoryExistsAtPath(path))
                     ArchetypeEnv.repositoryInterfaces.extend(path)
+                else
+                    Logger.warn{"No repository found at $path ; check ${AppConfig.cfgFilePath}"}
             }
         } else
-            throw RuntimeException("Error: '$cfgFilePath' does not contain $REFERENCE_MODELS (Map<String, String>)")
+            throw RuntimeException("Error: '$cfgFilePath' does not contain $REPOSITORY_LOCATIONS (Map<String, String>)")
 
         // repositories and libraries should be set up by here
         if (AppConfig.hasPath(CURRENT_LIBRARY_NAME) &&
                 !ArchetypeEnv.libraryInterfaces.has(AppConfig.getString(CURRENT_LIBRARY_NAME)))
             AppConfig.forgetPath(CURRENT_LIBRARY_NAME)
 
-        // choose a library to be the new current
+        // eagerly build the full hierarchy (file-system and semantic trees) for every
+        // discovered library, not just whichever one ends up current
         if (!ArchetypeEnv.libraryInterfaces.isEmpty) {
             if (!ArchetypeEnv.libraries.hasCurrentLibrary)
                 ArchetypeEnv.libraries.currentLibraryName = ArchetypeEnv.libraryInterfaces.keys.first()
-            ArchetypeEnv.libraries.useCurrentLibrary(false)
+            ArchetypeEnv.libraries.populateAll()
         }
 
         // TODO: initialise terminology

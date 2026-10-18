@@ -81,7 +81,13 @@ abstract class ArchLibArchetype : ArchLibItem() {
     fun hasAncestor(anArchetypeId: String): Boolean =
         specialisationParent?.let { it -> it.id.physicalId == anArchetypeId || it.hasAncestor(anArchetypeId) } == true
 
-    /** Semantic key to find the parent node in the semantic id tree. */
+    /**
+     * Semantic key to find the parent node in the semantic id tree: [ArchetypeHrid.qualifiedRmClass]
+     * (e.g. `openEHR-EHR-ENTRY`) for a non-specialised archetype — matching [ArchLibClass]'s
+     * package-qualified [ArchLibItem.qualifiedName], so the same archetype attaches under a
+     * different [ArchLibClass] node depending on which rm_package ([id]'s own) it declares —
+     * or the specialisation parent's ref for a specialised one.
+     */
     val semanticParentKey: String
         get() = if (isSpecialised) requireNotNull(parentRef) else id.qualifiedRmClass
 

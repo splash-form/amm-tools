@@ -34,6 +34,9 @@ abstract class ArchLibItem : Iterable<ArchLibItem>, Comparable<ArchLibItem> {
     val path: String
         get() = (parent?.let { it -> it.path + SEMANTIC_PATH_SEPARATOR } ?: "") + name
 
+    val depth: Int
+        get() = path.count { it == SEMANTIC_PATH_SEPARATOR_CHAR }
+
     private var parentBacking: ArchLibItem? = null
 
     /**
@@ -136,9 +139,8 @@ abstract class ArchLibItem : Iterable<ArchLibItem>, Comparable<ArchLibItem> {
                 for (type in AmmDefinitions.ARTEFACT_TYPES) {
                     counts[type] = counts.getValue(type) + child.subtreeArtefactCounts.getValue(type)
                 }
-                if (child is ArchLibArchetype) {
+                if (child is ArchLibArchetype)
                     counts[child.artefactType] = counts.getValue(child.artefactType) + 1
-                }
             }
             subtreeArtefactCountsCache = counts
             return counts
@@ -163,5 +165,6 @@ abstract class ArchLibItem : Iterable<ArchLibItem>, Comparable<ArchLibItem> {
 
     companion object {
         const val SEMANTIC_PATH_SEPARATOR: String = "/"
+        const val SEMANTIC_PATH_SEPARATOR_CHAR: Char = '/'
     }
 }

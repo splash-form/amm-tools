@@ -14,9 +14,13 @@ object AppConfig {
     private lateinit var reader: AppConfigFileReader
 
     fun init(file: File) {
+        cfgFilePath = file.absolutePath
         check(!::reader.isInitialized) { "AppConfig.init() called more than once" }
         reader = AppConfigFileReader.fromFile(file)
     }
+
+    // Keep file path for use in error reporting
+    var cfgFilePath: String = ""
 
     private fun requireReader(): AppConfigFileReader {
         check(::reader.isInitialized) { "AppConfig.init() must be called before use" }

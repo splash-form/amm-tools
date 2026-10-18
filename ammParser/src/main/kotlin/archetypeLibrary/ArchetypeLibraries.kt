@@ -17,7 +17,7 @@ class ArchetypeLibraries {
     /** Key of the library currently in use (see [ArchetypeLibraryDefinition.key]). */
     var currentLibraryName: String = ""
 
-    private val libraries: MutableMap<String, ArchetypeLibrary> = mutableMapOf()
+    val libraries: MutableMap<String, ArchetypeLibrary> = mutableMapOf()
 
     /** Application-wide archetype directory access. Requires [isCurrentLibraryValid]. */
     val currentLibrary: ArchetypeLibrary
@@ -33,6 +33,16 @@ class ArchetypeLibraries {
         require(isCurrentLibraryValid)
         if (!libraries.containsKey(currentLibraryName) || refresh)
             libraries[currentLibraryName] = ArchetypeEnv.libraryInterfaces.item(currentLibraryName).createLibrary()
+    }
+
+    /**
+     * Eagerly populate every library interface discovered so far (not just [currentLibraryName])
+     * so the full hierarchy — file-system and semantic trees alike — is built at startup rather
+     * than lazily on first selection. Called once from `AppShell.initialise`, after repositories
+     * (and therefore their library interfaces) have been read.
+     */
+    fun populateAll() {
+        ArchetypeEnv.libraryInterfaces.forEach { libIf -> libraries[libIf.key] = libIf.createLibrary() }
     }
 
     val currentLibraryInterface: ArchetypeLibraryInterface

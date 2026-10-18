@@ -12,7 +12,7 @@ The source classes reside in /home/thomas/openEHR/tools/adl-tools/components/adl
 
 The BUILD_MANAGER class can be converted to a Kotlin class compiler-tools :grammarUtils/src/main/kotlin/compilerUtils/BuildManager.kt.
 
-The other classes (ARCHETYPE_COMPILER etc) will be converted to same-named classes in amm-tools :ammParser/src/main/kotlin/archetypeCompiler.
+The other classes (ARCHETYPE_COMPILER etc) will be converted to same-named classes in amm-tools :ammParser/src/main/kotlin/ammCompiler.
 
 ## Strategy
 
@@ -30,7 +30,7 @@ This class is nearly generic, except for the routine build_artefact() which take
 
 ### ARCHETYPE_COMPILER, SHARED_ARCHETYPE_COMPILER, and related
 
-Convert these classes to equivalents in :ammParser/src/main/kotlin/archetypeCompiler, using the generic parameter of BuildManager appropriately.
+Convert these classes to equivalents in :ammParser/src/main/kotlin/ammCompiler, using the generic parameter of BuildManager appropriately.
 
 ## Unit tests
 

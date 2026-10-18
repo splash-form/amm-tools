@@ -2,12 +2,14 @@
 
 package org.splashform.awb
 
+import archetypeLibrary.ArchetypeEnv
 import awb.AppShell
 
 import kotlinx.cli.ArgParser
 import kotlinx.cli.ArgType
 import kotlinx.cli.default
 import kotlinx.cli.required
+import org.splashform.archetypeLibrary.ArchLibItem
 
 object AwbAppSettings {
     // location of App config file
@@ -61,6 +63,15 @@ fun parseOrFail(args: Array<String>) {
 fun main(args: Array<String>) {
     parseOrFail(args)
     AppShell.initialise()
+
+    ArchetypeEnv.repositoryInterfaces.repositories.forEach { println(it.key) }
+    ArchetypeEnv.libraries.libraries.forEach { (key, lib) ->
+        println("\n\n================== library $key =================\n")
+        lib.doAllSemantic(::printItem)
+    }
 }
 
-
+private fun printItem(ali: ArchLibItem) {
+    if (ali.subtreeArtefactCount(listOf("archetype")) > 0)
+        println("  ".repeat(ali.depth) + ali.qualifiedName)
+}

@@ -13,7 +13,7 @@ import java.io.File
  */
 class ArchetypeRepositoryInterfaces : Iterable<ArchetypeRepositoryInterface> {
 
-    private val repositories: MutableMap<String, ArchetypeRepositoryInterface> = mutableMapOf()
+    val repositories: MutableMap<String, ArchetypeRepositoryInterface> = mutableMapOf()
 
     /** Repository interface created by the most recent create operation. */
     var lastRepositoryInterface: ArchetypeRepositoryInterface? = null
