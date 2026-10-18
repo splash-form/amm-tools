@@ -1,12 +1,12 @@
 {
   "reference_models": {
-    "splash": "/home/thomas/Splash/splashlang/splashlang-bmm/bmm",
-    "openehr": "/home/thomas/openEHR/openehr-bmm/bmm"
+    "splash": "/home/thomas/Splash/splashlang/splashlang-bmm",
+    "openehr": "/home/thomas/openEHR/openehr-bmm"
   },
   "repository": {
     "locations": {
-      "openEHR CKM": "/home/thomas/openEHR-CKM-ADL2",
-      "ADL-test": "/home/thomas/openEHR/tools/adl-archetypes"
+      "openEHR CKM": "/home/thomas/openEHR/openEHR-CKM-ADL2",
+      "ADL-test": "/home/thomas/Splash/splashlang/adl2-test-archetypes"
     },
     "current_library_name": "openEHR CKM"
   },
