@@ -72,6 +72,6 @@ fun main(args: Array<String>) {
 }
 
 private fun printItem(ali: ArchLibItem) {
-    if (ali.subtreeArtefactCount(listOf("archetype")) > 0)
+   // if (ali.subtreeArtefactCount(listOf("archetype")) > 0)
         println("  ".repeat(ali.depth) + ali.qualifiedName)
 }

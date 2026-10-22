@@ -1,11 +1,17 @@
 package org.splashform.archetypeLibrary
 
 import org.splashform.aom2.model.archetype.AmmDefinitions
+import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.bmmModel.definitions.BasicDefinitions
+import org.splashform.bmmModel.definitions.BmmBuiltins
+import org.splashform.bmmModel.definitions.BmmDefinitions
+import org.splashform.bmmModel.definitions.BmmSyntaxDefinitions
 import org.splashform.bmmModel.metaModel.metaClass.BmmClass
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.bmmModel.modelAccess.BmmModelAccess
 import org.splashform.grammarUtils.Logger
 import java.time.Instant
+import kotlin.String
 
 /**
  * Archetype library — a catalogue of archetypes found via one [ArchetypeLibraryInterface].
@@ -143,13 +149,13 @@ class ArchetypeLibrary(val libraryAccess: ArchetypeLibraryInterface) {
 
         // first put every archetype from the file source flatly into the index — this builds
         // the ref/open-ref indexes, needed below to resolve a specialisation parent reference
-        for (ala in libraryAccess.source) {
+        libraryAccess.source.forEach { ala ->
             itemIndexPut(ala)
         }
 
         // now try to attach each archetype under its parent class or specialisation parent
         val orphans = mutableListOf<ArchLibArchetype>()
-        for (ala in libraryAccess.source) {
+        libraryAccess.source.forEach { ala ->
             val parentItem = archetypeParentItem(ala)
             if (parentItem != null)
                 parentItem.putChild(ala)
@@ -171,30 +177,53 @@ class ArchetypeLibrary(val libraryAccess: ArchetypeLibraryInterface) {
         semanticTree = ArchLibArtefactTypeItem(SEMANTIC_CATEGORY)
         itemIndex.clear()
 
-        val rootClassNames = archetypeParentClassNames()
-        val packageKeys = libraryAccess.source.map { ala -> ala.id.rmPublisher to ala.id.rmPackage }.toSet()
+        //
+        // Iterate through the map of archetypes indexed by physical Id, and generate a map
+        // of {publisher, package}, typical entry: {"openEHR", "EHR"}
+        // val topPackageKeys = libraryAccess.source.map { ala -> ala.id.rmPublisher to ala.id.rmPackage }.toSet()
 
-        for ((rmPublisher, rmPackage) in packageKeys) {
-            val packageNode = ArchLibPackage(rmPublisher, rmPackage)
-            semanticTree.putChild(packageNode)
+        // Iterate through the models (domain-xxx), and generate a top level of hierarchy built of model / topPackage,
+        // where topPackage is the packages found directly under the model level. Typical result:
+        //      healthcare
+        //          +--- org.openEHR
+        //          +--- org.xyz
+        //      crm
+        //          +--- uk.gov
+        //
+        BmmModelAccess.bmmModels.values.forEach { model ->
+            var domainNode = ArchLibDomain("")
+            val domain = model.modelName
+            if (!semanticTree.hasChildWithName(domain)) {
+                domainNode = ArchLibDomain(domain)
+                semanticTree.putChild(domainNode)
+            } else
+                domainNode = semanticTree.childWithName(domain) as ArchLibDomain
 
-            for (rootClassName in rootClassNames) {
-                val model = modelDefining(rootClassName) ?: continue
-                val rootClassDef = model.classDefinition(rootClassName)
-                putClassNode(rootClassDef, packageNode, rmPublisher, rmPackage)
+            // ancClass will be something like LOCATABLE, or even just ANY, depending on the model
+            val ancClassName = model.ammProfile?.archetypeParentClass?.takeIf { it -> it.isNotEmpty() } ?: BasicDefinitions.ANY_TYPE_NAME
+            val ancClassDef = model.classDefinition(ancClassName)
+
+            // we bypass the top package because it's the same as the model id, i.e. publisher:domain, and we
+            // get the packages under that, which will be things like ehr, ehr_extract, and so on. Each of these
+            // will function as the model space for some collection of archetypes, i.e. it is the package name
+            // "ehr" that the "EHR" in "openEHR-EHR-CLUSTER" is matched to.
+            //
+            // Here what we are doing is generating the whole inheritance hierarchy of ancClassName (Locatable, for
+            // example); we only take descendants that are also in the merged suppliers list of the classes in
+            // each top package
+            model.packages.values.first().packages.forEach { (key, pkg) ->
+                // Inspect the classes in this package; generate the total supplier closure
+                val compClosure: MutableSet<String> = mutableSetOf()
+                pkg.doAllClasses { cl ->
+                    compClosure.addAll(model.supplierClosure(cl.name, true, ancClassName))
+                }
+
+                val topPkgNode = ArchLibPackage(model.publisher, key.uppercase())
+                domainNode.putChild(topPkgNode)
+                putClassNode(ancClassDef, topPkgNode, model.publisher, topPkgNode.name, compClosure)
             }
         }
     }
-
-    /** Distinct `archetype_parent_class` names named by every currently loaded model's profile, defaulting to `Any`. */
-    private fun archetypeParentClassNames(): Set<String> =
-        BmmModelAccess.bmmModels.values
-            .map { model -> model.ammProfile?.archetypeParentClass?.takeIf { it -> it.isNotEmpty() } ?: AmmDefinitions.ANY_TYPE_NAME }
-            .toSet()
-
-    /** The loaded model that actually defines [className], if any. */
-    private fun modelDefining(className: String): BmmModel? =
-        BmmModelAccess.bmmModels.values.firstOrNull { it -> it.hasClassDefinition(className) }
 
     /**
      * Create a node for [classDef] under [parentNode], index it under its package-qualified key
@@ -202,11 +231,17 @@ class ArchetypeLibrary(val libraryAccess: ArchetypeLibraryInterface) {
      * [ArchLibClass]'s class doc for why this key lives here rather than on the node itself),
      * then recurse into its descendants.
      */
-    private fun putClassNode(classDef: BmmClass, parentNode: ArchLibModelItem, rmPublisher: String, rmPackage: String) {
+    private fun putClassNode(classDef: BmmClass, parentNode: ArchLibModelItem, rmPublisher: String, rmPackage: String, compClosure: Set<String>) {
         val classNode = ArchLibClass(classDef)
         parentNode.putChild(classNode)
-        itemIndex["$rmPublisher$QUALIFIER_SEPARATOR$rmPackage$QUALIFIER_SEPARATOR${classDef.name}".lowercase()] = classNode
-        classDef.immediateDescendants.forEach { desc -> putClassNode(desc, classNode, rmPublisher, rmPackage) }
+        val publisherShortId = rmPublisher.split(BmmSyntaxDefinitions.PACKAGE_NAME_DELIMITER).last()
+        val classNodeKey: String = ArchetypeHrid.makeQualifiedRmClassName(publisherShortId, rmPackage, classDef.name)
+        itemIndex[classNodeKey.lowercase()] = classNode
+
+        classDef.immediateDescendants.forEach { desc ->
+            if (desc.name in compClosure)
+                putClassNode(desc, classNode, rmPublisher, rmPackage, compClosure)
+        }
     }
 
     // -------- Traversal --------
@@ -249,6 +284,5 @@ class ArchetypeLibrary(val libraryAccess: ArchetypeLibraryInterface) {
 
     companion object {
         private const val SEMANTIC_CATEGORY: String = "archetypes"
-        private const val QUALIFIER_SEPARATOR: String = "-"
     }
 }

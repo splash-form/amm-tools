@@ -1,6 +1,8 @@
 package aom2.model.archetype
 
 import org.splashform.aom2.model.archetype.AmmDefinitions
+import org.splashform.bmmModel.definitions.BasicDefinitions
+import org.splashform.bmmModel.definitions.BmmDefinitions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -8,7 +10,7 @@ class AmmDefinitionsTest {
 
     @Test
     fun `any type name matches the EOMF BASIC_DEFINITIONS value`() {
-        assertEquals("Any", AmmDefinitions.ANY_TYPE_NAME)
+        assertEquals("Any", BasicDefinitions.ANY_TYPE_NAME)
     }
 
     @Test

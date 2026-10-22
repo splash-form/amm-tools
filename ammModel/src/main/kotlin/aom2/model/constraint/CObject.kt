@@ -1,8 +1,8 @@
 package org.splashform.aom2.model.constraint
 
-import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.aom2.model.archetype.MultiplicityInterval
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
+import org.splashform.bmmModel.definitions.BasicDefinitions
 
 /**
  * Any OBJECT node in an ADL parse tree, including real OBJECTs, simple OBJECTs, real OBJECT
@@ -11,7 +11,7 @@ import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 abstract class CObject protected constructor() : ArchetypeConstraint() {
 
     /** Type name from the reference model, of the object to instantiate. */
-    var rmTypeName: String = AmmDefinitions.ANY_TYPE_NAME
+    var rmTypeName: String = BasicDefinitions.ANY_TYPE_NAME
 
     val nodeId: String
         get() = representation.nodeId

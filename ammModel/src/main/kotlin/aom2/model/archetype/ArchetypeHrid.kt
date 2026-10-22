@@ -22,6 +22,14 @@ class ArchetypeHrid private constructor(
     namespace: String?,
     isAdl14Id: Boolean
 ) {
+    init {
+        require(rmPublisher.isNotEmpty()) { "Rm_publisher_validity" }
+        require(rmPackage.isNotEmpty()) { "Rm_closure_validity" }
+        require(rmClass.isNotEmpty()) { "Rm_class" }
+        require(conceptId.isNotEmpty()) { "Concept_id_validity" }
+        require(releaseVersion.isNotEmpty()) { "Release_version_validity" }
+    }
+
     companion object {
         const val AXIS_SEPARATOR: Char = '.'
         const val SECTION_SEPARATOR: Char = '-'
@@ -127,6 +135,12 @@ class ArchetypeHrid private constructor(
         fun isValidConceptId(conceptId: String): Boolean = Regex("^$CONCEPT_ID_REGEX$").matches(conceptId)
         fun isValidNamespace(namespace: String): Boolean = Regex("^$NAMESPACE_REGEX$").matches(namespace)
 
+        fun makeQualifiedRmClassName(anRmPublisherShortId: String, anRmPackage: String, anRmClass: String): String =
+            "${makeQualifiedRmClassName(anRmPublisherShortId, anRmPackage)}$SECTION_SEPARATOR$anRmClass"
+
+        fun makeQualifiedRmClassName(anRmPublisherShortId: String, anRmPackage: String): String =
+            "$anRmPublisherShortId$SECTION_SEPARATOR$anRmPackage"
+
         private fun parse(id: String): ArchetypeHrid {
             var namespace: String? = null
             var rest = id
@@ -190,14 +204,6 @@ class ArchetypeHrid private constructor(
         }
     }
 
-    init {
-        require(rmPublisher.isNotEmpty()) { "Rm_publisher_validity" }
-        require(rmPackage.isNotEmpty()) { "Rm_closure_validity" }
-        require(rmClass.isNotEmpty()) { "Rm_class" }
-        require(conceptId.isNotEmpty()) { "Concept_id_validity" }
-        require(releaseVersion.isNotEmpty()) { "Release_version_validity" }
-    }
-
     /** Reverse-domain-name namespace identifier. */
     var namespace: String? = namespace
         private set
@@ -218,7 +224,7 @@ class ArchetypeHrid private constructor(
 
     /** e.g. "openEHR-EHR-OBSERVATION". */
     val qualifiedRmClass: String
-        get() = "$rmPublisher$SECTION_SEPARATOR$rmPackage$SECTION_SEPARATOR$rmClass"
+        get() = makeQualifiedRmClassName(rmPublisher, rmPackage, rmClass)
 
     /** The interface form of the id, i.e. down to the major version. */
     val semanticId: String

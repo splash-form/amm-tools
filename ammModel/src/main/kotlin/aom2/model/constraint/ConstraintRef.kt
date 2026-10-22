@@ -3,6 +3,7 @@ package org.splashform.aom2.model.constraint
 import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.ammUtils.objectGraph.OgItem
 import org.splashform.ammUtils.objectGraph.OgObjectLeaf
+import org.splashform.bmmModel.definitions.BasicDefinitions
 
 /**
  * A direct reference to an external resource, typically a URI, together with a syntax model
@@ -18,7 +19,7 @@ data class ExternalReference(val value: String, val syntax: String)
 class ConstraintRef(code: String) : CObject() {
 
     init {
-        rmTypeName = AmmDefinitions.ANY_TYPE_NAME
+        rmTypeName = BasicDefinitions.ANY_TYPE_NAME
     }
 
     /**

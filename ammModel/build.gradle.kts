@@ -6,6 +6,7 @@ plugins {
 
 dependencies {
     implementation(project(":ammUtils"))
+    implementation("org.splashform:bmmModel:0.4.5")
 
     testImplementation(kotlin("test"))
 }

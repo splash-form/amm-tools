@@ -39,13 +39,6 @@ import org.splashform.aom2.model.primitive.CTime
  */
 object AmmDefinitions {
 
-    // -------- Inherited from BASIC_DEFINITIONS --------
-
-    /** Type name used when a constraint's type is unconstrained (any value of the declared RM type allowed). */
-    const val ANY_TYPE_NAME: String = "Any"
-
-    const val NONE_TYPE_NAME: String = "None"
-
     // -------- Syntax Elements --------
 
     const val ADL_COMMENT_MARKER: String = "--"

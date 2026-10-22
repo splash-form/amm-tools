@@ -1,5 +1,8 @@
 package org.splashform.archetypeLibrary
 
+import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.bmmModel.definitions.BmmSyntaxDefinitions
+
 /**
  * Descriptor of an archetype rm_package grouping node in the semantic tree, e.g. "openEHR-EHR",
  * "openEHR-EHR_EXTRACT", "openEHR-DEMOGRAPHIC" — separate hierarchies for archetypes that share
@@ -23,13 +26,13 @@ class ArchLibPackage(rmPublisher: String, rmPackage: String) : ArchLibModelItem(
 
     init {
         require(rmPublisher.isNotEmpty() && rmPackage.isNotEmpty())
-        qualifiedName = "$rmPublisher$QUALIFIER_SEPARATOR$rmPackage"
+        qualifiedName = ArchetypeHrid.makeQualifiedRmClassName(
+            rmPublisher.split(BmmSyntaxDefinitions.NAMESPACE_DELIMITER).last(),rmPackage)
         name = rmPackage
         groupName = GROUP_NAME
     }
 
     companion object {
-        private const val QUALIFIER_SEPARATOR: String = "-"
         private const val GROUP_NAME: String = "model_group"
     }
 }
