@@ -212,10 +212,11 @@ class ArchetypeLibrary(val libraryAccess: ArchetypeLibraryInterface) {
             // example); we only take descendants that are also in the merged suppliers list of the classes in
             // each top package
             model.packages.values.first().packages.forEach { (key, pkg) ->
-                // Inspect the classes in this package; generate the total supplier closure
+                // Inspect the classes in this package; generate the total supplier closure, plus the origin classes
                 val compClosure: MutableSet<String> = mutableSetOf()
                 pkg.doAllClasses { cl ->
                     compClosure.addAll(model.supplierClosure(cl.name, true, ancClassName))
+                    compClosure.add(cl.name)
                 }
 
                 val topPkgNode = ArchLibPackage(model.publisher, key.uppercase())

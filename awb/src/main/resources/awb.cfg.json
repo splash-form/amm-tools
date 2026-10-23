@@ -5,8 +5,8 @@
   },
   "repository": {
     "locations": {
-      "openEHR CKM": "/home/thomas/openEHR/openEHR-CKM-ADL2",
-      "ADL-test": "/home/thomas/Splash/splashlang/adl2-test-archetypes"
+      "openEHR CKM": "/home/thomas/openEHR/openEHR-CKM",
+      "SPLASH": "/home/thomas/Splash/splashlang/splash-archetypes"
     },
     "current_library_name": "openEHR CKM"
   },
