@@ -24,6 +24,8 @@ val libGrammars by configurations.creating {
 }
 
 dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-cli:0.3.6")
+
     // grammar-core, elParser, and testFixtures come from the included grammar-tools build
     // (see settings.gradle.kts)
     libGrammars("org.splashform:grammar-core:0.2.2")

@@ -21,19 +21,23 @@ import java.io.File
  * [ArchetypeLibraryInterfaces]'s class doc. `errors`/`ODIN_OBJECT_READER` load-error tracking is
  * not converted either (see [ArchetypeLibraryInterface]'s class doc).
  */
-class ArchetypeRepositoryInterface(val localDirectory: String) {
+class ArchetypeRepositoryInterface(aRootDir: String) {
 
-    val repositoryDefinitionFilePath: String
-        get() {
-            require(hasLocalDirectory)
-            return File(localDirectory, REPOSITORY_FILE_NAME).path
-        }
+    val rootDir = aRootDir
+
+    init {
+        require(rootDir.isNotEmpty() && File(rootDir).isDirectory) { "Invalid repository directory: $rootDir"}
+    }
+
+    /**
+     * This will always be rootDir/_repo.json
+     */
+    val repositoryDefinitionFilePath: String = File(rootDir, REPOSITORY_FILE_NAME).path
 
     private var localDefinitionCache: ArchetypeRepositoryDefinition? = null
 
     val repositoryDefinition: ArchetypeRepositoryDefinition
         get() {
-            require(hasLocalDirectory)
             localDefinitionCache?.let { return it }
             val file = File(repositoryDefinitionFilePath)
             val definition = if (file.exists())
@@ -48,40 +52,34 @@ class ArchetypeRepositoryInterface(val localDirectory: String) {
     /** Libraries of this repository, keyed by library key. */
     val libraryInterfaces: Map<String, ArchetypeLibraryInterface>
         get() {
-            require(hasLocalDirectory)
             return ArchetypeEnv.libraryInterfaces.associateBy { it -> it.key }
-                .filterValues { it -> it.repositoryKey == localDirectory }
+                .filterValues { it -> it.repositoryKey == rootDir }
         }
 
     val key: String
         get() = repositoryDefinition.key
 
-    val hasLocalDirectory: Boolean
-        get() = localDirectory.isNotEmpty()
-
     /** True if the repository has any libraries. */
     val hasLibraries: Boolean
-        get() = ArchetypeEnv.libraryInterfaces.any { it -> it.repositoryKey == localDirectory }
+        get() = ArchetypeEnv.libraryInterfaces.any { it -> it.repositoryKey == rootDir }
 
     /** Library interfaces of this repository that failed to load. */
     val failedLibraryInterfaces: List<ArchetypeLibraryInterface>
         get() = ArchetypeEnv.libraryInterfaces.failedInterfaces
-            .filter { it -> it.repositoryKey == localDirectory }
+            .filter { it -> it.repositoryKey == rootDir }
 
     fun reloadRepositoryDefinition() {
-        require(hasLocalDirectory)
         localDefinitionCache = null
     }
 
     /** Populate libraries from the file system, by finding all `_repo_lib.idx` files under [localDirectory]. */
     fun populateLibraries() {
-        require(hasLocalDirectory)
         libraryInterfaces.keys.toList().forEach { it -> ArchetypeEnv.libraryInterfaces.remove(it) }
         failedLibraryInterfaces.forEach { it -> ArchetypeEnv.libraryInterfaces.removeFailedInterface(it) }
 
-        File(localDirectory).walkTopDown()
+        File(rootDir).walkTopDown()
             .filter { it -> it.isFile && it.name == ArchetypeLibraryInterface.LIB_FILE_NAME }
-            .forEach { it -> ArchetypeEnv.libraryInterfaces.extend(requireNotNull(it.parent), localDirectory) }
+            .forEach { it -> ArchetypeEnv.libraryInterfaces.extend(requireNotNull(it.parent), rootDir) }
     }
 
     companion object {

@@ -65,7 +65,7 @@ class ArchetypeRepositoryInterfaces : Iterable<ArchetypeRepositoryInterface> {
         if (!repositoryExistsAtPath(path) || repositories.containsKey(path)) return false
         val candidateKey = ArchetypeRepositoryInterface(path).key
         if (!hasKey(candidateKey)) return true
-        repositories.values.firstOrNull { it -> it.key == candidateKey }?.let { it -> lastDuplicateKeyPath = it.localDirectory }
+        repositories.values.firstOrNull { it -> it.key == candidateKey }?.let { it -> lastDuplicateKeyPath = it.rootDir }
         return false
     }
 
@@ -102,7 +102,7 @@ class ArchetypeRepositoryInterfaces : Iterable<ArchetypeRepositoryInterface> {
     /** Remove [repo] and all its libraries from the configuration (nothing on disk is touched). */
     fun remove(repo: ArchetypeRepositoryInterface) {
         require(hasRepository(repo))
-        ArchetypeEnv.libraryInterfaces.removeRepository(repo.localDirectory)
-        repositories.remove(repo.localDirectory)
+        ArchetypeEnv.libraryInterfaces.removeRepository(repo.rootDir)
+        repositories.remove(repo.rootDir)
     }
 }

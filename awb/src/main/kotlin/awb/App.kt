@@ -65,6 +65,7 @@ fun main(args: Array<String>) {
     AppShell.initialise()
 
     ArchetypeEnv.repositoryInterfaces.repositories.forEach { println(it.key) }
+
     ArchetypeEnv.libraries.libraries.forEach { (key, lib) ->
         println("\n\n================== library $key =================\n")
         lib.doAllSemantic(::printItem)
@@ -72,6 +73,6 @@ fun main(args: Array<String>) {
 }
 
 private fun printItem(ali: ArchLibItem) {
-   // if (ali.subtreeArtefactCount(listOf("archetype")) > 0)
+    //if (ali.subtreeArtefactCount(listOf("archetype")) > 0)
         println("  ".repeat(ali.depth) + ali.qualifiedName)
 }

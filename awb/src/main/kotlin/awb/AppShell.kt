@@ -1,6 +1,7 @@
 package awb
 
 import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Shredder.RepositoryShredder
 import org.splashform.awb.AppConfig
 import org.splashform.awb.AppConfig.CURRENT_LIBRARY_NAME
 import org.splashform.awb.AppConfig.REFERENCE_MODELS
@@ -8,7 +9,6 @@ import org.splashform.awb.AppConfig.REPOSITORY_LOCATIONS
 import org.splashform.awb.AppDefinitions.AWB_CFG_FILENAME
 import org.splashform.awb.AwbAppSettings
 import org.splashform.bmmCompiler.BmmCompiler
-import org.splashform.bmmModel.definitions.BmmDefinitions.BMM_FILES_LOCATION
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.LoggerConfig
@@ -41,8 +41,7 @@ object AppShell {
         } else
             throw RuntimeException("Error: '$cfgFilePath' does not contain $REFERENCE_MODELS (Map<String, String>)")
 
-        // read archetype repositories - these will be Git repository root points
-        // so we need to add the /bmm on the end for the location of the bmml files
+        // read archetype repositories - these are usually Git repository root points
         if (AppConfig.hasPath(REPOSITORY_LOCATIONS)) {
             val repos = AppConfig.getStringMap(REPOSITORY_LOCATIONS)
             repos.values.forEach { path ->
@@ -55,13 +54,26 @@ object AppShell {
         } else
             throw RuntimeException("Error: '$cfgFilePath' does not contain $REPOSITORY_LOCATIONS (Map<String, String>)")
 
-        // repositories and libraries should be set up by here
+        // Repository and library interfaces should be set up by here
         if (AppConfig.hasPath(CURRENT_LIBRARY_NAME) &&
                 !ArchetypeEnv.libraryInterfaces.has(AppConfig.getString(CURRENT_LIBRARY_NAME)))
             AppConfig.forgetPath(CURRENT_LIBRARY_NAME)
 
-        // eagerly build the full hierarchy (file-system and semantic trees) for every
-        // discovered library, not just whichever one ends up current
+        // ---------------------------- shred the repos ----------------------------
+        // iterate on repositories, and process those ones that have a /adl2 directory at the top;
+        // this will become the src dir for the shredder; the output dir will be /adl2-shredded
+        ArchetypeEnv.repositoryInterfaces.repositories.forEach { (key, repo) ->
+            if (repo.hasLibraries) {
+                println("\n\n================== repository $key =================\n")
+
+                // TODO: shredding
+                RepositoryShredder.shred(repo)
+            }
+        }
+
+        // Build the full hierarchy (file-system and semantic trees) for every discovered library, not just whichever
+        // one ends up current
+        // TODO: when shredding implemented, we perform this part on the shredded area
         if (!ArchetypeEnv.libraryInterfaces.isEmpty) {
             if (!ArchetypeEnv.libraries.hasCurrentLibrary)
                 ArchetypeEnv.libraries.currentLibraryName = ArchetypeEnv.libraryInterfaces.keys.first()

@@ -1,41 +1,104 @@
 # Objective
 
-Create 
+Create an ADL2 archetype 'shredder'. 
 
 # Detailed Requirement
 
-## Libraries to convert
+## Design concept
 
-In this Task, the object is to convert the library in /home/thomas/openEHR/tools/adl-tools/components/archetype_repository/src/library and a bit of archetype_repository/src/repository. There are some generic classes like FILE_CONTEXT that can be found in the EOMF library.
+ADL2 archetypes are normally available as single file artifacts, containing multiple syntaxes, language translations and so on. The object of this work is to 'shred' this kind of file into what will become the new normative format, consisting of multiple files. The new format will allow easier parsing (one syntax per file) and easier generation of downstream artifacts.
 
-## Conversion notes
+The shredding operation involves parsing, but only sufficient to slice the archetype file up. One of the key parts of the operation is to convert the now-obsolete ODIN syntax into JSON (and probably YAML in the future).
 
-Not all Eiffel code needs to be converted. Elements of the code relating to 'adhoc' archetypes and also to 'legacy' (ADL 1.4) archetype files may be omitted - they are not needed in the new code.
+## Repository structure
 
-You will see reference to DT_XXX classes and dt_xxx routines ('DT' = data_tree library in EOMF/library). These can be ignored - they implement the same capability as libraries like Jackson that enable JSON serialise and deserialise. We'll replace any Eiffel use of DT later. Where there are calls to dt_routines, put a TODO comment with the original call.
+The overall structure of an archetype repository on which shredding can be performed is as follows:
 
-In the Eiffel archetype_repository/src/repository package, there is code designed to support git file repositories. We don't need this at the moment, so just convert the bare structuers provided by ARCHETYPE_REPOSITORY_INTERFACE and ARCHETYPE_REPOSITORY_INTERFACES. You can ignore 'remotes', 'clone' and similar, but we want to retain ARCHETYPE_REPOSITORY_DEFINITION, which implements an in-memory version of a simple meta-data file.
+<repo-root>
+    +--- adl2/
+    |       +--- flat ADL2 files, freely arranged in directories, with _repo_lib.json files to indicate logical 'libraries'
+    |
+    +--- adl2-shredded
+            +--- copy of /adl2 file structure, but with archetype files replaced by the shredded structure shown below.
 
-## Calling logic
+## Shredded form
 
-The entry-point ARCHETYPE_REPOSITORY_INTERFACE.make, which takes a file-system path as an argument. Here, use ~/openEHR/tools/CKM-mirror as the repository location. The call ARCHETYPE_LIBRARY.populate is the driver call to actually get the archetypes read in. This is called ultimately from SHARED_ARCHETYPE_LIBRARIES.use_current_library.
+The output structure is a small file system hierarchy, of the following form: 
 
-## Target locations
+<archetype id root (no version info)>/
+    +--- v0/
+    |     ...
+    |
+    +--- v1/
+          +--- metadata.json                        # metadata from top of file
+          +--- model/
+          |     +--- definition.cdl                 # main definition part, in 'cadl2' syntax
+          |     +--- rules.el                       # optional; rule in EL or BEL syntax
+          |
+          +--- languages.json
+          |
+          +--- description/
+          |     +--- description.json
+          |     +--- details/
+          |             +--- details-en.json
+          |             +--- details-jp.json
+          |             +--- etc
+          |
+          +--- terminology/
+          |     +--- term_definitions/
+          |     |       +--- term_definitions-en.json
+          |     |       +--- term_definitions-jp.json
+          |     |       +--- etc
+          |     |
+          |     +--- term_bindings/
+          |     |       +--- term_bindings-snomed.json
+          |     |       +--- term_bindings-loinc.json
+          |     |       +--- etc
+          |     |
+          |     +--- value_sets.json
+          |
+          +--- annotations/
 
-The newly created Kotlin classes will go into :ammModel/src/main/kotlin/aom2/arch_library
+The root directory is something like "openEHR-EHR-OBSERVATION.blood_pressure", i.e. without the version part.
+
+The metadata.json file typically would be as follows:
+
+```json
+{
+    "id": "openEHR-EHR-OBSERVATION.blood_pressure.v2.0.8",
+    "artefact_type": "archetype",
+    "adl_version": "2.1.0",
+    "rm_release": "1.0.3",
+    "generated": false,
+    "uid": "1811b084-29c0-4bec-bde3-c70b7a5bc28e"
+}
+```
+It may also have a "specialise" value, for specialised archetypes.
+
+The contents of the other JSON files are direct equivalents of the relevant elements of the ODIN text.
+
+## Development approach
+
+See amm-tools/ammParser/.../adl2shredder for initial code structure. The general idea is that all the archetypes in the source area will be visited and shredded into the target directory (within the same folder structure as the source area).
+
+There is already an Adl2Shredder parser and an Adl2ShredderListener that could be used as a basis to perform the actual work.
+
+One thing that has to be done is to implement an Odin listener or visitor (or maybe more than one) that creates in-memory data structures that can be serialised to JSON (and possibly to YAML at a later point.)
+
+The *entry point* for the process is he awb App, which calls AppShell.initialise(). From there, calls are made to RepositoryShredder.shred().
 
 ## Strategy 
 
 Steps as follows.
 
-1. review the main code, and any referenced EOMF classes
-2. produce a conversion proposal, that may include replacing some elements of the original code, e.g. relating to file reading, string handling etc, with more typical Kotlin (or Java) lib calls.
+1. review the existing code in the :awb and :ammParser modules.
+2. produce an implementation
 3. I will review and provide any adjustments needed
-4. Commence conversion
+4. Commence development
 
 ## Unit tests
 
-Create a unit test that populates the library from the archetypes in ~/openEHR/tools/CKM-mirror. The _repo files at the top of CKM-mirror are the meta-data files that correspond to ARCHETYPE_REPOSITORY_DEFINITION. Anything further will require more work.
+Create a unit test that shreds one archetype.
 
 
 

@@ -12,7 +12,7 @@ import org.splashform.ammParser.generated.OdinParserListener
  * which can be extended to create a listener which only needs to handle a subset
  * of the available methods.
  */
-public open class OdinSimpleListener : OdinParserBaseListener() {
+open class OdinSimpleListener : OdinParserBaseListener() {
     /**
      * The default implementation does nothing.
      */
