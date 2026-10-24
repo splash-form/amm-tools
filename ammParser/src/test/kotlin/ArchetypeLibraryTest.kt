@@ -30,8 +30,8 @@ class ArchetypeLibraryTest {
         val modelWithProfile = BmmModelAccess.bmmModels.values.firstOrNull { it -> it.ammProfile != null }
         assertEquals("LOCATABLE", modelWithProfile?.ammProfile?.archetypeParentClass)
 
-        val repoPath = File(System.getProperty("user.home"), "openEHR/openEHR-CKM-ADL2")
-        require(repoPath.isDirectory) { "openEHR-CKM-ADL2 checkout not found at $repoPath" }
+        val repoPath = File(System.getProperty("user.home"), "openEHR/openEHR-CKM")
+        require(repoPath.isDirectory) { "openEHR-CKM checkout not found at $repoPath" }
 
         val repositoryInterfaces = ArchetypeEnv.repositoryInterfaces
         repositoryInterfaces.extend(repoPath.absolutePath)
@@ -49,13 +49,19 @@ class ArchetypeLibraryTest {
         assertTrue(library.archetypeCount > 500)
         assertTrue(library.hasArchetypeWithId("openEHR-EHR-CLUSTER.exam-inspection.v0.0.1-alpha"))
 
-        // the semantic tree should have one top-level node per rm_package actually present in
-        // this library's archetypes (keeping e.g. EHR and DEMOGRAPHIC CLUSTER archetypes in
-        // separate hierarchies), each rooted at LOCATABLE's immediate descendants rather than
-        // every primitive/leaf type under `Any`
-        val packageNames = library.semanticTree.children.map { it -> it.name }.toSet()
-        assertEquals(setOf("EHR", "DEMOGRAPHIC"), packageNames)
-        library.semanticTree.children.forEach { packageNode ->
+        // the semantic tree has one top-level node per BMM domain model loaded from openehr-bmm
+        // (the clinical "healthcare" domain, kept separate from the "languages"/"test" domains
+        // that this repo also happens to define), each of which then has one child per rm_package
+        // actually used by this library's archetypes (keeping e.g. EHR and DEMOGRAPHIC CLUSTER
+        // archetypes in separate hierarchies), each in turn rooted at LOCATABLE's immediate
+        // descendants rather than every primitive/leaf type under `Any`
+        val domainNames = library.semanticTree.children.map { it -> it.name }.toSet()
+        assertEquals(setOf("healthcare", "languages", "test"), domainNames)
+
+        val healthcareDomain = library.semanticTree.childWithName("healthcare")
+        val rmPackageNames = healthcareDomain.children.map { it -> it.name }.toSet()
+        assertEquals(setOf("EHR", "DEMOGRAPHIC", "EHR_EXTRACT"), rmPackageNames)
+        healthcareDomain.children.forEach { packageNode ->
             assertEquals(setOf("LOCATABLE"), packageNode.children.map { it -> it.name }.toSet())
         }
 
