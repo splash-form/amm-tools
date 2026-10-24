@@ -1,0 +1,89 @@
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.splashform.adl2Materializer.DescriptionDto
+import org.splashform.adl2Materializer.DescriptionItemDto
+import org.splashform.adl2Materializer.LanguageDto
+import org.splashform.adl2Materializer.MATERIALIZER_JSON
+import org.splashform.adl2Materializer.TermDto
+import org.splashform.adl2Materializer.materializeTerminology
+import org.splashform.adl2Materializer.toResourceDescription
+import org.splashform.adl2Materializer.toResourceDescriptionItem
+import org.splashform.adl2Materializer.toTranslations
+import org.splashform.adl2Shredder.ArchetypeShredder
+import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.model.archetype.AuthoredArchetype
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Shreds the same fixture [ArchetypeShredderTest] does, then decodes every non-model shredded
+ * JSON fragment (language, description, terminology, annotations) through the DTOs/naming
+ * strategy in [org.splashform.adl2Materializer] and assembles a real
+ * [org.splashform.aom2.model.archetype.AuthoredArchetype] from them — i.e. everything short of
+ * `model/definition.cdl`/`rules.el`, which stay raw text pending cADL2/EL parser integration.
+ */
+class SectionMaterializerTest {
+
+    @Test
+    fun materializesNonModelSections(@TempDir tempDir: File) {
+        val sourceFile = File(
+            requireNotNull(javaClass.classLoader.getResource(FIXTURE_RESOURCE_PATH)) {
+                "test fixture not found on classpath: $FIXTURE_RESOURCE_PATH"
+            }.toURI()
+        )
+        ArchetypeShredder.shred(sourceFile, tempDir)
+        val archetypeDir = File(tempDir, "openEHR-EHR-COMPOSITION.annotations_rm_path/v1")
+
+        val languageDto = decode<LanguageDto>(File(archetypeDir, "language.json"))
+        assertEquals("en", languageDto.originalLanguage)
+        val translations = languageDto.toTranslations()
+
+        val descriptionDto = decode<DescriptionDto>(File(archetypeDir, "description/description.json"))
+        val detailsEn = decode<DescriptionItemDto>(File(archetypeDir, "description/details/en.json")).toResourceDescriptionItem("en")
+        assertEquals(listOf("ADL", "test"), detailsEn.keywords)
+        val description = descriptionDto.toResourceDescription(languageDto.originalLanguage, mapOf("en" to detailsEn))
+        assertEquals("published", description.lifecycleState)
+        assertEquals(detailsEn, description.detailForLanguage("en"))
+
+        val termDefinitionsEn = decode<Map<String, TermDto>>(File(archetypeDir, "terminology/term_definitions/en.json"))
+        val termBindingsOpenehr = decode<Map<String, String>>(File(archetypeDir, "terminology/term_bindings/openehr.json"))
+        val terminology = materializeTerminology(
+            originalLanguage = languageDto.originalLanguage,
+            conceptCode = "id1",
+            termDefinitions = mapOf("en" to termDefinitionsEn),
+            termBindings = mapOf("openehr" to termBindingsOpenehr),
+            valueSets = emptyMap()
+        )
+        assertEquals("Prescription", terminology.termDefinition("en", "id1").text)
+        assertEquals("http://openehr.org/id/433", terminology.termBinding("openehr", "at1"))
+
+        val annotations: JsonElement = MATERIALIZER_JSON.parseToJsonElement(File(archetypeDir, "annotations.json").readText())
+        assertTrue(annotations.jsonObject.containsKey("documentation"))
+
+        // Assemble into a real AuthoredArchetype: everything except model/definition.cdl + rules.el.
+        val archetype = AuthoredArchetype.makeEmptyDifferential(
+            ArchetypeHrid.makeFromString("openEHR-EHR-COMPOSITION.annotations_rm_path.v1.0.0"),
+            "1.0.2",
+            languageDto.originalLanguage
+        )
+        archetype.terminology = terminology
+        archetype.description = description
+        archetype.translations.putAll(translations)
+        archetype.annotations = annotations
+
+        assertEquals("en", archetype.originalLanguage)
+        assertEquals("published", archetype.description.lifecycleState)
+        assertEquals("Prescription", archetype.terminology.termDefinition("en", "id1").text)
+        assertTrue(archetype.hasAnnotations())
+    }
+
+    private inline fun <reified T> decode(file: File): T = MATERIALIZER_JSON.decodeFromString(file.readText())
+
+    companion object {
+        private const val FIXTURE_RESOURCE_PATH =
+            "adl2/pass/description/annotations/openEHR-EHR-COMPOSITION.annotations_rm_path.v1.0.0.adls"
+    }
+}

@@ -12,6 +12,10 @@ class OdinReader(logging: Boolean, keepAntlrErrors: Boolean) :
     SyntaxReader<OdinLexer, OdinParser>(logging, keepAntlrErrors)
 {
 
+    /** The parsed tree from the last [read] call, regardless of whether it had errors. */
+    var resultTree: OdinParser.OdinObjectContext? = null
+        private set
+
     // ---------------------- Implementation ----------------------
     override fun createLexerParser(textStream: CharStream, listener: ParseTreeListener) {
         val newLexer = OdinLexer(textStream)
@@ -22,6 +26,7 @@ class OdinReader(logging: Boolean, keepAntlrErrors: Boolean) :
 
     override fun doParse(lineOffset: Int, listener: ParseTreeListener) {
         val odinObjectCtx: OdinParser.OdinObjectContext = parser!!.odinObject()
+        resultTree = odinObjectCtx
 
         // perform second level parsing if artefact well-formed
         if (errors.hasNoErrors()) {

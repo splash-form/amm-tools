@@ -1,19 +1,30 @@
 package org.splashform.aom2.model.archetype
 
+import kotlinx.serialization.json.JsonElement
 import org.splashform.aom2.model.constraint.CComplexObject
-import org.splashform.aom2.model.description.ArchetypeDescription
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
+import org.splashform.resource.AuthoredResource
+import org.splashform.resource.ResourceDescription
+import org.splashform.resource.TranslationDetails
 
 /**
  * Authored archetype abstraction: an [Archetype] plus authoring metadata (ADL/RM version,
- * description, unique/build ids, free-form other-metadata).
+ * description, unique/build ids, free-form other-metadata), and an [AuthoredResource] (language,
+ * translations, description).
  *
- * Trimmed from the Eiffel `AUTHORED_ARCHETYPE` (311 lines): the `AUTHORED_RESOURCE` fields this
- * inherits in the original — `translations`, `annotations`, and the real `uid`/`build_uid`
- * (`HIER_OBJECT_ID`, an RM identifier type) — are not converted; `uid`/`buildUid` are
- * simplified to plain strings here. `overlayDifferential` (flattener-restricted in the
- * original) and `make_from_other` (deep-copy duplication) are likewise not converted —
- * both are flattener/phase-3 territory.
+ * Trimmed from the Eiffel `AUTHORED_ARCHETYPE` (311 lines): the real `uid`/`build_uid`
+ * (`HIER_OBJECT_ID`, an RM identifier type) are simplified to plain strings here.
+ * `overlayDifferential` (flattener-restricted in the original) and `make_from_other` (deep-copy
+ * duplication) are likewise not converted — both are flattener/phase-3 territory.
+ *
+ * The Eiffel original inherits *both* `ARCHETYPE` and `AUTHORED_RESOURCE` (Eiffel supports
+ * multiple inheritance) and "undefines" `ARCHETYPE`'s `original_language`/`languages_available`
+ * in favour of `AUTHORED_RESOURCE`'s own versions, which are independently stored and kept in
+ * sync by its `set_original_language` calling both precursors. Kotlin can't do that, and keeping
+ * two independently-settable copies of the same value in sync is a trap, not a feature — so here
+ * [originalLanguage] stays a single source of truth, delegating to [Archetype.terminology], and
+ * [languagesAvailable] is the union of what the terminology and the [translations] map each know
+ * about.
  */
 open class AuthoredArchetype protected constructor(
     archetypeId: ArchetypeHrid,
@@ -21,7 +32,7 @@ open class AuthoredArchetype protected constructor(
     terminology: ArchetypeTerminology,
     adlVersion: String,
     rmRelease: String
-) : Archetype(archetypeId, definition, terminology) {
+) : Archetype(archetypeId, definition, terminology), AuthoredResource {
 
     companion object {
         /** A plausible-looking default; the Eiffel original derives this from `OPENEHR_VERSION`, not converted here. */
@@ -34,7 +45,7 @@ open class AuthoredArchetype protected constructor(
             archetypeId: ArchetypeHrid,
             uid: String?,
             buildUid: String?,
-            description: ArchetypeDescription,
+            description: ResourceDescription,
             definition: CComplexObject,
             terminology: ArchetypeTerminology
         ): AuthoredArchetype =
@@ -51,7 +62,7 @@ open class AuthoredArchetype protected constructor(
             return AuthoredArchetype(archetypeId, definition, terminology, LATEST_ADL_VERSION, rmRelease).also {
                 it.isValid = true
                 it.setDifferential()
-                it.description = ArchetypeDescription()
+                it.description = ResourceDescription(originalLanguage = originalLanguage)
             }
         }
 
@@ -69,7 +80,7 @@ open class AuthoredArchetype protected constructor(
                 it.isValid = true
                 it.setDifferential()
                 it.parentArchetypeId = parentId
-                it.description = ArchetypeDescription()
+                it.description = ResourceDescription(originalLanguage = originalLanguage)
             }
         }
 
@@ -91,7 +102,17 @@ open class AuthoredArchetype protected constructor(
     /** Semver-compatible release of the reference model this archetype was based on. */
     var rmRelease: String = rmRelease
 
-    var description: ArchetypeDescription = ArchetypeDescription()
+    override var description: ResourceDescription = ResourceDescription()
+
+    override val translations: MutableMap<String, TranslationDetails> = mutableMapOf()
+
+    override var annotations: JsonElement? = null
+
+    override val originalLanguage: String
+        get() = terminology.originalLanguage
+
+    override val languagesAvailable: Set<String>
+        get() = terminology.languagesAvailable + translations.keys
 
     /** Other top-level meta-data. */
     val otherMetadata: MutableMap<String, String> = mutableMapOf()

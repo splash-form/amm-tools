@@ -66,7 +66,6 @@ object AppShell {
             if (repo.hasLibraries) {
                 println("\n\n================== repository $key =================\n")
 
-                // TODO: shredding
                 RepositoryShredder.shred(repo)
             }
         }

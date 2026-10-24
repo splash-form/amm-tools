@@ -128,10 +128,10 @@ open class Archetype protected constructor(
 
     // -------- Access --------
 
-    val originalLanguage: String
+    open val originalLanguage: String
         get() = terminology.originalLanguage
 
-    val languagesAvailable: Set<String>
+    open val languagesAvailable: Set<String>
         get() = terminology.languagesAvailable
 
     /** Infer the number of specialisation levels from the concept code. */

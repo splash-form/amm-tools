@@ -1,46 +1,45 @@
 package org.splashform.adl2Shredder
 
-import archetypeLibrary.ArchetypeEnv
-import org.antlr.v4.kotlinruntime.CharStreams
-import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
+import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.archetypeLibrary.ArchetypeRepositoryInterface
 import java.io.File
-import java.nio.file.Files
 
+/**
+ * Shreds every ADL2 archetype file under a repository's `adl2/` directory into the new multi-file
+ * form under `adl2-shredded/`, mirroring the rest of the directory structure as-is (non-archetype
+ * files, e.g. `_repo_lib.json`, are copied verbatim).
+ *
+ * Deliberately runs independently of Task03's library/RM-model cataloguing
+ * ([org.splashform.archetypeLibrary.ArchetypeEnv]): the shredded form is intended to become the
+ * normative source form that all real parsing eventually happens from, so even an archetype with
+ * a malformed header or no matching loaded RM model still gets a shredding attempt here, rather
+ * than being silently skipped the way [org.splashform.archetypeLibrary.ArchetypeFileSource] skips
+ * it when cataloguing.
+ */
 object RepositoryShredder {
 
-    /**
-     * [repo] location of ADL2 source files, usually <repo-root>/adl2
-     */
+    private const val SOURCE_DIR_NAME: String = "adl2"
+    private const val SHREDDED_DIR_NAME: String = "adl2-shredded"
+
+    /** [repo]'s source files are at `<repo.rootDir>/adl2`. */
     fun shred(repo: ArchetypeRepositoryInterface) {
-        var absSrcDir = File(repo.rootDir, "adl2")
-        var absOutputDir = File(repo.rootDir, "adl2-shredded")
+        val srcDir = File(repo.rootDir, SOURCE_DIR_NAME)
+        val outputDir = File(repo.rootDir, SHREDDED_DIR_NAME)
+        if (!srcDir.isDirectory) return
 
-        // iterate on the whole file structure of the repo, reproduce the same structure in the shredded repo
-        // and then shred the files from the source to the target location
-        absSrcDir.walkTopDown().forEach { file ->
+        // clean regenerate, for now - see RepositoryShredder's class doc; a later pass will mark
+        // already-shredded archetypes so they aren't overwritten on every run
+        outputDir.deleteRecursively()
+        outputDir.mkdirs()
 
-
-            // For each source archetype
-            // create a reader - Adl2Shredder(false, false), and listener - Adl2ShredderListener(false, false, 0)
-            // Boilerplate code something like:
-//            val text = String(Files.readAllBytes(path), Charsets.UTF_8).removePrefix("﻿")
-//            reader.read(CharStreams.fromString(text, path.toString()), artefactType, 0, listener)
-//            // report results
-//            if (reader.errors.hasErrors()) {
-//                errorCount++
-//                println("ERRORS: ----------------- ${path} ----------------")
-//                println(reader.errors.errors()[0].qualifiedMessage()) // first error only
-//                println()
-//            }
-//            if (reader.errors.hasWarnings()) {
-//                println("WARNINGS:  ----------------- ${path} ----------------");
-//                println(reader.errors.warnings()[0].qualifiedMessage()); // first error only
-//                println();
-//            }
-
+        srcDir.walkTopDown().filter { it -> it.isFile }.forEach { file ->
+            val targetParentDir = File(outputDir, file.parentFile.relativeTo(srcDir).path)
+            if (file.name.endsWith(AmmDefinitions.FILE_EXTENSION_ARCHETYPE_SOURCE, ignoreCase = true))
+                ArchetypeShredder.shred(file, targetParentDir)
+            else {
+                targetParentDir.mkdirs()
+                file.copyTo(File(targetParentDir, file.name), overwrite = true)
+            }
         }
     }
-
-
 }

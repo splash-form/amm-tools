@@ -1,0 +1,97 @@
+package org.splashform.adl2Shredder
+
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import org.splashform.aom2.model.archetype.AmmDefinitions
+import java.io.File
+
+/**
+ * Writes a [ShreddedArchetype] out as the multi-file shredded form described in Task04, under
+ * `<targetParentDir>/<hridRoot>/v<majorVersion>/`.
+ */
+object ShreddedArchetypeWriter {
+
+    private val json = Json { prettyPrint = true }
+
+    fun write(archetype: ShreddedArchetype, targetParentDir: File) {
+        val id = requireNotNull(archetype.archetypeId)
+        val archetypeDir = File(File(targetParentDir, id.hridRoot), "v${id.majorVersion}")
+        archetypeDir.mkdirs()
+
+        writeMetadata(archetype, archetypeDir)
+        writeModel(archetype, archetypeDir)
+        archetype.language?.let { it -> writeJson(it, File(archetypeDir, "language.json")) }
+        archetype.description?.let { it -> writeDescription(it, archetypeDir) }
+        archetype.terminology?.let { it -> writeTerminology(it, archetypeDir) }
+        archetype.annotations?.let { it -> writeJson(it, File(archetypeDir, "annotations.json")) }
+        archetype.rmOverlay?.let { it -> writeJson(it, File(archetypeDir, "rm_overlay.json")) }
+        archetype.componentTerminologies?.let { it ->
+            writeJson(it, File(archetypeDir, "component_terminologies.json"))
+        }
+    }
+
+    private fun writeMetadata(archetype: ShreddedArchetype, archetypeDir: File) {
+        val id = requireNotNull(archetype.archetypeId)
+        val obj = buildJsonObject {
+            put("id", JsonPrimitive(id.physicalId))
+            put("artefact_type", JsonPrimitive(AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE))
+            archetype.specialise?.let { it -> put("specialise", JsonPrimitive(it)) }
+            archetype.metadata.forEach { (key, value) -> put(key, value) }
+        }
+        writeJson(obj, File(archetypeDir, "metadata.json"))
+    }
+
+    private fun writeModel(archetype: ShreddedArchetype, archetypeDir: File) {
+        val modelDir = File(archetypeDir, "model")
+        modelDir.mkdirs()
+        File(modelDir, "definition.cdl").writeText(archetype.definitionText)
+        archetype.rulesText?.let { it -> File(modelDir, "rules.el").writeText(it) }
+    }
+
+    /** `description.json` holds everything except `details`, which is split one file per language. */
+    private fun writeDescription(description: JsonElement, archetypeDir: File) {
+        val obj = description.jsonObject
+        val topLevel = buildJsonObject { obj.forEach { (key, value) -> if (key != DETAILS_KEY) put(key, value) } }
+        writeJson(topLevel, File(archetypeDir, "description/description.json"))
+
+        obj[DETAILS_KEY]?.jsonObject?.forEach { (lang, value) ->
+            writeJson(value, File(archetypeDir, "description/details/$lang.json"))
+        }
+    }
+
+    /**
+     * `term_definitions`/`term_bindings` are split one file per language/terminology; `value_sets`
+     * isn't language-specific, so it stays as one file. Any other top-level key (forward
+     * compatibility — none seen in this project's archetypes so far) falls through to its own
+     * generic `terminology/<key>.json`.
+     */
+    private fun writeTerminology(terminology: JsonElement, archetypeDir: File) {
+        val obj = terminology.jsonObject
+        obj[TERM_DEFINITIONS_KEY]?.jsonObject?.forEach { (lang, value) ->
+            writeJson(value, File(archetypeDir, "terminology/term_definitions/$lang.json"))
+        }
+        obj[TERM_BINDINGS_KEY]?.jsonObject?.forEach { (terminologyName, value) ->
+            writeJson(value, File(archetypeDir, "terminology/term_bindings/$terminologyName.json"))
+        }
+        obj[VALUE_SETS_KEY]?.let { it -> writeJson(it, File(archetypeDir, "terminology/value_sets.json")) }
+
+        obj.forEach { (key, value) ->
+            if (key !in KNOWN_TERMINOLOGY_KEYS) writeJson(value, File(archetypeDir, "terminology/$key.json"))
+        }
+    }
+
+    private fun writeJson(content: JsonElement, file: File) {
+        file.parentFile.mkdirs()
+        file.writeText(json.encodeToString(content))
+    }
+
+    private const val DETAILS_KEY: String = "details"
+    private const val TERM_DEFINITIONS_KEY: String = "term_definitions"
+    private const val TERM_BINDINGS_KEY: String = "term_bindings"
+    private const val VALUE_SETS_KEY: String = "value_sets"
+    private val KNOWN_TERMINOLOGY_KEYS: Set<String> = setOf(TERM_DEFINITIONS_KEY, TERM_BINDINGS_KEY, VALUE_SETS_KEY)
+}

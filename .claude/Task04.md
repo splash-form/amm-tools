@@ -57,7 +57,7 @@ The output structure is a small file system hierarchy, of the following form:
           |     |
           |     +--- value_sets.json
           |
-          +--- annotations/
+          +--- annotations.json
 
 The root directory is something like "openEHR-EHR-OBSERVATION.blood_pressure", i.e. without the version part.
 

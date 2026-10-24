@@ -12,6 +12,10 @@ class Adl2Shredder(logging: Boolean, keepAntlrErrors: Boolean) :
     SyntaxReader<Adl2Lexer, Adl2Parser>(logging, keepAntlrErrors)
 {
 
+    /** The parsed tree from the last [read] call, regardless of whether it had errors. */
+    var resultTree: Adl2Parser.AdlObjectContext? = null
+        private set
+
     // ---------------------- Implementation ----------------------
     override fun createLexerParser(textStream: CharStream, listener: ParseTreeListener) {
         val newLexer = Adl2Lexer(textStream)
@@ -29,6 +33,7 @@ class Adl2Shredder(logging: Boolean, keepAntlrErrors: Boolean) :
         // to find all the subordinate syntax (i.e. cADl, ODIN, EL) chunks and keep them as
         // text blocks
         val adlObjectCtx: Adl2Parser.AdlObjectContext = parser!!.adlObject()
+        resultTree = adlObjectCtx
 
         // Now we walk that tree with an Adl2 listener that grabs the syntax blocks and parses
         // each one, using Cadl2Reader, OdinReader, ElReader.

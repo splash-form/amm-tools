@@ -2,6 +2,12 @@ package org.splashform.adl2Shredder
 
 import cadlReader.Cadl2SimpleListener
 import elReader.ElSimpleListener
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.antlr.v4.kotlinruntime.ParserRuleContext
 import org.antlr.v4.kotlinruntime.tree.ErrorNode
 import org.antlr.v4.kotlinruntime.tree.TerminalNode
@@ -11,14 +17,22 @@ import org.splashform.adl2Parser.OdinReader
 import org.splashform.adl2Parser.OdinShredderListener
 import org.splashform.ammParser.generated.Adl2Parser
 import org.splashform.ammParser.generated.Adl2ParserBaseListener
+import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.antlr.ANTLRParserErrors
 import org.splashform.elParser.cadlReader.Cadl2Reader
 import org.splashform.grammarUtils.common.SyntaxUtils
 
 /**
- * An Adl2ParserListener that takes the meta-data and sub-parts of an archetype and dispatches
- * the relevant syntax readers on the sub-parts, to generate q full AMM in memory representation
- * of an archetype.
+ * An Adl2ParserListener that takes the meta-data and sub-parts of an archetype and builds a
+ * [ShreddedArchetype] in memory, ready to be written out to the new multi-file shredded form by
+ * [ShreddedArchetypeWriter]. Converted from a validation-only stub (see [org.splashform.adl2Parser.Adl2ReaderListener]
+ * for the full-model-building equivalent this is based on) into one that actually captures
+ * content, for Task04.
+ *
+ * `definition`/`rules` sections are kept as raw cADL2/EL source text (only ODIN is being retired
+ * to JSON — see [ShreddedArchetype]'s class doc); [cadl2Reader]/[elReader] are still run here
+ * purely to detect a malformed section, same as before.
  */
 class Adl2ShredderListener(
     logging: Boolean,
@@ -31,6 +45,9 @@ class Adl2ShredderListener(
     private val elReader: BelReader = BelReader(logging, keepAntlrErrors)
 
     private val lineOffset: Int = lineOffset
+
+    /** The archetype built up while walking; only valid once [enterAuthoredArchetype] has fired. */
+    lateinit var result: ShreddedArchetype
 
     fun reset() {
         errorTrackers = mutableMapOf(
@@ -51,167 +68,84 @@ class Adl2ShredderListener(
     var errorTrackers: MutableMap<String, ANTLRParserErrors> = mutableMapOf()
 
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterAdlObject(ctx: Adl2Parser.AdlObjectContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitAdlObject(ctx: Adl2Parser.AdlObjectContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
-    override fun enterAuthoredArchetype(ctx: Adl2Parser.AuthoredArchetypeContext) {}
+    override fun enterAuthoredArchetype(ctx: Adl2Parser.AuthoredArchetypeContext) {
+        result = ShreddedArchetype()
+    }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitAuthoredArchetype(ctx: Adl2Parser.AuthoredArchetypeContext) {}
 
     /**
-     * The default implementation does nothing.
+     * Templates/overlays/operational templates aren't shredded yet (see [ArchetypeShredder]'s
+     * class doc) — [result] is deliberately left unset here, and [ArchetypeShredder] checks the
+     * parse tree directly (before touching [result] at all) to detect and skip these.
      */
     override fun enterTemplate(ctx: Adl2Parser.TemplateContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitTemplate(ctx: Adl2Parser.TemplateContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterTemplateOverlay(ctx: Adl2Parser.TemplateOverlayContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitTemplateOverlay(ctx: Adl2Parser.TemplateOverlayContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterOperationalTemplate(ctx: Adl2Parser.OperationalTemplateContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitOperationalTemplate(ctx: Adl2Parser.OperationalTemplateContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterHeader(ctx: Adl2Parser.HeaderContext) {
-
+        val idText = ctx.ARCHETYPE_HRID().text
+        try {
+            result.archetypeId = ArchetypeHrid.makeFromString(idText)
+        } catch (e: IllegalArgumentException) {
+            Logger.warn { "invalid archetype id '$idText'" }
+        }
+        ctx.metaData()?.metaDataItem()?.forEach { item -> captureMetaDataItem(item) }
     }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitHeader(ctx: Adl2Parser.HeaderContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterMetaData(ctx: Adl2Parser.MetaDataContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitMetaData(ctx: Adl2Parser.MetaDataContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterMetaDataItem(ctx: Adl2Parser.MetaDataItemContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitMetaDataItem(ctx: Adl2Parser.MetaDataItemContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterMetaDataValueItem(ctx: Adl2Parser.MetaDataValueItemContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitMetaDataValueItem(ctx: Adl2Parser.MetaDataValueItemContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterMetaDataFlag(ctx: Adl2Parser.MetaDataFlagContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitMetaDataFlag(ctx: Adl2Parser.MetaDataFlagContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterMetaDataItemValue(ctx: Adl2Parser.MetaDataItemValueContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitMetaDataItemValue(ctx: Adl2Parser.MetaDataItemValueContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
-    override fun enterSpecializeSection(ctx: Adl2Parser.SpecializeSectionContext) {}
+    override fun enterSpecializeSection(ctx: Adl2Parser.SpecializeSectionContext) {
+        result.specialise = ctx.ARCHETYPE_REF().text
+    }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitSpecializeSection(ctx: Adl2Parser.SpecializeSectionContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterLanguageSection(ctx: Adl2Parser.LanguageSectionContext) {
-        odinReader.read(
-            SyntaxUtils.textToCharStream(ctx.odinText().ODIN_LINE()),
-            Adl2ReaderDefinitions.LANGUAGE_SECTION_NAME,
-            ctx.LANGUAGE_HEADER().symbol.line,
-            OdinShredderListener()
-        )
-        errorTrackers[Adl2ReaderDefinitions.LANGUAGE_SECTION_NAME]!!.appendMessages(odinReader.errors)
+        result.language = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.LANGUAGE_SECTION_NAME, ctx.LANGUAGE_HEADER().symbol.line)
+            ?.let { it -> normalizeLanguageCodes(it) }
     }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitLanguageSection(ctx: Adl2Parser.LanguageSectionContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterDescriptionSection(ctx: Adl2Parser.DescriptionSectionContext) {
-        odinReader.read(
-            SyntaxUtils.textToCharStream(ctx.odinText().ODIN_LINE()),
-            Adl2ReaderDefinitions.DESCRIPTION_SECTION_NAME,
-            ctx.DESCRIPTION_HEADER().symbol.line,
-            OdinShredderListener()
-        )
-        errorTrackers[Adl2ReaderDefinitions.DESCRIPTION_SECTION_NAME]!!.appendMessages(odinReader.errors)
+        result.description = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.DESCRIPTION_SECTION_NAME, ctx.DESCRIPTION_HEADER().symbol.line)
     }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitDescriptionSection(ctx: Adl2Parser.DescriptionSectionContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterDefinitionSection(ctx: Adl2Parser.DefinitionSectionContext) {
         cadl2Reader.read(
             SyntaxUtils.textToCharStream(ctx.cadlText().CADL_LINE()),
@@ -220,16 +154,11 @@ class Adl2ShredderListener(
             Cadl2SimpleListener()
         )
         errorTrackers[Adl2ReaderDefinitions.DEFINITION_SECTION_NAME]!!.appendMessages(cadl2Reader.errors)
+        result.definitionText = linesText(ctx.cadlText().CADL_LINE())
     }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitDefinitionSection(ctx: Adl2Parser.DefinitionSectionContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterRulesSection(ctx: Adl2Parser.RulesSectionContext) {
         elReader.read(
             SyntaxUtils.textToCharStream(ctx.elText().EL_LINE()),
@@ -238,135 +167,112 @@ class Adl2ShredderListener(
             ElSimpleListener()
         )
         errorTrackers[Adl2ReaderDefinitions.RULES_SECTION_NAME]!!.appendMessages(elReader.errors)
+        result.rulesText = linesText(ctx.elText().EL_LINE())
     }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitRulesSection(ctx: Adl2Parser.RulesSectionContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterRmOverlaySection(ctx: Adl2Parser.RmOverlaySectionContext) {
-        odinReader.read(
-            SyntaxUtils.textToCharStream(ctx.odinText().ODIN_LINE()),
-            Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME,
-            ctx.RM_OVERLAY_HEADER().symbol.line,
-            OdinShredderListener()
-        )
-        errorTrackers[Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME]!!.appendMessages(odinReader.errors)
+        result.rmOverlay = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME, ctx.RM_OVERLAY_HEADER().symbol.line)
     }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitRmOverlaySection(ctx: Adl2Parser.RmOverlaySectionContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterTerminologySection(ctx: Adl2Parser.TerminologySectionContext) {
-        odinReader.read(
-            SyntaxUtils.textToCharStream(ctx.odinText().ODIN_LINE()),
-            Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME,
-            ctx.TERMINOLOGY_HEADER().symbol.line,
-            OdinShredderListener()
-        )
-        errorTrackers[Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME]!!.appendMessages(odinReader.errors)
+        result.terminology = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME, ctx.TERMINOLOGY_HEADER().symbol.line)
     }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitTerminologySection(ctx: Adl2Parser.TerminologySectionContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterAnnotationsSection(ctx: Adl2Parser.AnnotationsSectionContext) {
-        odinReader.read(
-            SyntaxUtils.textToCharStream(ctx.odinText().ODIN_LINE()),
-            Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME,
-            ctx.ANNOTATIONS_HEADER().symbol.line,
-            OdinShredderListener()
-        )
-        errorTrackers[Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME]!!.appendMessages(odinReader.errors)
-
+        result.annotations = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME, ctx.ANNOTATIONS_HEADER().symbol.line)
     }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitAnnotationsSection(ctx: Adl2Parser.AnnotationsSectionContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterComponentTerminologiesSection(ctx: Adl2Parser.ComponentTerminologiesSectionContext) {
-        odinReader.read(
-            SyntaxUtils.textToCharStream(ctx.odinText().ODIN_LINE()),
-            Adl2ReaderDefinitions.COMPONENT_TERMINOLOGIES_SECTION_NAME,
-            ctx.COMPONENT_TERMINOLOGIES_HEADER().symbol.line,
-            OdinShredderListener()
+        result.componentTerminologies = readOdinSection(
+            ctx.odinText(), Adl2ReaderDefinitions.COMPONENT_TERMINOLOGIES_SECTION_NAME, ctx.COMPONENT_TERMINOLOGIES_HEADER().symbol.line
         )
-        errorTrackers[Adl2ReaderDefinitions.COMPONENT_TERMINOLOGIES_SECTION_NAME]!!.appendMessages(odinReader.errors)
     }
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitComponentTerminologiesSection(ctx: Adl2Parser.ComponentTerminologiesSectionContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterOdinText(ctx: Adl2Parser.OdinTextContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitOdinText(ctx: Adl2Parser.OdinTextContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterCadlText(ctx: Adl2Parser.CadlTextContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitCadlText(ctx: Adl2Parser.CadlTextContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterElText(ctx: Adl2Parser.ElTextContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitElText(ctx: Adl2Parser.ElTextContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun enterEveryRule(ctx: ParserRuleContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun exitEveryRule(ctx: ParserRuleContext) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun visitTerminal(node: TerminalNode) {}
 
-    /**
-     * The default implementation does nothing.
-     */
     override fun visitErrorNode(node: ErrorNode) {}
 
+    // ---------------------- Implementation ----------------------
 
+    private fun captureMetaDataItem(ctx: Adl2Parser.MetaDataItemContext) {
+        ctx.metaDataValueItem()?.let { it -> result.metadata[it.ALPHANUM_ID().text] = JsonPrimitive(it.metaDataItemValue().text) }
+        ctx.metaDataFlag()?.let { it -> result.metadata[it.ALPHANUM_ID().text] = JsonPrimitive(true) }
+    }
+
+    private fun readOdinSection(odinTextCtx: Adl2Parser.OdinTextContext, sectionName: String, headerLine: Int): JsonElement? {
+        odinReader.read(SyntaxUtils.textToCharStream(odinTextCtx.ODIN_LINE()), sectionName, headerLine, OdinShredderListener())
+        errorTrackers[sectionName]!!.appendMessages(odinReader.errors)
+        val tree = odinReader.resultTree
+        return if (odinReader.errors.hasNoErrors() && tree != null) OdinJsonConverter.toJson(tree) else null
+    }
+
+    private fun linesText(nodeList: List<TerminalNode>): String = nodeList.joinToString("") { it -> it.text }
+
+    /**
+     * The `language` section's `original_language` and each `translations.*.language` are raw
+     * ODIN `TERM_CODE` text (e.g. `"[ISO_639-1::en]"` — see [OdinJsonConverter]'s class doc on
+     * why term codes are otherwise kept verbatim). Here specifically, they're meant to be plain
+     * language codes (e.g. `"en"`), consistent with [org.splashform.aom2.model.terminology.ArchetypeTerminology.originalLanguage]
+     * and [org.splashform.resource.TranslationDetails.language] — so this one spot normalizes them.
+     */
+    private fun normalizeLanguageCodes(languageSection: JsonElement): JsonElement {
+        val obj = languageSection.jsonObject
+        return buildJsonObject {
+            obj.forEach { (key, value) ->
+                when (key) {
+                    ORIGINAL_LANGUAGE_KEY -> put(key, JsonPrimitive(extractTermCode(value.jsonPrimitive.content)))
+                    TRANSLATIONS_KEY -> put(key, normalizeTranslations(value.jsonObject))
+                    else -> put(key, value)
+                }
+            }
+        }
+    }
+
+    private fun normalizeTranslations(translations: JsonObject): JsonObject = buildJsonObject {
+        translations.forEach { (lang, details) ->
+            val detailsObj = details.jsonObject
+            put(lang, buildJsonObject {
+                detailsObj.forEach { (key, value) ->
+                    if (key == LANGUAGE_KEY) put(key, JsonPrimitive(extractTermCode(value.jsonPrimitive.content)))
+                    else put(key, value)
+                }
+            })
+        }
+    }
+
+    /** `"[ISO_639-1::en]"` -> `"en"`; anything not matching that shape is passed through unchanged. */
+    private fun extractTermCode(raw: String): String = TERM_CODE_PATTERN.find(raw)?.groupValues?.get(1) ?: raw
+
+    companion object {
+        private const val ORIGINAL_LANGUAGE_KEY: String = "original_language"
+        private const val TRANSLATIONS_KEY: String = "translations"
+        private const val LANGUAGE_KEY: String = "language"
+        private val TERM_CODE_PATTERN: Regex = Regex("""^\[.*::(.*)]$""")
+    }
 }
