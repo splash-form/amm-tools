@@ -178,7 +178,7 @@ class ArchetypeTerminology private constructor(
 
     // -------- Facility --------
 
-    /** Substitute all occurrences of "[idN...]"-style codes in [str] with their term texts, in [language]. */
+    /** Substitute all occurrences of [idN]-style codes in [str] with their term texts, in [language]. */
     fun substituteIdCodes(str: String, language: String): String {
         require(str.isNotEmpty()) { "Str_valid" }
         require(hasLanguage(language)) { "Lang_valid" }

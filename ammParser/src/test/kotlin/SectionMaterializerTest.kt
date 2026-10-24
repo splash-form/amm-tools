@@ -7,21 +7,19 @@ import org.splashform.adl2Materializer.DescriptionItemDto
 import org.splashform.adl2Materializer.LanguageDto
 import org.splashform.adl2Materializer.MATERIALIZER_JSON
 import org.splashform.adl2Materializer.TermDto
+import org.splashform.adl2Materializer.materializeAuthoredArchetype
 import org.splashform.adl2Materializer.materializeTerminology
 import org.splashform.adl2Materializer.toResourceDescription
 import org.splashform.adl2Materializer.toResourceDescriptionItem
-import org.splashform.adl2Materializer.toTranslations
 import org.splashform.adl2Shredder.ArchetypeShredder
-import org.splashform.aom2.model.archetype.ArchetypeHrid
-import org.splashform.aom2.model.archetype.AuthoredArchetype
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
  * Shreds the same fixture [ArchetypeShredderTest] does, then decodes every non-model shredded
- * JSON fragment (language, description, terminology, annotations) through the DTOs/naming
- * strategy in [org.splashform.adl2Materializer] and assembles a real
+ * JSON fragment (metadata, language, description, terminology, annotations) through the
+ * DTOs/naming strategy in [org.splashform.adl2Materializer] and assembles a real
  * [org.splashform.aom2.model.archetype.AuthoredArchetype] from them — i.e. everything short of
  * `model/definition.cdl`/`rules.el`, which stay raw text pending cADL2/EL parser integration.
  */
@@ -39,7 +37,6 @@ class SectionMaterializerTest {
 
         val languageDto = decode<LanguageDto>(File(archetypeDir, "language.json"))
         assertEquals("en", languageDto.originalLanguage)
-        val translations = languageDto.toTranslations()
 
         val descriptionDto = decode<DescriptionDto>(File(archetypeDir, "description/description.json"))
         val detailsEn = decode<DescriptionItemDto>(File(archetypeDir, "description/details/en.json")).toResourceDescriptionItem("en")
@@ -63,17 +60,14 @@ class SectionMaterializerTest {
         val annotations: JsonElement = MATERIALIZER_JSON.parseToJsonElement(File(archetypeDir, "annotations.json").readText())
         assertTrue(annotations.jsonObject.containsKey("documentation"))
 
-        // Assemble into a real AuthoredArchetype: everything except model/definition.cdl + rules.el.
-        val archetype = AuthoredArchetype.makeEmptyDifferential(
-            ArchetypeHrid.makeFromString("openEHR-EHR-COMPOSITION.annotations_rm_path.v1.0.0"),
-            "1.0.2",
-            languageDto.originalLanguage
-        )
-        archetype.terminology = terminology
-        archetype.description = description
-        archetype.translations.putAll(translations)
-        archetype.annotations = annotations
+        val metadata = MATERIALIZER_JSON.parseToJsonElement(File(archetypeDir, "metadata.json").readText()).jsonObject
 
+        // Assemble into a real AuthoredArchetype: everything except model/definition.cdl + rules.el.
+        val archetype = materializeAuthoredArchetype(metadata, languageDto, description, terminology, annotations)
+
+        assertEquals("openEHR-EHR-COMPOSITION.annotations_rm_path.v1.0.0", archetype.archetypeId.physicalId)
+        assertEquals("2.0.5", archetype.adlVersion)
+        assertEquals("1.0.2", archetype.rmRelease)
         assertEquals("en", archetype.originalLanguage)
         assertEquals("published", archetype.description.lifecycleState)
         assertEquals("Prescription", archetype.terminology.termDefinition("en", "id1").text)

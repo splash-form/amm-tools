@@ -1,5 +1,12 @@
 package org.splashform.adl2Materializer
 
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.model.archetype.AuthoredArchetype
+import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.terminology.ArchetypeTerm
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.aom2.model.terminology.ValueSet
@@ -81,3 +88,54 @@ fun materializeTerminology(
     valueSets.forEach { (id, dto) -> terminology.valueSets[id] = dto.toValueSet() }
     return terminology
 }
+
+/**
+ * Builds the [AuthoredArchetype] itself from the decoded contents of `metadata.json`, plus the
+ * already-materialized [language]/[description]/[terminology]/[annotations]. Unlike the other
+ * sections, `metadata.json`'s keys aren't a fixed shape (see [SectionDtos]'s class doc) — a known
+ * subset map onto [AuthoredArchetype]'s own fields, and everything else is free-form
+ * `other_metadata`, copied across verbatim via [AuthoredArchetype.putOtherMetadataValue]/
+ * [AuthoredArchetype.putOtherMetadataFlag].
+ *
+ * `model/definition.cdl` isn't parsed yet, so [terminology]'s own concept code stands in for the
+ * definition's root node (same placeholder [CComplexObject] construction [AuthoredArchetype]'s
+ * own `makeEmptyDifferential` uses).
+ */
+fun materializeAuthoredArchetype(
+    metadata: JsonObject,
+    language: LanguageDto,
+    description: ResourceDescription,
+    terminology: ArchetypeTerminology,
+    annotations: JsonElement?
+): AuthoredArchetype {
+    val archetypeId = ArchetypeHrid.makeFromString(requireNotNull(metadata["id"]?.jsonPrimitive?.content) { "metadata.json missing 'id'" })
+    val adlVersion = requireNotNull(metadata["adl_version"]?.jsonPrimitive?.content) { "metadata.json missing 'adl_version'" }
+    val rmRelease = requireNotNull(metadata["rm_release"]?.jsonPrimitive?.content) { "metadata.json missing 'rm_release'" }
+    val definition = CComplexObject(archetypeId.rmClass, terminology.conceptCode)
+
+    val archetype = AuthoredArchetype.make(
+        adlVersion = adlVersion,
+        rmRelease = rmRelease,
+        archetypeId = archetypeId,
+        uid = metadata["uid"]?.jsonPrimitive?.content,
+        buildUid = metadata["build_uid"]?.jsonPrimitive?.content,
+        description = description,
+        definition = definition,
+        terminology = terminology
+    )
+    archetype.translations.putAll(language.toTranslations())
+    archetype.annotations = annotations
+    archetype.parentArchetypeId = metadata["specialise"]?.jsonPrimitive?.content
+    archetype.isControlled = metadata["is_controlled"]?.jsonPrimitive?.booleanOrNull ?: false
+
+    metadata.forEach { (key, value) ->
+        if (key !in KNOWN_METADATA_KEYS) {
+            val primitive = value.jsonPrimitive
+            if (primitive.booleanOrNull == true) archetype.putOtherMetadataFlag(key) else archetype.putOtherMetadataValue(key, primitive.content)
+        }
+    }
+    return archetype
+}
+
+private val KNOWN_METADATA_KEYS: Set<String> =
+    setOf("id", "artefact_type", "specialise", "adl_version", "rm_release", "uid", "build_uid", "is_controlled")
