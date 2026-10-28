@@ -13,6 +13,8 @@ plugins {
 
 val antlrKotlinVersion = extra["antlrKotlinVersion"]
 val antlrVersion = extra["antlrVersion"]
+val bmmToolsVersion = extra["bmmToolsVersion"]
+val grammarToolsVersion = extra["grammarToolsVersion"]
 
 // Resolves .g4 source files from grammar-core and elParser for use by ANTLR -lib
 val libGrammars by configurations.creating {
@@ -26,31 +28,31 @@ val libGrammars by configurations.creating {
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-cli:0.3.6")
 
-    // grammar-core, elParser, and testFixtures come from the included grammar-tools build
-    // (see settings.gradle.kts)
-    libGrammars("org.splashform:grammar-core:0.2.2")
-    libGrammars("org.splashform:elParser:0.2.2")
+    // grammar-core and testFixtures come from the included grammar-tools build; elParser is
+    // published from bmm-tools, via the included bmm-tools build (see settings.gradle.kts)
+    libGrammars("org.splashform:grammar-core:$grammarToolsVersion")
+    libGrammars("org.splashform:elParser:$bmmToolsVersion")
 
-    implementation("org.splashform:elParser:0.2.2")
+    implementation("org.splashform:elParser:$bmmToolsVersion")
     // SyntaxReader/SyntaxUtils/CommonErrorListener now live in grammarUtils (moved from
     // elParser); elParser's own dependency on grammarUtils is `implementation`-scoped (not
     // exposed transitively), so this needs its own declaration here.
-    implementation("org.splashform:grammarUtils:0.2.2")
+    implementation("org.splashform:grammarUtils:$grammarToolsVersion")
     implementation(project(":ammModel"))
     implementation(project(":ammUtils"))
 
     // bmmModel/bmmParser come from the included bmm-tools build (see settings.gradle.kts).
     // bmmModel's BmmModelAccess is the real RM-model gate SharedArchetypeRmAccess delegates to;
     // bmmParser's BmmCompiler is test-only, to load a real reference model for tests to check against.
-    implementation("org.splashform:bmmModel:0.4.5")
-    testImplementation("org.splashform:bmmParser:0.4.5")
+    implementation("org.splashform:bmmModel:$bmmToolsVersion")
+    testImplementation("org.splashform:bmmParser:$bmmToolsVersion")
 
     antlr("org.antlr:antlr4:$antlrVersion")
     antlr("com.strumenta:antlr-kotlin-target:$antlrKotlinVersion")
 
     implementation("com.strumenta:antlr-kotlin-runtime:${antlrKotlinVersion}")
     testImplementation(kotlin("test"))
-    testImplementation("org.splashform:testFixtures:0.2.2")
+    testImplementation("org.splashform:testFixtures:$grammarToolsVersion")
 }
 
 val syncLibGrammars by tasks.registering(Sync::class) {
