@@ -28,7 +28,9 @@ import kotlin.String
  *    orphan archetype (no viable semantic parent) is logged via [Logger] and dropped from the
  *    index instead of being recorded as a validation error.
  */
-class ArchetypeLibrary(val libraryAccess: ArchetypeLibraryInterface) {
+class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
+
+    val libraryAccess: ArchetypeLibraryInterface = libraryAccess
 
     /**
      * Index of archetype & class nodes, keyed by lower-case [ArchLibItem.qualifiedKey]. For
@@ -119,7 +121,7 @@ class ArchetypeLibrary(val libraryAccess: ArchetypeLibraryInterface) {
         lastPopulateTimestamp = Instant.EPOCH
     }
 
-    /** Populate all indexes from the library source. */
+    /** Populate all indexes from the shredded file area. */
     fun populate() {
         libraryAccess.source.populate()
         populateItemIndex()
@@ -162,7 +164,7 @@ class ArchetypeLibrary(val libraryAccess: ArchetypeLibraryInterface) {
             else {
                 Logger.warn {
                     "no semantic parent '${ala.semanticParentKey}' found for archetype " +
-                        "'${ala.id.physicalId}' in ${ala.fileMgr.sourceFilePath}; removing from index"
+                        "'${ala.id.physicalId}'; removing from index"
                 }
                 orphans.add(ala)
             }

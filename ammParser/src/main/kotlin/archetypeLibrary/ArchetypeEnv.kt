@@ -4,15 +4,15 @@ import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.archetypeCompiler.ArchetypeCompiler
 import org.splashform.archetypeCompiler.ArchetypeExporter
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterfaces
-import org.splashform.archetypeLibrary.ArchetypeRepositoryInterfaces
-import org.splashform.archetypeLibrary.ArchetypeLibraries
+import org.splashform.archetypeLibrary.ArchetypeRepositories
+import org.splashform.archetypeLibrary.ArchetypeLibraryGlobalIndex
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.bmmModel.modelAccess.BmmModelAccess
 
 object ArchetypeEnv {
-    val repositoryInterfaces: ArchetypeRepositoryInterfaces = ArchetypeRepositoryInterfaces()
+    val repositoryInterfaces: ArchetypeRepositories = ArchetypeRepositories()
     val libraryInterfaces: ArchetypeLibraryInterfaces = ArchetypeLibraryInterfaces()
-    val libraries: ArchetypeLibraries = ArchetypeLibraries()
+    val libraries: ArchetypeLibraryGlobalIndex = ArchetypeLibraryGlobalIndex()
 
     val archetypeCompiler: ArchetypeCompiler by lazy { ArchetypeCompiler() }
     val archetypeExporter: ArchetypeExporter by lazy { ArchetypeExporter() }

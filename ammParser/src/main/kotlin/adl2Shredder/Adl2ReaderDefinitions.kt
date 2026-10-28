@@ -1,4 +1,4 @@
-package org.splashform.adl2Parser
+package org.splashform.adl2Shredder
 
 object Adl2ReaderDefinitions {
     //

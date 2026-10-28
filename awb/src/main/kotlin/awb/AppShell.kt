@@ -24,7 +24,7 @@ object AppShell {
                 it.name.equals(AwbAppSettings.logging, ignoreCase = true)
             } ?: LogLevel.WARN)
 
-        // Set up config file access
+        // -------------------- Set up config file access --------------------
         // check if source directory actually valid
         val cfgFilePath = "${AwbAppSettings.cfgFileDir}${File.separator}$AWB_CFG_FILENAME"
         val cfgFileFile = File(cfgFilePath)
@@ -32,43 +32,34 @@ object AppShell {
             throw IllegalArgumentException("Error: '$cfgFilePath' is not a valid config file")
         AppConfig.init(cfgFileFile)
 
-        // read RMs, and also profiles
+        // -------------------- read RMs, and also profiles --------------------
         if (AppConfig.hasPath(REFERENCE_MODELS)) {
             val rms = AppConfig.getStringMap(REFERENCE_MODELS)
             rms.values.forEach { path ->
                 BmmCompiler.loadRepository(path)
+                if (BmmCompiler.phaseFailed)
+                    throw RuntimeException("Error: '$path' does not contain a valid BMM repository")
             }
         } else
             throw RuntimeException("Error: '$cfgFilePath' does not contain $REFERENCE_MODELS (Map<String, String>)")
 
-        // read archetype repositories - these are usually Git repository root points
+        // ---------- Read archetype repositories - these are usually Git repository root points -----------
         if (AppConfig.hasPath(REPOSITORY_LOCATIONS)) {
             val repos = AppConfig.getStringMap(REPOSITORY_LOCATIONS)
             repos.values.forEach { path ->
                 Logger.trace{"========= READ repository at $path ========"}
-                if (ArchetypeEnv.repositoryInterfaces.repositoryExistsAtPath(path))
+                if (ArchetypeEnv.repositoryInterfaces.validCandidateRepository(path))
                     ArchetypeEnv.repositoryInterfaces.extend(path)
                 else
-                    Logger.warn{"No repository found at $path ; check ${AppConfig.cfgFilePath}"}
+                    Logger.warn{"No valid repository found at $path ; check ${AppConfig.cfgFilePath} has "}
             }
         } else
             throw RuntimeException("Error: '$cfgFilePath' does not contain $REPOSITORY_LOCATIONS (Map<String, String>)")
 
-        // Repository and library interfaces should be set up by here
+        // ---------- Repository and library interfaces should be set up by here ----------
         if (AppConfig.hasPath(CURRENT_LIBRARY_NAME) &&
                 !ArchetypeEnv.libraryInterfaces.has(AppConfig.getString(CURRENT_LIBRARY_NAME)))
             AppConfig.forgetPath(CURRENT_LIBRARY_NAME)
-
-        // ---------------------------- shred the repos ----------------------------
-        // iterate on repositories, and process those ones that have a /adl2 directory at the top;
-        // this will become the src dir for the shredder; the output dir will be /adl2-shredded
-        ArchetypeEnv.repositoryInterfaces.repositories.forEach { (key, repo) ->
-            if (repo.hasLibraries) {
-                println("\n\n================== repository $key =================\n")
-
-                RepositoryShredder.shred(repo)
-            }
-        }
 
         // Build the full hierarchy (file-system and semantic trees) for every discovered library, not just whichever
         // one ends up current

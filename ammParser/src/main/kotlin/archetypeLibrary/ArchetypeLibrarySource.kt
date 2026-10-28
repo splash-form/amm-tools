@@ -1,8 +1,10 @@
 package org.splashform.archetypeLibrary
 
 /**
- * Representation of an archetype library on some medium such as a file system. Converted from
- * the Eiffel `ARCHETYPE_LIBRARY_SOURCE`, trimmed to what [ArchetypeFileSource]'s directory walk
+ * Representation of an archetype library on some medium such as a file system.
+ *
+ * Converted from
+ * the Eiffel `ARCHETYPE_LIBRARY_SOURCE`, trimmed to what [ArchetypeLibraryFileSource]'s directory walk
  * actually needs.
  *
  * Not converted:
@@ -52,7 +54,7 @@ abstract class ArchetypeLibrarySource : Iterable<ArchLibAuthoredArchetype> {
     abstract fun isValidDirectory(path: String): Boolean
     abstract fun isValidDirectoryPart(path: String): Boolean
 
-    /** Populate based on [fullPath]. */
+    /** Populate the library from the shredded file area at [fullPath]. */
     abstract fun populate()
 
     /** Add the archetype designated by [fullPath] to this repository. */

@@ -1,12 +1,12 @@
-package org.splashform.adl2Parser
+package org.splashform.adl2Shredder
 
-import org.antlr.v4.kotlinruntime.*
+import org.antlr.v4.kotlinruntime.CharStream
+import org.antlr.v4.kotlinruntime.CommonTokenStream
 import org.antlr.v4.kotlinruntime.tree.ParseTreeListener
 import org.antlr.v4.kotlinruntime.tree.ParseTreeWalker
 import org.splashform.ammParser.generated.BelLexer
 import org.splashform.ammParser.generated.BelParser
 import org.splashform.grammarUtils.common.SyntaxReader
-
 
 class BelReader(logging: Boolean, keepAntlrErrors: Boolean) :
     SyntaxReader<BelLexer, BelParser>(logging, keepAntlrErrors)

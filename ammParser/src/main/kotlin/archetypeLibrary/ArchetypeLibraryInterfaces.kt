@@ -3,7 +3,8 @@ package org.splashform.archetypeLibrary
 import org.splashform.grammarUtils.Logger
 
 /**
- * Set of archetype libraries read by the tool at startup, keyed by "maintainer-short_name".
+ * Set of archetype libraries read at startup, keyed by "maintainer-short_name".
+ *
  * Converted from the Eiffel `ARCHETYPE_LIBRARY_INTERFACES`.
  *
  * `extend_new`/`make_new` (creating a brand-new library) are not converted — see

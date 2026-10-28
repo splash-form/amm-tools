@@ -13,18 +13,15 @@ import java.io.File
  * ([org.splashform.archetypeLibrary.ArchetypeEnv]): the shredded form is intended to become the
  * normative source form that all real parsing eventually happens from, so even an archetype with
  * a malformed header or no matching loaded RM model still gets a shredding attempt here, rather
- * than being silently skipped the way [org.splashform.archetypeLibrary.ArchetypeFileSource] skips
+ * than being silently skipped the way [org.splashform.archetypeLibrary.ArchetypeLibraryFileSource] skips
  * it when cataloguing.
  */
 object RepositoryShredder {
 
-    private const val SOURCE_DIR_NAME: String = "adl2"
-    private const val SHREDDED_DIR_NAME: String = "adl2-shredded"
-
     /** [repo]'s source files are at `<repo.rootDir>/adl2`. */
     fun shred(repo: ArchetypeRepositoryInterface) {
-        val srcDir = File(repo.rootDir, SOURCE_DIR_NAME)
-        val outputDir = File(repo.rootDir, SHREDDED_DIR_NAME)
+        val srcDir = repo.repositoryLegacyDir
+        val outputDir = repo.repositoryShreddedDir
         if (!srcDir.isDirectory) return
 
         // clean regenerate, for now - see RepositoryShredder's class doc; a later pass will mark

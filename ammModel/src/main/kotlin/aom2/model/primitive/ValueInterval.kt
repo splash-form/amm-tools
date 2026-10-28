@@ -1,13 +1,17 @@
 package org.splashform.aom2.model.primitive
 
 /**
- * A closed interval over a comparable type, with inclusive bounds. Either bound may be absent
- * (open-ended). Used by [COrdered] to represent one entry of the Eiffel `C_ORDERED.constraint`
- * list (which in the original accommodates a mix of `POINT_INTERVAL`/`PROPER_INTERVAL` values).
- * Inclusive-bounds-only is sufficient for every archetype primitive constraint this toolchain
- * needs to represent in memory.
+ * An interval over a comparable type, with either bound independently inclusive or exclusive
+ * (cADL's `|>=lower..<upper|` style range syntax). Either bound may be absent (open-ended). Used
+ * by [COrdered] to represent one entry of the Eiffel `C_ORDERED.constraint` list (which in the
+ * original accommodates a mix of `POINT_INTERVAL`/`PROPER_INTERVAL` values).
  */
-data class ValueInterval<T : Comparable<T>>(val lower: T?, val upper: T?) {
+data class ValueInterval<T : Comparable<T>>(
+    val lower: T?,
+    val upper: T?,
+    val lowerIncluded: Boolean = true,
+    val upperIncluded: Boolean = true
+) {
 
     companion object {
         fun <T : Comparable<T>> point(value: T): ValueInterval<T> = ValueInterval(value, value)
@@ -19,20 +23,34 @@ data class ValueInterval<T : Comparable<T>>(val lower: T?, val upper: T?) {
     }
 
     val isPoint: Boolean
-        get() = lower != null && lower == upper
+        get() = lower != null && lower == upper && lowerIncluded && upperIncluded
 
-    fun contains(value: T): Boolean = (lower == null || value >= lower) && (upper == null || value <= upper)
+    fun contains(value: T): Boolean =
+        (lower == null || if (lowerIncluded) value >= lower else value > lower) &&
+            (upper == null || if (upperIncluded) value <= upper else value < upper)
 
-    /** True if [other] is contained within this interval. */
-    fun contains(other: ValueInterval<T>): Boolean =
-        (lower == null || (other.lower != null && other.lower >= lower)) &&
-            (upper == null || (other.upper != null && other.upper <= upper))
+    /** True if [other] is contained within this interval, accounting for each bound's inclusivity. */
+    fun contains(other: ValueInterval<T>): Boolean {
+        val lowerOk = lower == null || (other.lower != null &&
+            (other.lower > lower || (other.lower == lower && (lowerIncluded || !other.lowerIncluded))))
+        val upperOk = upper == null || (other.upper != null &&
+            (other.upper < upper || (other.upper == upper && (upperIncluded || !other.upperIncluded))))
+        return lowerOk && upperOk
+    }
 
     fun asString(): String = when {
         isPoint -> lower.toString()
-        lower == null -> "..$upper"
-        upper == null -> "$lower.."
-        else -> "$lower..$upper"
+        else -> buildString {
+            lower?.let {
+                if (!lowerIncluded) append('>')
+                append(it)
+            }
+            append("..")
+            upper?.let {
+                if (!upperIncluded) append('<')
+                append(it)
+            }
+        }
     }
 
     override fun toString(): String = asString()

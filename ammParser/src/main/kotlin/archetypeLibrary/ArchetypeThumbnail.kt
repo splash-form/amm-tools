@@ -4,8 +4,10 @@ import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 
 /**
- * A thumbnail version of an archetype, built by [ArchetypeMiniParser] from just its header,
- * sufficient to build the archetype directory. Converted from the Eiffel `ARCHETYPE_THUMBNAIL`.
+ * A thumbnail version of a legacy (i.e. single file) ADL2 source file, built by [ArchetypeMiniParser]
+ * from just its header, sufficient to build the archetype directory.
+ *
+ * Converted from the Eiffel `ARCHETYPE_THUMBNAIL`.
  *
  * ADL 1.4 support (`is_legacy`, and the Eiffel original's `adl_14_version` fallback when
  * [adlVersion] isn't a recognised standard version) is not converted — this toolchain only

@@ -1,18 +1,23 @@
 package org.splashform.archetypeLibrary
 
 import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Shredder.RepositoryShredder
 import java.io.File
 
 /**
  * Set of archetype repositories read by the tool at startup, keyed by local repository path.
+ * [ArchetypeRepositoryInterface]s are created for each repository path, and the
+ *    [ArchetypeEnv.libraryInterfaces] singleton is populated with them.
+ *
  * Converted from the Eiffel `ARCHETYPE_REPOSITORY_INTERFACES`, trimmed to the local file-system
  * case — see [ArchetypeRepositoryInterface]'s class doc for what that drops.
  *
  * Not converted: `hasRemoteRepository`, `validCloneDirectory`, `extendAssociateWithRemote`,
  * `extendCheckoutFromRemote`/`extendCheckoutFromRemoteFinalise` — all version-control/remote.
  */
-class ArchetypeRepositoryInterfaces : Iterable<ArchetypeRepositoryInterface> {
+class ArchetypeRepositories : Iterable<ArchetypeRepositoryInterface> {
 
+    /** Repository interfaces keyed by repository path. */
     val repositories: MutableMap<String, ArchetypeRepositoryInterface> = mutableMapOf()
 
     /** Repository interface created by the most recent create operation. */
@@ -52,21 +57,18 @@ class ArchetypeRepositoryInterfaces : Iterable<ArchetypeRepositoryInterface> {
         }
     }
 
-    /** Path of the loaded repository with the same key as the candidate in the last call to [validCandidateRepository]. */
-    var lastDuplicateKeyPath: String = ""
-        private set
-
     /**
      * True if [path] is a valid, existing repository that can be loaded: it exists, isn't
      * already loaded, and its definition isn't a duplicate (by key) of one already loaded.
+     *
+     * It also must have a _repo.json file at the root, and at least the top directory adl2.
      */
     fun validCandidateRepository(path: String): Boolean {
-        lastDuplicateKeyPath = ""
-        if (!repositoryExistsAtPath(path) || repositories.containsKey(path)) return false
-        val candidateKey = ArchetypeRepositoryInterface(path).key
-        if (!hasKey(candidateKey)) return true
-        repositories.values.firstOrNull { it -> it.key == candidateKey }?.let { it -> lastDuplicateKeyPath = it.rootDir }
-        return false
+        return when {
+            !repositoryExistsAtPath(path) || repositories.containsKey(path) -> false
+            ArchetypeRepositoryInterface.validRepositoryPath(path) -> true
+            else -> false
+        }
     }
 
     override fun iterator(): Iterator<ArchetypeRepositoryInterface> = repositories.values.iterator()
@@ -85,15 +87,23 @@ class ArchetypeRepositoryInterfaces : Iterable<ArchetypeRepositoryInterface> {
     /** Create a repository interface for the repository at [repositoryPath]. */
     fun extend(repositoryPath: String) {
         require(validCandidateRepository(repositoryPath))
+
         val repoIf = ArchetypeRepositoryInterface(repositoryPath)
         lastRepositoryInterface = repoIf
-        repoIf.populateLibraries()
         repositories[repositoryPath] = repoIf
+
+        // Now we shred the legacy single-file archetypes, if not already done.
+        if (!repoIf.isShredded)
+            RepositoryShredder.shred(repoIf)
+
+        // Populate libraries from the shredded area.
+        repoIf.populateLibraries()
     }
 
     /** Create a new local repository at [repositoryPath] and an interface for it. */
     fun extendCreateLocal(repositoryPath: String) {
         require(File(repositoryPath).isDirectory)
+
         val repoIf = ArchetypeRepositoryInterface(repositoryPath)
         lastRepositoryInterface = repoIf
         repositories[repositoryPath] = repoIf
@@ -102,7 +112,8 @@ class ArchetypeRepositoryInterfaces : Iterable<ArchetypeRepositoryInterface> {
     /** Remove [repo] and all its libraries from the configuration (nothing on disk is touched). */
     fun remove(repo: ArchetypeRepositoryInterface) {
         require(hasRepository(repo))
-        ArchetypeEnv.libraryInterfaces.removeRepository(repo.rootDir)
-        repositories.remove(repo.rootDir)
+
+        ArchetypeEnv.libraryInterfaces.removeRepository(repo.rootPath)
+        repositories.remove(repo.rootPath)
     }
 }

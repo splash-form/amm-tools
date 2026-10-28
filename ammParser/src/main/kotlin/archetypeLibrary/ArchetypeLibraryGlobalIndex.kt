@@ -4,7 +4,9 @@ import archetypeLibrary.ArchetypeEnv
 
 /**
  * Shared, process-wide access to archetype libraries — in-memory logical catalogues of
- * archetypes/templates, one per repository. Converted from the Eiffel `SHARED_ARCHETYPE_LIBRARIES`.
+ * archetypes/templates, one per repository.
+ *
+ * Converted from the Eiffel `SHARED_ARCHETYPE_LIBRARIES`.
  *
  * The Eiffel original's `current_library_name` is backed by a persisted application-config
  * resource (`SHARED_ADL_APP_RESOURCES.app_cfg`, a GUI preferences store not converted); here it
@@ -12,7 +14,7 @@ import archetypeLibrary.ArchetypeEnv
  * (creating compiler-generated-output directories) is not converted — no compiler exists yet
  * (Task04/05).
  */
-class ArchetypeLibraries {
+class ArchetypeLibraryGlobalIndex {
 
     /** Key of the library currently in use (see [ArchetypeLibraryDefinition.key]). */
     var currentLibraryName: String = ""
@@ -36,7 +38,7 @@ class ArchetypeLibraries {
     }
 
     /**
-     * Eagerly populate every library interface discovered so far (not just [currentLibraryName])
+     * Populate every library interface discovered so far (not just [currentLibraryName])
      * so the full hierarchy — file-system and semantic trees alike — is built at startup rather
      * than lazily on first selection. Called once from `AppShell.initialise`, after repositories
      * (and therefore their library interfaces) have been read.

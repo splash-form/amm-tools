@@ -3,7 +3,9 @@ package org.splashform.archetypeLibrary
 import java.io.File
 
 /**
- * Persisted (on-disk) state for an authored archetype. Converted from the Eiffel
+ * Persisted (on-disk) state for an authored archetype.
+ *
+ * Converted from the Eiffel
  * `AUTH_ARCH_PERSISTENCE_MGR` (and its deferred parent `ARCH_PERSISTENCE_MGR`), trimmed to the
  * read path needed to catalogue an archetype found on disk.
  *
@@ -13,7 +15,7 @@ import java.io.File
  * `extract_other_details` call in `source_text` (ADL2 sources don't need rewriting; see
  * [ArchetypeMiniParser]'s class doc for why `other_details` extraction is deferred).
  */
-class AuthArchPersistenceMgr(
+class AuthArchSingleFileMgr(
     val sourceFilePath: String,
     val fileRepository: ArchetypeLibrarySource,
     archThumbnail: ArchetypeThumbnail

@@ -22,6 +22,10 @@ object ShreddedArchetypeWriter {
         val archetypeDir = File(File(targetParentDir, id.hridRoot), "v${id.majorVersion}")
         archetypeDir.mkdirs()
 
+        // Write the full id to a file called 'id', for easy access in later processing.
+        File(archetypeDir, "id").writeText(id.physicalId)
+
+        // Write out the full contents of the archetype in shredded form
         writeMetadata(archetype, archetypeDir)
         writeModel(archetype, archetypeDir)
         archetype.language?.let { it -> writeJson(it, File(archetypeDir, "language.json")) }

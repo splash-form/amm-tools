@@ -11,7 +11,6 @@ import org.splashform.grammarUtils.common.SyntaxReader
 class Adl2Shredder(logging: Boolean, keepAntlrErrors: Boolean) :
     SyntaxReader<Adl2Lexer, Adl2Parser>(logging, keepAntlrErrors)
 {
-
     /** The parsed tree from the last [read] call, regardless of whether it had errors. */
     var resultTree: Adl2Parser.AdlObjectContext? = null
         private set
@@ -42,7 +41,7 @@ class Adl2Shredder(logging: Boolean, keepAntlrErrors: Boolean) :
             walker.walk(listener, adlObjectCtx)
         }
 
-        // concatenate the errors from the subordinate Archetype sections to the tope-level error tracker
+        // concatenate the errors from the subordinate Archetype sections to the top-level error tracker
         if (listener is Adl2ShredderListener)
             listener.errorTrackers.values.forEach { errs ->
                 errors.appendMessages(errs)

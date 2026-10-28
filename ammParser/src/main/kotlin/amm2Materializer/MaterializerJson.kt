@@ -1,4 +1,4 @@
-package org.splashform.adl2Materializer
+package org.splashform.amm2Materializer
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy

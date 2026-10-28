@@ -1,24 +1,18 @@
 package org.splashform.adl2Shredder
 
-import cadlReader.Cadl2SimpleListener
-import elReader.ElSimpleListener
+import org.splashform.elParser.cadlReader.Cadl2SimpleListener
+import org.splashform.elParser.elReader.ElSimpleListener
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.antlr.v4.kotlinruntime.ParserRuleContext
-import org.antlr.v4.kotlinruntime.tree.ErrorNode
 import org.antlr.v4.kotlinruntime.tree.TerminalNode
-import org.splashform.adl2Parser.Adl2ReaderDefinitions
-import org.splashform.adl2Parser.BelReader
-import org.splashform.adl2Parser.OdinReader
 import org.splashform.adl2Parser.OdinShredderListener
 import org.splashform.ammParser.generated.Adl2Parser
 import org.splashform.ammParser.generated.Adl2ParserBaseListener
 import org.splashform.aom2.model.archetype.ArchetypeHrid
-import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.antlr.ANTLRParserErrors
 import org.splashform.elParser.cadlReader.Cadl2Reader
 import org.splashform.grammarUtils.common.SyntaxUtils
@@ -37,12 +31,11 @@ import org.splashform.grammarUtils.common.SyntaxUtils
 class Adl2ShredderListener(
     logging: Boolean,
     keepAntlrErrors: Boolean,
+    archetypeErrors: ANTLRParserErrors,
     lineOffset: Int
 ) : Adl2ParserBaseListener() {
 
-    private val odinReader: OdinReader = OdinReader(logging, keepAntlrErrors)
-    private val cadl2Reader: Cadl2Reader = Cadl2Reader(logging, keepAntlrErrors)
-    private val elReader: BelReader = BelReader(logging, keepAntlrErrors)
+    val archetypeErrors: ANTLRParserErrors = archetypeErrors
 
     private val lineOffset: Int = lineOffset
 
@@ -97,12 +90,10 @@ class Adl2ShredderListener(
 
     override fun enterHeader(ctx: Adl2Parser.HeaderContext) {
         val idText = ctx.ARCHETYPE_HRID().text
-        try {
+        if (ArchetypeHrid.isValidAdl2Id(idText))
             result.archetypeId = ArchetypeHrid.makeFromString(idText)
-        } catch (e: IllegalArgumentException) {
-            Logger.warn { "invalid archetype id '$idText'" }
-        }
-        ctx.metaData()?.metaDataItem()?.forEach { item -> captureMetaDataItem(item) }
+        else
+            archetypeErrors.addError("archetype", "ID error", "invalid archetype id '$idText'", ctx.ARCHETYPE_HRID().symbol.line + lineOffset, 0)
     }
 
     override fun exitHeader(ctx: Adl2Parser.HeaderContext) {}
@@ -111,7 +102,9 @@ class Adl2ShredderListener(
 
     override fun exitMetaData(ctx: Adl2Parser.MetaDataContext) {}
 
-    override fun enterMetaDataItem(ctx: Adl2Parser.MetaDataItemContext) {}
+    override fun enterMetaDataItem(ctx: Adl2Parser.MetaDataItemContext) {
+        captureMetaDataItem(ctx)
+    }
 
     override fun exitMetaDataItem(ctx: Adl2Parser.MetaDataItemContext) {}
 
@@ -134,14 +127,16 @@ class Adl2ShredderListener(
     override fun exitSpecializeSection(ctx: Adl2Parser.SpecializeSectionContext) {}
 
     override fun enterLanguageSection(ctx: Adl2Parser.LanguageSectionContext) {
-        result.language = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.LANGUAGE_SECTION_NAME, ctx.LANGUAGE_HEADER().symbol.line)
+        result.language = readOdinSection(ctx.odinText(),
+            Adl2ReaderDefinitions.LANGUAGE_SECTION_NAME, ctx.LANGUAGE_HEADER().symbol.line)
             ?.let { it -> normalizeLanguageCodes(it) }
     }
 
     override fun exitLanguageSection(ctx: Adl2Parser.LanguageSectionContext) {}
 
     override fun enterDescriptionSection(ctx: Adl2Parser.DescriptionSectionContext) {
-        result.description = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.DESCRIPTION_SECTION_NAME, ctx.DESCRIPTION_HEADER().symbol.line)
+        result.description = readOdinSection(ctx.odinText(),
+            Adl2ReaderDefinitions.DESCRIPTION_SECTION_NAME, ctx.DESCRIPTION_HEADER().symbol.line)
     }
 
     override fun exitDescriptionSection(ctx: Adl2Parser.DescriptionSectionContext) {}
@@ -173,50 +168,34 @@ class Adl2ShredderListener(
     override fun exitRulesSection(ctx: Adl2Parser.RulesSectionContext) {}
 
     override fun enterRmOverlaySection(ctx: Adl2Parser.RmOverlaySectionContext) {
-        result.rmOverlay = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME, ctx.RM_OVERLAY_HEADER().symbol.line)
+        result.rmOverlay = readOdinSection(ctx.odinText(),
+            Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME, ctx.RM_OVERLAY_HEADER().symbol.line)
     }
 
     override fun exitRmOverlaySection(ctx: Adl2Parser.RmOverlaySectionContext) {}
 
     override fun enterTerminologySection(ctx: Adl2Parser.TerminologySectionContext) {
-        result.terminology = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME, ctx.TERMINOLOGY_HEADER().symbol.line)
+        result.terminology = readOdinSection(ctx.odinText(),
+            Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME, ctx.TERMINOLOGY_HEADER().symbol.line)
     }
 
     override fun exitTerminologySection(ctx: Adl2Parser.TerminologySectionContext) {}
 
     override fun enterAnnotationsSection(ctx: Adl2Parser.AnnotationsSectionContext) {
-        result.annotations = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME, ctx.ANNOTATIONS_HEADER().symbol.line)
+        result.annotations = readOdinSection(ctx.odinText(),
+            Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME, ctx.ANNOTATIONS_HEADER().symbol.line)
     }
 
     override fun exitAnnotationsSection(ctx: Adl2Parser.AnnotationsSectionContext) {}
 
     override fun enterComponentTerminologiesSection(ctx: Adl2Parser.ComponentTerminologiesSectionContext) {
         result.componentTerminologies = readOdinSection(
-            ctx.odinText(), Adl2ReaderDefinitions.COMPONENT_TERMINOLOGIES_SECTION_NAME, ctx.COMPONENT_TERMINOLOGIES_HEADER().symbol.line
+            ctx.odinText(),
+            Adl2ReaderDefinitions.COMPONENT_TERMINOLOGIES_SECTION_NAME, ctx.COMPONENT_TERMINOLOGIES_HEADER().symbol.line
         )
     }
 
     override fun exitComponentTerminologiesSection(ctx: Adl2Parser.ComponentTerminologiesSectionContext) {}
-
-    override fun enterOdinText(ctx: Adl2Parser.OdinTextContext) {}
-
-    override fun exitOdinText(ctx: Adl2Parser.OdinTextContext) {}
-
-    override fun enterCadlText(ctx: Adl2Parser.CadlTextContext) {}
-
-    override fun exitCadlText(ctx: Adl2Parser.CadlTextContext) {}
-
-    override fun enterElText(ctx: Adl2Parser.ElTextContext) {}
-
-    override fun exitElText(ctx: Adl2Parser.ElTextContext) {}
-
-    override fun enterEveryRule(ctx: ParserRuleContext) {}
-
-    override fun exitEveryRule(ctx: ParserRuleContext) {}
-
-    override fun visitTerminal(node: TerminalNode) {}
-
-    override fun visitErrorNode(node: ErrorNode) {}
 
     // ---------------------- Implementation ----------------------
 
@@ -275,4 +254,8 @@ class Adl2ShredderListener(
         private const val LANGUAGE_KEY: String = "language"
         private val TERM_CODE_PATTERN: Regex = Regex("""^\[.*::(.*)]$""")
     }
+
+    private val odinReader: OdinReader = OdinReader(logging, keepAntlrErrors)
+    private val cadl2Reader: Cadl2Reader = Cadl2Reader(logging, keepAntlrErrors)
+    private val elReader: BelReader = BelReader(logging, keepAntlrErrors)
 }

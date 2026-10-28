@@ -37,21 +37,19 @@ object ArchetypeShredder {
         val text = String(Files.readAllBytes(sourceFile.toPath()), Charsets.UTF_8).removePrefix("﻿")
 
         val reader = Adl2Shredder(false, false)
-        val listener = Adl2ShredderListener(false, false, 0)
+        val listener = Adl2ShredderListener(false, false, reader.errors, 0)
         reader.read(CharStreams.fromString(text, sourceFile.path), ARTEFACT_TAG, 0, listener)
 
         val adlObject = reader.resultTree
         when {
+            // TODO: expand to handle template, overlay, OPT
             adlObject?.authoredArchetype() == null ->
                 Logger.warn { "skipping ${sourceFile.path}: not a supported archetype (bad header, or a template/overlay/operational template)" }
 
             reader.errors.hasErrors() ->
-                Logger.warn { "skipping ${sourceFile.path}: ${reader.errors.errors().first().qualifiedMessage()}" }
-
-            listener.errorTrackers.values.any { it -> it.hasErrors() } -> {
-                val firstSectionError = listener.errorTrackers.values.first { it -> it.hasErrors() }.errors().first()
-                Logger.warn { "skipping ${sourceFile.path}: ${firstSectionError.qualifiedMessage()}" }
-            }
+                reader.errors.errors().forEach { err ->
+                    Logger.warn { "skipping ${sourceFile.path}: ${err.qualifiedMessage()}" }
+                }
 
             !listener.result.isValid ->
                 Logger.warn { "skipping ${sourceFile.path}: could not determine a valid archetype id" }

@@ -1,12 +1,12 @@
-package org.splashform.adl2Parser
+package org.splashform.adl2Shredder
 
-import org.antlr.v4.kotlinruntime.*
+import org.antlr.v4.kotlinruntime.CharStream
+import org.antlr.v4.kotlinruntime.CommonTokenStream
 import org.antlr.v4.kotlinruntime.tree.ParseTreeListener
 import org.antlr.v4.kotlinruntime.tree.ParseTreeWalker
 import org.splashform.ammParser.generated.OdinLexer
 import org.splashform.ammParser.generated.OdinParser
 import org.splashform.grammarUtils.common.SyntaxReader
-
 
 class OdinReader(logging: Boolean, keepAntlrErrors: Boolean) :
     SyntaxReader<OdinLexer, OdinParser>(logging, keepAntlrErrors)

@@ -64,12 +64,12 @@ fun main(args: Array<String>) {
     parseOrFail(args)
     AppShell.initialise()
 
-    ArchetypeEnv.repositoryInterfaces.repositories.forEach { println(it.key) }
-
     ArchetypeEnv.libraries.libraries.forEach { (key, lib) ->
         println("\n\n================== library $key =================\n")
         lib.doAllSemantic(::printItem)
     }
+
+
 }
 
 private fun printItem(ali: ArchLibItem) {
