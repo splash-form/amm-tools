@@ -4,7 +4,7 @@ package org.splashform.archetypeCompiler
  * Compilation state of a single compilable artefact. Converted from the Eiffel
  * `COMPILATION_STATES`. Not yet referenced by anything in [ArchLibArchetype][org.splashform.archetypeLibrary.ArchLibArchetype]
  * — it has no `compilationState` field, since the ADL2 parser/compiler it would need doesn't
- * exist yet (see that class's own doc comment). Converted ahead of time so [ArchetypeCompiler]'s
+ * exist yet (see that class's own doc comment). Converted ahead of time so [ArchetypeLibraryCompiler]'s
  * state-machine shape (which does reference these names, in comments) has something concrete to
  * refer to once that integration happens.
  */

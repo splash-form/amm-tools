@@ -6,7 +6,7 @@ import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.grammarUtils.compilerUtils.BuildManager
 import java.util.regex.PatternSyntaxException
 
-/** Build-setup arguments for [ArchetypeCompiler]. Converted from Eiffel's `TUPLE[from_scratch: BOOLEAN]`. */
+/** Build-setup arguments for [ArchetypeLibraryCompiler]. Converted from Eiffel's `TUPLE[from_scratch: BOOLEAN]`. */
 data class ArchetypeCompilerBuildArgs(val fromScratch: Boolean)
 
 /**
@@ -37,7 +37,7 @@ data class ArchetypeCompilerBuildArgs(val fromScratch: Boolean)
  * `current_library.notify_compile_activity`): no such notification method exists yet on
  * [ArchetypeLibrary], and [BuildManager]'s default is already a no-op.
  */
-class ArchetypeCompiler : BuildManager<ArchLibArchetype>() {
+class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
 
     // ------------ Notifications ------------
 

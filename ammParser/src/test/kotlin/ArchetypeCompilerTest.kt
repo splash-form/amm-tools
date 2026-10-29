@@ -12,12 +12,12 @@ class ArchetypeCompilerTest {
 
     @Test
     fun testSharedArchetypeCompilerIsASingleton() {
-        assertSame(ArchetypeEnv.archetypeCompiler, ArchetypeEnv.archetypeCompiler)
+        assertSame(ArchetypeEnv.archetypeLibraryCompiler, ArchetypeEnv.archetypeLibraryCompiler)
     }
 
     @Test
     fun testNewArchetypeCompilerStartsInInitialState() {
-        val compiler = ArchetypeCompiler()
+        val compiler = ArchetypeLibraryCompiler()
         assertEquals(BuildManager.ExecutionState.INITIAL, compiler.executionState)
         assertTrue(compiler.isInInitialState)
     }

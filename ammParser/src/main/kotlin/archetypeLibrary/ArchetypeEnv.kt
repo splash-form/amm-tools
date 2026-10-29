@@ -1,8 +1,8 @@
 package archetypeLibrary
 
 import org.splashform.aom2.model.archetype.ArchetypeHrid
-import org.splashform.archetypeCompiler.ArchetypeCompiler
-import org.splashform.archetypeCompiler.ArchetypeExporter
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
+import org.splashform.archetypeCompiler.ArchetypeLibraryExporter
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterfaces
 import org.splashform.archetypeLibrary.ArchetypeRepositories
 import org.splashform.archetypeLibrary.ArchetypeLibraryGlobalIndex
@@ -14,8 +14,8 @@ object ArchetypeEnv {
     val libraryInterfaces: ArchetypeLibraryInterfaces = ArchetypeLibraryInterfaces()
     val libraries: ArchetypeLibraryGlobalIndex = ArchetypeLibraryGlobalIndex()
 
-    val archetypeCompiler: ArchetypeCompiler by lazy { ArchetypeCompiler() }
-    val archetypeExporter: ArchetypeExporter by lazy { ArchetypeExporter() }
+    val archetypeLibraryCompiler: ArchetypeLibraryCompiler by lazy { ArchetypeLibraryCompiler() }
+    val archetypeLibraryExporter: ArchetypeLibraryExporter by lazy { ArchetypeLibraryExporter() }
 
     fun hasModelForArchetypeId(id: ArchetypeHrid): Boolean =
         BmmModelAccess.bmmModels.values.any { model -> model.hasClassDefinition(id.rmClass) }

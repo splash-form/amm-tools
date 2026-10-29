@@ -7,7 +7,7 @@ import org.splashform.grammarUtils.compilerUtils.BuildManager
 import java.io.File
 
 /**
- * Build-setup arguments for [ArchetypeExporter]. Converted from Eiffel's
+ * Build-setup arguments for [ArchetypeLibraryExporter]. Converted from Eiffel's
  * `TUPLE[export_dir, syntax: STRING; export_flat, export_with_rm, opts_only: BOOLEAN]`.
  */
 data class ArchetypeExporterBuildArgs(
@@ -22,22 +22,22 @@ data class ArchetypeExporterBuildArgs(
  * Archetype exporter interface. This object knows how to export a system of archetypes found in
  * the current [ArchetypeLibrary]. Converted from the Eiffel `ARCHETYPE_EXPORTER`.
  *
- * As with [ArchetypeCompiler], the Eiffel original's per-archetype work (`process_archetype`)
+ * As with [ArchetypeLibraryCompiler], the Eiffel original's per-archetype work (`process_archetype`)
  * can't be ported with real behaviour yet: it dispatches on `{ARCH_LIB_TEMPLATE}`/
  * `{ARCH_LIB_AUTHORED_ARCHETYPE}` and their `is_valid`/`save_opt_as`/`save_flat_as`/
  * `save_differential_as` — none of which exist (no template subtype, no compile state, no
  * serialiser at all yet). [processArchetype] keeps the convertible outer shell (the interrupted
  * check and progress update) and marks where the real dispatch/serialisation plugs in, the same
- * way [ArchetypeCompiler.buildArchetype] does — see that class's own doc for the general rationale.
+ * way [ArchetypeLibraryCompiler.buildArchetype] does — see that class's own doc for the general rationale.
  *
  * [validSetupArgs] drops the Eiffel original's `has_serialiser_format(args.syntax)` check (the
  * `SHARED_ARCHETYPE_SERIALISERS` registry it queries doesn't exist either); it still creates and
  * checks the export directory, which is a pure file-system concern and fully convertible.
  *
  * The exception-handling `rescue`/`retry` around the (currently absent) save calls is omitted for
- * the same reason as in [ArchetypeCompiler]: nothing here can yet throw.
+ * the same reason as in [ArchetypeLibraryCompiler]: nothing here can yet throw.
  */
-class ArchetypeExporter : BuildManager<ArchLibArchetype>() {
+class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
 
     // ------------ Build State ------------
 

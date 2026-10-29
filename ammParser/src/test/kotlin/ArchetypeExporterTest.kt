@@ -12,12 +12,12 @@ class ArchetypeExporterTest {
 
     @Test
     fun testSharedArchetypeExporterIsASingleton() {
-        assertSame(ArchetypeEnv.archetypeExporter, ArchetypeEnv.archetypeExporter)
+        assertSame(ArchetypeEnv.archetypeLibraryExporter, ArchetypeEnv.archetypeLibraryExporter)
     }
 
     @Test
     fun testNewArchetypeExporterStartsInInitialState() {
-        val exporter = ArchetypeExporter()
+        val exporter = ArchetypeLibraryExporter()
         assertEquals(BuildManager.ExecutionState.INITIAL, exporter.executionState)
         assertTrue(exporter.isInInitialState)
     }
