@@ -408,19 +408,15 @@ object AmmPhase2Validator {
             val attrRmType = attrRmTypeInFlatAnc(ctx, parentCa)
             if (attrRmType in invalidTypes) return
 
-            val computedProperty = if (rmHasProperty(ctx, attrRmType, parentCa.rmAttributeName)) null
-                else refModel.computedPropertyDefinition(attrRmType, parentCa.rmAttributeName)
-            if (rmHasProperty(ctx, attrRmType, parentCa.rmAttributeName) || computedProperty != null) {
-                val rmAttrType = computedProperty?.bmmType?.effectiveType?.typeName
-                    ?: refModel.effectivePropertyType(attrRmType, parentCa.rmAttributeName)
-                val conformant = if (computedProperty != null)
-                    refModel.hasTypeClassDefinition(node.rmTypeName) && refModel.typeConformsTo(node.rmTypeName, rmAttrType)
-                else
-                    refModel.msConformantPropertyType(attrRmType, parentCa.rmAttributeName, node.rmTypeName)
+            var vcormtFail = false
+            var rmAttrType: String = ""
+            if (rmHasProperty(ctx, attrRmType, parentCa.rmAttributeName)) {
+                rmAttrType = refModel.effectivePropertyType(attrRmType, parentCa.rmAttributeName)
+                val conformant = refModel.msConformantPropertyType(attrRmType,
+                    parentCa.rmAttributeName, node.rmTypeName)
 
                 // check for exact conformance; if not, check for various kinds of exceptions on C_PRIMITIVE_OBJECTs
                 if (!conformant) {
-                    var vcormtFail = false
                     if (node is CPrimitiveObject) {
                         when {
                             // check for type equivalence, which occurs with primitive types, e.g. the
@@ -442,21 +438,44 @@ object AmmPhase2Validator {
 
                             else -> vcormtFail = true
                         }
-                    } else {
+                    } else
                         vcormtFail = true
-                    }
-                    if (vcormtFail) {
-                        ctx.addError("VCORMT", node.rmTypeName, node.path, rmAttrType, attrRmType, parentCa.rmAttributeName)
-                        invalidTypes.add(node.rmTypeName)
-                    }
                 }
             } else {
-                ctx.addError("VCARM", parentCa.rmAttributeName, node.path, attrRmType)
+                //
+                // TODO: in the near future, we will remove 'computed property' checking
+                //
+                val computedProperty = (refModel.computedPropertyDefinition(attrRmType, parentCa.rmAttributeName))
+                if (computedProperty != null) {
+                    rmAttrType = computedProperty.bmmType.effectiveType.typeName
+                    val conformant =
+                        refModel.hasTypeClassDefinition(node.rmTypeName) && refModel.typeConformsTo(
+                            node.rmTypeName,
+                            rmAttrType
+                        )
+                    if (!conformant)
+                        vcormtFail = true
+                } else
+                    ctx.addError("VCARM", parentCa.rmAttributeName, node.path, attrRmType)
+            }
+            if (vcormtFail) {
+                ctx.addError(
+                    "VCORMT",
+                    node.rmTypeName,
+                    node.path,
+                    rmAttrType,
+                    attrRmType,
+                    parentCa.rmAttributeName
+                )
+                invalidTypes.add(node.rmTypeName)
             }
 
         } else if (node is CAttribute) {
             val attrRmType = attrRmTypeInFlatAnc(ctx, node)
             if (!rmHasProperty(ctx, attrRmType, node.rmAttributeName)) {
+                //
+                // TODO: remove computed property checking in the near future
+                //
                 if (refModel.computedPropertyDefinition(attrRmType, node.rmAttributeName) != null)
                     // flag if this is a computed property constraint (i.e. a constraint on a function from the RM)
                     ctx.addWarning("WCARMC", node.rmAttributeName, node.path, attrRmType)
@@ -496,10 +515,9 @@ object AmmPhase2Validator {
                                 } else
                                     ctx.addError("VCACA", node.rmAttributeName, node.path, caCard.interval.asString(), rmCard.asString())
                             }
-                        } else {
+                        } else
                             // archetype has multiple attribute but RM does not
                             ctx.addError("VCAMm", node.path, caCard.asString())
-                        }
                     }
 
                 // archetype attribute is single-valued, but RM has a container attribute

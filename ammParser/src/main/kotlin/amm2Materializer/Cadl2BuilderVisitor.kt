@@ -155,6 +155,10 @@ class Cadl2BuilderVisitor(
             reportError(ctx, AdlMessages.message("VCATU", attrName))
             return null
         }
+
+        //
+        // TODO: in the near future, we will remove 'computed property' checking
+        //
         val computedProperty = bmmModel.computedPropertyDefinition(enclosing.rmTypeName, attrName)
         val isContainer = when {
             bmmModel.hasTypeClassDefinition(enclosing.rmTypeName) && bmmModel.hasProperty(enclosing.rmTypeName, attrName) ->
