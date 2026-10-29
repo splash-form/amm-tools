@@ -77,6 +77,10 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject(no
     fun validAssumedValue(value: String): Boolean =
         Adl2TermCodeTools.isValidValueSetCode(constraint) || Adl2TermCodeTools.isValidValueCode(value)
 
+    override fun cValueConformsTo(other: CPrimitiveObject): Boolean = other is CTerminologyCode && cValueConformsTo(other)
+
+    override fun cValueCongruentTo(other: CPrimitiveObject): Boolean = other is CTerminologyCode && cValueCongruentTo(other)
+
     fun cValueConformsTo(other: CTerminologyCode): Boolean {
         if (other.anyAllowed) return true
         if (effectiveConstraintStatus.ordinal > other.effectiveConstraintStatus.ordinal) return false

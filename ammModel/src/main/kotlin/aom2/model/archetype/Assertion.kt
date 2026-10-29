@@ -22,7 +22,25 @@ class Assertion(sourceText: String, tag: String? = null) {
     /** Tag name of this assertion, if any. */
     val tag: String? = tag
 
+    /**
+     * The regex of an archetype-id constraint of the form `archetype_id/value matches {/regex/}`
+     * (the only assertion form used in slot includes/excludes), without its delimiting slashes;
+     * null if this assertion isn't of that form. Stands in for the Eiffel
+     * `ASSERTION.regex_constraint`, pending the EL expression model.
+     */
+    val regexConstraint: String?
+        get() = SLOT_REGEX_MATCHER.find(sourceText)?.groupValues?.get(1)
+
+    /** True if this is a regex constraint that matches any value, i.e. [MATCH_ANY_REGEX]. */
+    val matchesAny: Boolean
+        get() = regexConstraint == MATCH_ANY_REGEX
+
     fun asString(): String = sourceText
+
+    companion object {
+        const val MATCH_ANY_REGEX: String = ".*"
+        private val SLOT_REGEX_MATCHER = Regex("""matches\s*\{\s*/(.*)/\s*}""")
+    }
 
     override fun toString(): String = asString()
 }

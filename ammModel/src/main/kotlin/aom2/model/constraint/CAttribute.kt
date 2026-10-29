@@ -390,7 +390,7 @@ class CAttribute(
 
     /**
      * Apply any differences from [diffObj] to [flatObj], including node_id.
-     * Note: does not overlay attribute tuples, which must be done separately (if/when converted).
+     * Note: does not overlay attribute tuples, which must be done separately.
      */
     internal fun overlayDifferential(flatObj: CObject, diffObj: CObject) {
         require(hasChild(flatObj)) { "Flat_obj_valid" }

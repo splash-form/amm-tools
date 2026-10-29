@@ -30,12 +30,8 @@ class ArchetypeLibraryTest {
         val modelWithProfile = BmmModelAccess.bmmModels.values.firstOrNull { it -> it.ammProfile != null }
         assertEquals("LOCATABLE", modelWithProfile?.ammProfile?.archetypeParentClass)
 
-        val repoPath = File(System.getProperty("user.home"), "openEHR/openEHR-CKM")
-        require(repoPath.isDirectory) { "openEHR-CKM checkout not found at $repoPath" }
-
-        val repositoryInterfaces = ArchetypeEnv.repositoryInterfaces
-        repositoryInterfaces.extend(repoPath.absolutePath)
-        val repositoryInterface = repositoryInterfaces.item(repoPath.absolutePath)
+        TestRepositories.registerCkm()
+        val repositoryInterface = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.ckmRepoPath.absolutePath)
         assertEquals("openEHR-CKM-mirror", repositoryInterface.key)
         assertTrue(repositoryInterface.hasLibraries)
 

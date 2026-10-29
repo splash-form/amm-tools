@@ -1,5 +1,6 @@
-package org.splashform.archetypeLibrary
+package obsolete
 
+import org.splashform.archetypeLibrary.ArchetypeLibrarySource
 import java.io.File
 
 /**

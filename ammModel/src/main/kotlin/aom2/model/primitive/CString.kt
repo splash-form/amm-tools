@@ -76,6 +76,10 @@ class CString private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
         }
     }
 
+    override fun cValueConformsTo(other: CPrimitiveObject): Boolean = other is CString && cValueConformsTo(other)
+
+    override fun cValueCongruentTo(other: CPrimitiveObject): Boolean = other is CString && cValueCongruentTo(other)
+
     fun cValueConformsTo(other: CString): Boolean =
         other.anyAllowed || (values.size < other.values.size && values.all { other.values.contains(it) })
 

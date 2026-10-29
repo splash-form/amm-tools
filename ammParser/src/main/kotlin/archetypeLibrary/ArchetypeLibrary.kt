@@ -2,6 +2,7 @@ package org.splashform.archetypeLibrary
 
 import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.bmmModel.definitions.BasicDefinitions
 import org.splashform.bmmModel.definitions.BmmBuiltins
 import org.splashform.bmmModel.definitions.BmmDefinitions
@@ -21,10 +22,11 @@ import kotlin.String
  *  - the editing-workflow commands (`addNewNonSpecialisedArchetype`/`addNewSpecialisedArchetype`/
  *    `addNewTemplate`/`putNewArchetype`/`renameArchetype`/`moveArchetype`/`removeArchetype`/
  *    `addAdhocArchetype`) — this is a read-only catalogue (Task03), not an editing session.
- *  - `subsumptionSet`/`matchingArchetypes`/`matchingIds`/`classForDefinition` and `slotFillers`
- *    (needs the EL/Assertion model, deferred per standing instruction to integrate EL separately).
+ *  - `subsumptionSet`/`classForDefinition` — not used by compilation. ([slotFillers] uses the
+ *    slot assertions' raw regex text via [org.splashform.aom2.model.archetype.Assertion.regexConstraint],
+ *    pending the EL/Assertion model.)
  *  - the "Basic Metrics"/"Statistical Report" feature clauses — reporting, not cataloguing.
- *  - `errors: ERROR_ACCUMULATOR` — not converted; see [ArchetypeMiniParser]'s class doc. An
+ *  - `errors: ERROR_ACCUMULATOR` — not converted; see [obsolete.ArchetypeMiniParser]'s class doc. An
  *    orphan archetype (no viable semantic parent) is logged via [Logger] and dropped from the
  *    index instead of being recorded as a validation error.
  */
@@ -100,6 +102,66 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
     }
 
     fun hasArchetypeMatchingRef(archetypeRef: String): Boolean = archetypeMatchingRef(archetypeRef) != null
+
+    /**
+     * Ids of archetypes that could fill [slot], an archetype slot in the archetype [ownerId], by
+     * this logic of include/exclude lists:
+     *  - IF includes not empty and /= 'any' THEN
+     *      - IF excludes not empty THEN (excludes must = any; means not a recommendation) match list = includes constraint
+     *      - ELSE (it is just a recommendation; formally it means match all) match list = all archetypes of compatible RM type
+     *  - ELSEIF excludes not empty and /= 'any' THEN
+     *      - match list = all archetypes of compatible RM type, minus excludes matches if includes not empty
+     *        (includes must = any; means not a recommendation)
+     *  - ELSE match list = all archetypes of compatible RM type
+     */
+    fun slotFillers(slot: ArchetypeSlot, ownerId: ArchetypeHrid): Set<String> {
+        val result = linkedSetOf<String>()
+        val includes = slot.includes
+        val excludes = slot.excludes
+        if (includes.isNotEmpty() && !includes.first().matchesAny) {
+            if (excludes.isNotEmpty())
+                // create specific match list from includes constraint
+                includes.forEach { inc -> inc.regexConstraint?.let { regex -> result.addAll(matchingIds(regex, slot.rmTypeName, null)) } }
+            else
+                // excludes = empty ==> includes is just a recommendation => match all archetype ids of RM type
+                result.addAll(matchingIds(REGEX_ANY_PATTERN, slot.rmTypeName, ownerId.rmPackage))
+        } else if (excludes.isNotEmpty() && !excludes.first().matchesAny) {
+            result.addAll(matchingIds(REGEX_ANY_PATTERN, slot.rmTypeName, null))
+            // means excludes is not a recommendation; need to actually process it
+            if (includes.isNotEmpty())
+                excludes.forEach { exc ->
+                    exc.regexConstraint?.let { regex -> result.removeAll(matchingIds(regex, slot.rmTypeName, ownerId.rmPackage)) }
+                }
+        } else
+            // everything matches, of the right RM type
+            result.addAll(matchingIds(REGEX_ANY_PATTERN, slot.rmTypeName, ownerId.rmPackage))
+        return result
+    }
+
+    /**
+     * Ids of archetypes that lexically match [regex], and optionally [rmType] and [rmPackage].
+     * If [rmType] is supplied, the regex itself is assumed not to contain an RM type. Matching
+     * is case-insensitive. An invalid [regex] matches nothing.
+     */
+    fun matchingIds(regex: String, rmType: String?, rmPackage: String?): Set<String> =
+        matchingArchetypes(regex, rmType, rmPackage).keys
+
+    /** As [matchingIds], but returning the archetype descriptors, keyed by physical id. */
+    fun matchingArchetypes(regex: String, rmType: String?, rmPackage: String?): Map<String, ArchLibArchetype> {
+        require(regex.isNotEmpty()) { "Regex_valid" }
+        val matcher = runCatching { Regex(regex, RegexOption.IGNORE_CASE) }.getOrNull() ?: return emptyMap()
+        val result = linkedMapOf<String, ArchLibArchetype>()
+        itemIndex.forEach { (key, item) ->
+            if (item is ArchLibArchetype && matcher.containsMatchIn(key)) {
+                val archId = item.id
+                val isCandidate = rmType == null ||
+                    rmType.equals(archId.rmClass, ignoreCase = true) && (rmPackage == null || rmPackage.equals(archId.rmPackage, ignoreCase = true))
+                if (isCandidate)
+                    result[archId.physicalId] = item
+            }
+        }
+        return result
+    }
 
     /** Node under which [ala] should be attached: its root RM class node, or its specialisation parent. */
     fun archetypeParentItem(ala: ArchLibArchetype): ArchLibItem? =
@@ -259,6 +321,15 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
         doSubtree(semanticTree, enterAction, exitAction)
     }
 
+    /**
+     * Run [action] on every archetype in [semanticTree], parents before their specialised
+     * children. (The physical-directory tree isn't suitable for this: it doesn't contain
+     * specialised archetypes, which are only attached under their parents in [semanticTree].)
+     */
+    fun doAllArchetypes(action: (ArchLibArchetype) -> Unit) {
+        doArchetypes(semanticTree, action)
+    }
+
     /** Run [action] on every archetype found at or below [node]. */
     fun doArchetypes(node: ArchLibItem, action: (ArchLibArchetype) -> Unit) {
         doSubtree(node, { it -> if (it is ArchLibArchetype) action(it) }, null)
@@ -287,5 +358,6 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
 
     companion object {
         private const val SEMANTIC_CATEGORY: String = "archetypes"
+        private const val REGEX_ANY_PATTERN: String = ".*"
     }
 }

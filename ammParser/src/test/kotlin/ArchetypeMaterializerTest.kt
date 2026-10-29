@@ -11,14 +11,12 @@ import org.splashform.aom2.model.primitive.CInteger
 import org.splashform.aom2.model.primitive.CReal
 import org.splashform.aom2.model.primitive.CString
 import org.splashform.aom2.model.primitive.CTerminologyCode
-import org.splashform.bmmCompiler.BmmCompiler
-import org.splashform.bmmModel.modelAccess.BmmModelAccess
-import org.splashform.grammarUtils.LogLevel
-import org.splashform.grammarUtils.LoggerConfig
+import org.splashform.grammarUtils.logger.CompileStatusReporter
 import java.io.File
 import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -35,12 +33,7 @@ class ArchetypeMaterializerTest {
 
     @BeforeEach
     fun loadReferenceModel() {
-        LoggerConfig.autoDetect(LogLevel.WARN)
-        if (BmmModelAccess.foundValidModels) return
-        val bmmRepoPath = File(System.getProperty("user.home"), "openEHR/openehr-bmm")
-        require(bmmRepoPath.isDirectory) { "openehr-bmm sibling checkout not found at $bmmRepoPath" }
-        BmmCompiler.loadRepository(bmmRepoPath.absolutePath)
-        require(BmmModelAccess.foundValidModels)
+        TestReferenceModels.load()
     }
 
     @Test
@@ -138,7 +131,10 @@ class ArchetypeMaterializerTest {
             }.toURI()
         )
         ArchetypeShredder.shred(sourceFile, tempDir)
-        return ArchetypeMaterializer(File(tempDir, archetypeSubdir).path).materialize()
+        val statusReporter = CompileStatusReporter(archetypeSubdir)
+        val archetype = ArchetypeMaterializer(File(tempDir, archetypeSubdir).path).materialize(statusReporter)
+        statusReporter.logAll()
+        return assertNotNull(archetype, "materialisation of $archetypeSubdir failed: ${statusReporter.statuses}")
     }
 
     companion object {

@@ -2,6 +2,7 @@ package org.splashform.aom2.model.primitive
 
 import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.aom2.model.constraint.CLeafObject
+import org.splashform.aom2.model.constraint.CObject
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.ammUtils.objectGraph.OgItem
 import org.splashform.ammUtils.objectGraph.OgObjectLeaf
@@ -41,6 +42,29 @@ abstract class CPrimitiveObject protected constructor(
 
     /** True if there is an assumed value. */
     abstract val hasAssumedValue: Boolean
+
+    // -------- Comparison --------
+
+    /**
+     * True if this node expresses a value constraint that conforms to that of [other]; False if
+     * [other] is a different primitive constrainer type. Each subtype dispatches to its own typed
+     * `cValueConformsTo`.
+     */
+    abstract fun cValueConformsTo(other: CPrimitiveObject): Boolean
+
+    /** True if this node's value constraint is the same as that of [other]; False if [other] is a different primitive constrainer type. */
+    abstract fun cValueCongruentTo(other: CPrimitiveObject): Boolean
+
+    /** As [CObject.cConformsTo], plus the value constraint must conform. */
+    override fun cConformsTo(other: CObject, rmTypeConformanceChecker: (String, String) -> Boolean): Boolean =
+        super.cConformsTo(other, rmTypeConformanceChecker) && other is CPrimitiveObject && cValueConformsTo(other)
+
+    /**
+     * True if [other] is the same primitive constrainer type, with the same value constraint
+     * (any node id redefinition doesn't matter, since it isn't lost in a compressed path).
+     */
+    override fun cCongruentTo(other: CObject): Boolean =
+        other is CPrimitiveObject && this::class == other::class && cValueCongruentTo(other)
 
     override fun createDefaultRepresentation(): OgItem = OgObjectLeaf(initialNodeId)
 }

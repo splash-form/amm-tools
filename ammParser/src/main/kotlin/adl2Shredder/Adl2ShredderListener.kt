@@ -208,7 +208,10 @@ class Adl2ShredderListener(
         odinReader.read(SyntaxUtils.textToCharStream(odinTextCtx.ODIN_LINE()), sectionName, headerLine, OdinShredderListener())
         errorTrackers[sectionName]!!.appendMessages(odinReader.errors)
         val tree = odinReader.resultTree
-        return if (odinReader.errors.hasNoErrors() && tree != null) OdinJsonConverter.toJson(tree) else null
+        return if (odinReader.errors.hasNoErrors() && tree != null)
+            ShreddedValueTypes.normalise(sectionName, OdinJsonConverter.toJson(tree))
+        else
+            null
     }
 
     private fun linesText(nodeList: List<TerminalNode>): String = nodeList.joinToString("") { it -> it.text }

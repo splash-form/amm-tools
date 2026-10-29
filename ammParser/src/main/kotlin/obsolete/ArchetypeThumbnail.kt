@@ -1,4 +1,4 @@
-package org.splashform.archetypeLibrary
+package obsolete
 
 import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
@@ -12,6 +12,8 @@ import org.splashform.aom2.model.archetype.ArchetypeHrid
  * ADL 1.4 support (`is_legacy`, and the Eiffel original's `adl_14_version` fallback when
  * [adlVersion] isn't a recognised standard version) is not converted — this toolchain only
  * handles ADL2 archetypes so far.
+ *
+ * TODO: Obsolete; delete in future.
  */
 class ArchetypeThumbnail(path: String) {
 
@@ -31,9 +33,9 @@ class ArchetypeThumbnail(path: String) {
     val archetypeId: ArchetypeHrid
         get() {
             return if (!hasErrors())
-                ArchetypeHrid.makeFromString(id)
+                ArchetypeHrid.Companion.makeFromString(id)
             else
-                ArchetypeHrid.makeDefault()
+                ArchetypeHrid.Companion.makeDefault()
         }
 
     /** Id of the specialisation parent of this archetype, if any. */

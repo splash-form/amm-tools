@@ -7,6 +7,9 @@ package org.splashform.resource
  *
  * Conversion of the Eiffel `RESOURCE_DESCRIPTION_ITEM`. This has no `copyright` property — the
  * real Eiffel class doesn't have one either (only [ResourceDescription] does).
+ *
+ * [purpose] may be empty, as it is in early-stage (draft) resources; whether that is acceptable
+ * is up to whoever builds the item.
  */
 class ResourceDescriptionItem(language: String, purpose: String) {
 
@@ -16,7 +19,6 @@ class ResourceDescriptionItem(language: String, purpose: String) {
 
     init {
         require(language.isNotEmpty()) { "Lang_valid" }
-        require(purpose.isNotEmpty()) { "Purpose_valid" }
     }
 
     /** Language of this item. */
@@ -44,7 +46,6 @@ class ResourceDescriptionItem(language: String, purpose: String) {
     val otherDetails: MutableMap<String, String> = mutableMapOf()
 
     fun setPurpose(purpose: String) {
-        require(purpose.isNotEmpty()) { "Purpose_valid" }
         this.purpose = purpose
     }
 

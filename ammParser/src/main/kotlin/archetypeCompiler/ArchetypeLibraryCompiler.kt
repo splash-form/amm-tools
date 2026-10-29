@@ -11,25 +11,23 @@ data class ArchetypeCompilerBuildArgs(val fromScratch: Boolean)
 
 /**
  * Archetype compiler interface. This object knows how to compile a system of archetypes found in
- * the current [ArchetypeLibrary]. Converted from the Eiffel `ARCHETYPE_COMPILER`.
+ * the current [ArchetypeLibrary]. Converted from the Eiffel `ARCHETYPE_COMPILER`. The shared
+ * instance is [archetypeLibrary.ArchetypeEnv.archetypeLibraryCompiler].
  *
- * The Eiffel original's per-archetype build logic (`build_archetype`) drives a real parse/validate
- * state machine on each [ArchLibArchetype] — `check_compilation_currency`, `compile`,
- * `compilation_state`, `suppliers_index`, `signal_suppliers_compiled`, `errors`/`error_strings` —
- * none of which exist on [ArchLibArchetype] yet (see its own class doc: no ADL2 parser/flattener
- * exists in this toolchain as of Task04/05). [buildArchetype] here keeps the convertible outer
- * shell (dependency-depth guard, run-list bookkeeping, console/visual-update notifications,
- * progress reporting) and marks where that state machine plugs in once it exists, rather than
- * fabricating placeholder compile state on [ArchLibArchetype] itself (out of scope for this task).
- * The Eiffel original's exception-handling `rescue`/`retry` around the (currently absent) compile
- * call, and its `global_error_reporting_level = Error_type_debug` branches (a GUI app-settings
- * concern — `SHARED_ADL_APP_RESOURCES.compiler_quiet`/debug-logging toggle, also not converted),
- * are both omitted for the same reason: nothing here can yet throw or produce debug output. The
- * `update_compilation_status` agent is omitted too — it's dead in the Eiffel original, its one
- * call site already commented out there.
+ * Per-archetype compilation is done by each [ArchLibArchetype]'s own state machine
+ * ([ArchLibArchetype.compile]); [buildArchetype] drives it, including the two-phase handshake
+ * with suppliers ([ArchLibArchetype.signalSuppliersCompiled]), and logs each archetype's
+ * accumulated errors once it can go no further.
  *
- * [checkFileSystemCurrency] is similarly not converted beyond its signature: it depends on
- * `AuthArchPersistenceMgr.isSourceModified` (explicitly not converted — see that class's doc) and
+ * Not converted: the Eiffel original's exception-handling `rescue`/`retry` around the compile
+ * call (exceptions are caught by [ArchLibArchetype.compile] itself), its
+ * `global_error_reporting_level = Error_type_debug` branches (a GUI app-settings concern —
+ * `SHARED_ADL_APP_RESOURCES.compiler_quiet`/debug-logging toggle), and the
+ * `update_compilation_status` agent (dead in the Eiffel original, its one call site already
+ * commented out there).
+ *
+ * [checkFileSystemCurrency] only handles the rebuild-from-scratch case: the source-edited case
+ * depends on source-change detection on the shredded form (not yet developed), and on
  * `ArchetypeLibrary.renameArchetype` (an editing-workflow command; [ArchetypeLibrary] is
  * deliberately a read-only catalogue for now — see its own doc).
  *
@@ -74,7 +72,7 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
             return
         }
         runList.clear()
-        currentLibrary.doArchetypes(currentLibrary.libraryAccess.source.itemTree) { ara ->
+        currentLibrary.doAllArchetypes { ara ->
             if (regex.containsMatchIn(ara.qualifiedName)) {
                 buildLineage(ara, 0)
             }
@@ -106,9 +104,8 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
 
     override fun doBuildAll() {
         runList.clear()
-        val root = currentLibrary.libraryAccess.source.itemTree
-        currentLibrary.doArchetypes(root) { ara -> checkFileSystemCurrency(ara) }
-        currentLibrary.doArchetypes(root) { ara -> buildArchetype(ara, 0) }
+        currentLibrary.doAllArchetypes { ara -> checkFileSystemCurrency(ara) }
+        currentLibrary.doAllArchetypes { ara -> buildArchetype(ara, 0) }
     }
 
     // ------------ Implementation ------------
@@ -120,21 +117,19 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
      * Check [ara] for anything that would require recompilation: editing changes (including
      * anything that might cause reparenting), or a user request to start from scratch.
      *
-     * Not converted — see this class's own doc.
+     * Only the from-scratch case is converted — see this class's own doc.
      */
     private fun checkFileSystemCurrency(ara: ArchLibArchetype) {
-        // TODO: once AuthArchPersistenceMgr.isSourceModified and ArchetypeLibrary.renameArchetype
-        // exist, port the Eiffel original here:
-        //   if not is_interrupted then
-        //       if ara.compile_attempted then
-        //           if ara.file_mgr.is_source_modified then
-        //               ara.signal_source_edited
-        //               if ara.semantic_parent_changed then current_library.rename_archetype(ara) end
-        //           elseif from_scratch then
-        //               ara.signal_from_scratch
-        //           end
-        //       end
-        //   end
+        if (!isInterrupted && ara.compileAttempted) {
+            // TODO: once source-change detection on the shredded form exists, port the Eiffel
+            // original's editing case here, ahead of the from-scratch case:
+            //   if ara.file_mgr.is_source_modified then
+            //       ara.signal_source_edited
+            //       if ara.semantic_parent_changed then current_library.rename_archetype(ara) end
+            if (fromScratch) {
+                ara.signalFromScratch()
+            }
+        }
     }
 
     /**
@@ -154,30 +149,43 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
 
     /**
      * Build [ara] if [fromScratch] is true, or if it has changed since it was last successfully
-     * built — once that compile/currency state machine exists; see this class's own doc.
+     * built: compile it as far as it can go on its own, then build each of its suppliers
+     * (recursively, via [buildLineage]), signal it that they are done, and complete its
+     * compilation. Its accumulated errors are logged once it can go no further.
      */
     private fun buildArchetype(ara: ArchLibArchetype, dependencyDepth: Int) {
         runList.add(ara)
 
         if (dependencyDepth <= MAX_DEPENDENCY_DEPTH) {
             if (!isInterrupted) {
-                callConsoleUpdateAgent("Compiling ${ara.artefactType.uppercase()} ${ara.qualifiedName}")
+                // only report archetypes that are actually (re)compiled in this run
+                val needsCompile = !ara.isInTerminalCompilationState || ara.isOutOfDate
+                if (needsCompile) {
+                    callConsoleUpdateAgent("Compiling ${ara.artefactType.uppercase()} ${ara.qualifiedName}")
+                }
 
-                // TODO: once a real ADL2 parser/compiler exists (ArchLibArchetype.compile(),
-                // .compilationState, .suppliersIndex, .errors — see this class's own doc), this is
-                // where the Eiffel original performed:
-                //   ara.check_compilation_currency
-                //   ara.compile                                    -- first phase: compile self
-                //   if ara.id_changed then current_library.move_archetype(ara) end
-                //   if ara.compilation_state = Cs_validated_self then
-                //       across ara.suppliers_index as suppliers_csr loop
-                //           if not run_list.has(suppliers_csr.item) then
-                //               build_lineage(suppliers_csr.item, dependency_depth + 1)
-                //           end
-                //       end
-                //       ara.signal_suppliers_compiled
-                //       if ara.compilation_state = Cs_validated_closure then ara.compile end
-                //   end
+                ara.checkCompilationCurrency()
+
+                // first phase: compile self
+                ara.compile()
+                // (the Eiffel original's `id_changed`/`move_archetype` step is part of the
+                // not-yet-converted editing workflow - see ArchetypeLibrary's class doc)
+
+                if (ara.compilationState == CompilationState.VALIDATED_SELF) {
+                    ara.suppliersIndex.values.forEach { supplier ->
+                        if (supplier !in runList) {
+                            buildLineage(supplier, dependencyDepth + 1)
+                        }
+                    }
+                    ara.signalSuppliersCompiled()
+                    if (ara.compilationState == CompilationState.VALIDATED_CLOSURE) {
+                        ara.compile()
+                    }
+                }
+
+                if (needsCompile) {
+                    ara.logErrors()
+                }
 
                 callArchetypeVisualUpdateAgent(ara)
                 updateProgress()

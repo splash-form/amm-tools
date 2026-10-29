@@ -1,5 +1,6 @@
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.splashform.amm2Materializer.DescriptionDto
@@ -24,6 +25,12 @@ import kotlin.test.assertTrue
  * `model/definition.cdl`/`rules.el`, which stay raw text pending cADL2/EL parser integration.
  */
 class SectionMaterializerTest {
+
+    // the shredder skips archetypes whose reference model isn't loaded
+    @BeforeEach
+    fun loadReferenceModel() {
+        TestReferenceModels.load()
+    }
 
     @Test
     fun materializesNonModelSections(@TempDir tempDir: File) {

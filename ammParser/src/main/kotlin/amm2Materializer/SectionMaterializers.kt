@@ -20,6 +20,7 @@ import org.splashform.resource.TranslationDetails
  * constructing them directly.
  */
 
+/** Empty texts are allowed here; their validity is checked by [org.splashform.archetypeCompiler.AmmPhase1Validator]. */
 fun TermDto.toArchetypeTerm(code: String): ArchetypeTerm = ArchetypeTerm.makeAll(code, text, description)
 
 fun ValueSetDto.toValueSet(): ValueSet = ValueSet(id, members)
@@ -36,9 +37,12 @@ fun LanguageDto.toTranslations(): Map<String, TranslationDetails> =
 
 fun DescriptionItemDto.toResourceDescriptionItem(language: String): ResourceDescriptionItem =
     ResourceDescriptionItem(language, purpose).also { item ->
-        use?.let { it -> item.setUse(it) }
-        misuse?.let { it -> item.setMisuse(it) }
-        keywords.forEach { keyword -> item.addKeyword(keyword) }
+        // empty texts are treated as absent; whether they are allowed is checked by
+        // AmmPhase1Validator, according to the archetype's version
+        use?.takeIf { it -> it.isNotEmpty() }?.let { it -> item.setUse(it) }
+        misuse?.takeIf { it -> it.isNotEmpty() }?.let { it -> item.setMisuse(it) }
+        // duplicate keywords (found in real CKM data) are dropped
+        keywords.filter { it -> it.isNotEmpty() }.distinct().forEach { keyword -> item.addKeyword(keyword) }
         originalResourceUri?.forEach { (key, value) -> item.putOriginalResourceUriItem(key, value) }
         otherDetails?.forEach { (key, value) -> item.putOtherDetailsItem(key, value) }
     }
@@ -59,7 +63,7 @@ fun DescriptionDto.toResourceDescription(originalLanguage: String, details: Map<
         licence?.let { it -> desc.setLicence(it) }
         ipAcknowledgements?.forEach { (key, value) -> desc.putIpAcknowledgementsItem(key, value) }
         conversionDetails?.forEach { (key, value) -> desc.putConversionDetailsItem(key, value) }
-        otherContributors.forEach { contributor -> desc.addOtherContributor(contributor) }
+        otherContributors.distinct().forEach { contributor -> desc.addOtherContributor(contributor) }
         references?.forEach { (key, value) -> desc.putReferencesItem(key, value) }
         otherDetails?.forEach { (key, value) -> desc.putOtherDetailsItem(key, value) }
         resourcePackageUri?.let { it -> desc.setResourcePackageUri(it) }

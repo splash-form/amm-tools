@@ -37,6 +37,15 @@ abstract class COrdered<T : Comparable<T>> protected constructor(
 
     // -------- Comparison --------
 
+    // CInteger and CReal are the only subtypes, so the same class means the same T
+    @Suppress("UNCHECKED_CAST")
+    override fun cValueConformsTo(other: CPrimitiveObject): Boolean =
+        other is COrdered<*> && this::class == other::class && cValueConformsTo(other as COrdered<T>)
+
+    @Suppress("UNCHECKED_CAST")
+    override fun cValueCongruentTo(other: CPrimitiveObject): Boolean =
+        other is COrdered<*> && this::class == other::class && cValueCongruentTo(other as COrdered<T>)
+
     /** True if this node is a strict subset of [other]. */
     fun cValueConformsTo(other: COrdered<T>): Boolean =
         other.anyAllowed || intervals.all { ivl -> other.intervals.any { it.contains(ivl) } }

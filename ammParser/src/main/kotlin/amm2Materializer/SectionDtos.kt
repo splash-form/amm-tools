@@ -16,12 +16,15 @@ import kotlinx.serialization.Serializable
  * arbitrary `other_metadata`, better handled as a plain `JsonObject` than a fixed DTO) and
  * `annotations.json`/`rm_overlay.json`/`component_terminologies.json` (kept as opaque
  * `JsonElement`, see [org.splashform.resource.AuthoredResource.annotations]'s doc).
+ *
+ * List-valued attributes are always JSON arrays in the shredded form, even when the ODIN source
+ * gave a single value (see [org.splashform.adl2Shredder.ShreddedValueTypes]).
  */
 
 /** `description/details/<lang>.json`. */
 @Serializable
 data class DescriptionItemDto(
-    val purpose: String,
+    val purpose: String = "",
     val use: String? = null,
     val keywords: List<String> = emptyList(),
     val misuse: String? = null,
@@ -67,8 +70,8 @@ data class LanguageDto(
 /** One entry of a `terminology/term_definitions/<lang>.json` file, keyed externally by code. */
 @Serializable
 data class TermDto(
-    val text: String,
-    val description: String
+    val text: String = "",
+    val description: String = ""
 )
 
 /** One entry of `terminology/value_sets.json`. */

@@ -7,9 +7,9 @@ import org.antlr.v4.kotlinruntime.CharStreams
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.archetypeCompiler.AdlMessages
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.elParser.cadlReader.Cadl2Reader
-import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.logger.CompileStatusReporter
 import org.splashform.resource.ResourceDescriptionItem
 import java.io.File
@@ -32,88 +32,143 @@ class ArchetypeMaterializer(path: String) {
      * including `model/definition.cdl`, parsed via [Cadl2Reader]/[Adl2Cadl2Listener] and built
      * into a real [CComplexObject] tree by [Cadl2BuilderVisitor]. `model/rules.el` stays
      * unconverted for now (see [Adl2RulesBuilderVisitor]'s class doc).
+     *
+     * Nothing here throws on bad archetype content: every failure (an unreadable or malformed
+     * shredded file, cADL syntax errors, errors found while building the constraint tree) is
+     * recorded in [statusReporter], and the result is null if any errors were recorded. Files
+     * are grouped in [statusReporter] by their path relative to [archetypeDir].
      */
-    fun materialize(): AuthoredArchetype {
-        val statusReporter = CompileStatusReporter(archetypeDir.name)
-        try {
-            val metadata = readJsonObject(File(archetypeDir, "metadata.json"))
-            val archetypeId = ArchetypeHrid.makeFromString(requireNotNull(metadata["id"]?.jsonPrimitive?.content) { "metadata.json missing 'id'" })
-            val bmmModel = ArchetypeEnv.modelForArchetypeId(archetypeId)
-            val languageDto = decode<LanguageDto>(File(archetypeDir, "language.json"))
+    fun materialize(statusReporter: CompileStatusReporter): AuthoredArchetype? {
+        val initialErrorCount = statusReporter.errorCount
 
-            val descriptionDir = File(archetypeDir, "description")
-            val descriptionDto = decode<DescriptionDto>(File(descriptionDir, "description.json"))
-            val description = descriptionDto.toResourceDescription(languageDto.originalLanguage, readDescriptionDetails(descriptionDir))
+        val metadata = readSection(statusReporter, METADATA_FILE) { it -> readJsonObject(it) } ?: return null
+        val archetypeId = readSection(statusReporter, METADATA_FILE) { _ ->
+            ArchetypeHrid.makeFromString(requireNotNull(metadata["id"]?.jsonPrimitive?.content) { "missing 'id'" })
+        } ?: return null
+        if (!ArchetypeEnv.hasModelForArchetypeId(archetypeId)) {
+            statusReporter.reportError(METADATA_FILE, 0, AdlMessages.message("materialise_e3", archetypeId.physicalId))
+            return null
+        }
+        val bmmModel = ArchetypeEnv.modelForArchetypeId(archetypeId)
 
-            val annotations = readOptionalJson(File(archetypeDir, "annotations.json"))
+        val languageDto = readSection(statusReporter, LANGUAGE_FILE) { it -> decode<LanguageDto>(it) }
+        val descriptionDir = File(archetypeDir, DESCRIPTION_DIR)
+        val descriptionDto = readSection(statusReporter, "$DESCRIPTION_DIR/description.json") { it -> decode<DescriptionDto>(it) }
+        val descriptionDetails = readDescriptionDetails(statusReporter, descriptionDir)
+        val annotations = readSection(statusReporter, ANNOTATIONS_FILE) { it -> if (it.isFile) readJsonElement(it) else null }
+        val definition = parseDefinition(statusReporter, bmmModel)
 
-            val definition = parseDefinition(statusReporter, bmmModel)
+        val termDefinitions = readSection(statusReporter, "$TERMINOLOGY_DIR/term_definitions") { it -> readTermDefinitions(it) }
+        val termBindings = readSection(statusReporter, "$TERMINOLOGY_DIR/term_bindings") { it -> readTermBindings(it) }
+        val valueSets = readSection(statusReporter, "$TERMINOLOGY_DIR/value_sets.json") { it -> readValueSets(it) }
 
-            val terminologyDir = File(archetypeDir, "terminology")
-            val terminology = materializeTerminology(
+        if (languageDto == null || descriptionDto == null || definition == null ||
+            termDefinitions == null || termBindings == null || valueSets == null || statusReporter.errorCount > initialErrorCount
+        ) {
+            return null
+        }
+
+        val description = readSection(statusReporter, "$DESCRIPTION_DIR/description.json") { _ ->
+            descriptionDto.toResourceDescription(languageDto.originalLanguage, descriptionDetails)
+        } ?: return null
+        val terminology = readSection(statusReporter, TERMINOLOGY_DIR) { _ ->
+            materializeTerminology(
                 originalLanguage = languageDto.originalLanguage,
                 conceptCode = definition.nodeId,
-                termDefinitions = readTermDefinitions(terminologyDir),
-                termBindings = readTermBindings(terminologyDir),
-                valueSets = readValueSets(terminologyDir)
+                termDefinitions = termDefinitions,
+                termBindings = termBindings,
+                valueSets = valueSets
             )
-
-            val archetype = materializeAuthoredArchetype(metadata, languageDto, description, terminology, annotations)
-            archetype.definition = definition
-            return archetype
-        } finally {
-            if (statusReporter.statuses.isNotEmpty()) statusReporter.logAll()
+        } ?: return null
+        return readSection(statusReporter, METADATA_FILE) { _ ->
+            materializeAuthoredArchetype(metadata, languageDto, description, terminology, annotations).also { it ->
+                it.definition = definition
+            }
         }
     }
 
-    private fun parseDefinition(statusReporter: CompileStatusReporter, bmmModel: BmmModel): CComplexObject {
-        val cadlFile = File(archetypeDir, "model/definition.cdl")
+    /**
+     * Run [reader] on the file (or directory) [relativePath] under [archetypeDir], recording any
+     * exception it throws as an error against [relativePath], and returning null in that case.
+     */
+    private fun <T> readSection(statusReporter: CompileStatusReporter, relativePath: String, reader: (File) -> T): T? =
+        try {
+            reader(File(archetypeDir, relativePath))
+        } catch (e: Exception) {
+            statusReporter.reportError(relativePath, 0, AdlMessages.message("materialise_e1", relativePath, e.message ?: e.toString()))
+            null
+        }
+
+    private fun parseDefinition(statusReporter: CompileStatusReporter, bmmModel: BmmModel): CComplexObject? {
+        val cadlText = readSection(statusReporter, DEFINITION_FILE) { it -> it.readText() } ?: return null
         val cadl2Reader = Cadl2Reader(logging = false, keepAntlrErrors = false)
         val listener = Adl2Cadl2Listener()
-        cadl2Reader.read(CharStreams.fromString(cadlFile.readText(), cadlFile.path), "definition", 0, listener)
-        require(cadl2Reader.errors.hasNoErrors()) { "model/definition.cdl failed to parse in $archetypeDir:\n${cadl2Reader.errors}" }
-        val rootCtx = requireNotNull(listener.result) { "no root object captured while parsing model/definition.cdl in $archetypeDir" }
+        cadl2Reader.read(CharStreams.fromString(cadlText, File(archetypeDir, DEFINITION_FILE).path), "definition", 0, listener)
+        if (cadl2Reader.errors.hasErrors()) {
+            cadl2Reader.errors.errors().forEach { err ->
+                statusReporter.reportError(DEFINITION_FILE, err.lineNumber, AdlMessages.message("materialise_e2", DEFINITION_FILE, err.qualifiedMessage()))
+            }
+            return null
+        }
+        val rootCtx = listener.result
+        if (rootCtx == null) {
+            statusReporter.reportError(DEFINITION_FILE, 0, AdlMessages.message("materialise_e2", DEFINITION_FILE, "no root object found"))
+            return null
+        }
 
-        val visitor = Cadl2BuilderVisitor(statusReporter, archetypeDir.name, bmmModel)
-        visitor.visitCRootObject(rootCtx)
-        return visitor.result
+        // the visitor reports content errors to statusReporter itself; an exception here means
+        // the parse tree had a shape the visitor doesn't expect, i.e. a toolchain error, but is
+        // still recorded against this archetype rather than aborting a whole library build
+        return readSection(statusReporter, DEFINITION_FILE) { _ ->
+            val visitor = Cadl2BuilderVisitor(statusReporter, DEFINITION_FILE, bmmModel)
+            visitor.visitCRootObject(rootCtx)
+            visitor.result
+        }
     }
 
-    private fun readJsonObject(file: File) = MATERIALIZER_JSON.parseToJsonElement(file.readText()).jsonObject
+    private fun readJsonObject(file: File) = readJsonElement(file).jsonObject
 
-    private fun readOptionalJson(file: File) = file.takeIf { it.isFile }?.let { MATERIALIZER_JSON.parseToJsonElement(it.readText()) }
+    private fun readJsonElement(file: File) = MATERIALIZER_JSON.parseToJsonElement(file.readText())
 
     private inline fun <reified T> decode(file: File): T = MATERIALIZER_JSON.decodeFromString(file.readText())
 
     /**
-     * One malformed `details/<lang>.json` shouldn't fail the whole archetype — real CKM data has
-     * at least one case of `keywords` written as a single comma-joined string instead of a
-     * proper ODIN list (an authoring error in the source archetype, not a shredder bug) — so a
-     * language whose detail file won't decode is logged and skipped rather than thrown.
+     * Each `details/<lang>.json` is read separately, so that one malformed file is reported as
+     * an error against that file alone, rather than hiding errors in the others.
      */
-    private fun readDescriptionDetails(descriptionDir: File): Map<String, ResourceDescriptionItem> =
+    private fun readDescriptionDetails(statusReporter: CompileStatusReporter, descriptionDir: File): Map<String, ResourceDescriptionItem> =
         File(descriptionDir, "details").takeIf { it.isDirectory }?.listFiles()
             ?.filter { it -> it.extension == "json" }
-            ?.mapNotNull { it ->
-                runCatching { it.nameWithoutExtension to decode<DescriptionItemDto>(it).toResourceDescriptionItem(it.nameWithoutExtension) }
-                    .onFailure { e -> Logger.warn { "skipping malformed $it: ${e.message}" } }
-                    .getOrNull()
+            ?.sortedBy { it -> it.name }
+            ?.mapNotNull { file ->
+                readSection(statusReporter, "$DESCRIPTION_DIR/details/${file.name}") { it ->
+                    file.nameWithoutExtension to decode<DescriptionItemDto>(it).toResourceDescriptionItem(file.nameWithoutExtension)
+                }
             }
             ?.toMap()
             ?: emptyMap()
 
-    private fun readTermDefinitions(terminologyDir: File): Map<String, Map<String, TermDto>> =
-        File(terminologyDir, "term_definitions").takeIf { it.isDirectory }?.listFiles()
+    private fun readTermDefinitions(termDefinitionsDir: File): Map<String, Map<String, TermDto>> =
+        termDefinitionsDir.takeIf { it.isDirectory }?.listFiles()
             ?.filter { it -> it.extension == "json" }
             ?.associate { it -> it.nameWithoutExtension to decode<Map<String, TermDto>>(it) }
             ?: emptyMap()
 
-    private fun readTermBindings(terminologyDir: File): Map<String, Map<String, String>> =
-        File(terminologyDir, "term_bindings").takeIf { it.isDirectory }?.listFiles()
+    private fun readTermBindings(termBindingsDir: File): Map<String, Map<String, String>> =
+        termBindingsDir.takeIf { it.isDirectory }?.listFiles()
             ?.filter { it -> it.extension == "json" }
             ?.associate { it -> it.nameWithoutExtension to decode<Map<String, String>>(it) }
             ?: emptyMap()
 
-    private fun readValueSets(terminologyDir: File): Map<String, ValueSetDto> =
-        File(terminologyDir, "value_sets.json").takeIf { it.isFile }?.let { decode<Map<String, ValueSetDto>>(it) } ?: emptyMap()
+    private fun readValueSets(valueSetsFile: File): Map<String, ValueSetDto> =
+        valueSetsFile.takeIf { it.isFile }?.let { decode<Map<String, ValueSetDto>>(it) } ?: emptyMap()
+
+    companion object {
+        const val METADATA_FILE: String = "metadata.json"
+        const val LANGUAGE_FILE: String = "language.json"
+        const val ANNOTATIONS_FILE: String = "annotations.json"
+        const val DESCRIPTION_DIR: String = "description"
+        const val TERMINOLOGY_DIR: String = "terminology"
+        const val DEFINITION_FILE: String = "model/definition.cdl"
+    }
 }

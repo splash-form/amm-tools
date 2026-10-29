@@ -87,8 +87,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     }
 
     override fun doBuildAll() {
-        val root = currentLibrary.libraryAccess.source.itemTree
-        currentLibrary.doArchetypes(root) { ara -> processArchetype(ara) }
+        currentLibrary.doAllArchetypes { ara -> processArchetype(ara) }
     }
 
     override fun consoleStartProgressMessage(): String = "Exporting archetypes as $syntax to $outputDir"

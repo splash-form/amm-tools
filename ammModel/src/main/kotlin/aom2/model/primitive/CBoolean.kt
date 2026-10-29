@@ -51,6 +51,10 @@ class CBoolean private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
 
     fun validValue(value: Boolean): Boolean = anyAllowed || allowedValues.contains(value)
 
+    override fun cValueConformsTo(other: CPrimitiveObject): Boolean = other is CBoolean && cValueConformsTo(other)
+
+    override fun cValueCongruentTo(other: CPrimitiveObject): Boolean = other is CBoolean && cValueCongruentTo(other)
+
     fun cValueConformsTo(other: CBoolean): Boolean =
         other.anyAllowed || (allowedValues.size < other.allowedValues.size && allowedValues.all { other.allowedValues.contains(it) })
 

@@ -2,6 +2,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.splashform.adl2Shredder.ArchetypeShredder
@@ -18,6 +19,12 @@ import kotlin.test.assertTrue
  * output files Task04 specifies.
  */
 class ArchetypeShredderTest {
+
+    // the shredder skips archetypes whose reference model isn't loaded
+    @BeforeEach
+    fun loadReferenceModel() {
+        TestReferenceModels.load()
+    }
 
     @Test
     fun shredsOneArchetype(@TempDir tempDir: File) {

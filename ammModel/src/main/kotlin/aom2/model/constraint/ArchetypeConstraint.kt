@@ -49,12 +49,8 @@ abstract class ArchetypeConstraint protected constructor() : OgVisitable {
     /** Path from this node to [node]. */
     fun pathToNode(node: CObject): String = representation.pathToNode(node.representation).asString()
 
-    /**
-     * Parent of this node in a second-order (tuple) constraint, if any. Second-order
-     * constraints ([org.splashform.aom2.model.constraint] `C_2ND_ORDER` and friends in the
-     * Eiffel original) are not yet converted; this is a placeholder forward reference.
-     */
-    var socParent: Any? = null
+    /** Parent of this node in a second-order (tuple) constraint, if any; set by [C2ndOrder.putMember]. */
+    var socParent: C2ndOrder<*>? = null
 
     /**
      * Flag to indicate this node is in a specialised archetype and makes no structural changes

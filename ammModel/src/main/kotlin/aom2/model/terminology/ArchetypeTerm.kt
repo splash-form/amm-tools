@@ -1,7 +1,8 @@
 package org.splashform.aom2.model.terminology
 
 /**
- * Archetype notion of a coded term: a code plus text and description.
+ * Archetype notion of a coded term: a code plus text and description. Either may be empty, so
+ * that an archetype with incomplete terms can still be built and then reported on by validation.
  */
 class ArchetypeTerm private constructor(code: String, text: String, description: String) {
 
@@ -18,8 +19,6 @@ class ArchetypeTerm private constructor(code: String, text: String, description:
 
         fun makeAll(code: String, text: String, description: String): ArchetypeTerm {
             require(code.isNotEmpty()) { "Code_valid" }
-            require(text.isNotEmpty()) { "Text_valid" }
-            require(description.isNotEmpty()) { "Description_valid" }
             return ArchetypeTerm(code, text, description)
         }
     }
@@ -58,12 +57,10 @@ class ArchetypeTerm private constructor(code: String, text: String, description:
     }
 
     fun setText(text: String) {
-        require(text.isNotEmpty()) { "Text_valid" }
         this.text = text
     }
 
     fun setDescription(description: String) {
-        require(description.isNotEmpty()) { "Description_valid" }
         this.description = description
     }
 

@@ -13,9 +13,8 @@ import org.splashform.ammUtils.objectGraph.OgObjectNode
  *  - a coded reference to a constraint defined elsewhere, usually in the terminology section
  *  - an 'any' node, meaning no constraint other than the type
  *
- * Note: second-order (tuple) constraints across sibling attributes — the Eiffel
- * `attribute_tuples`/`C_ATTRIBUTE_TUPLE` feature — are not converted in this pass (see
- * `constraint_model/2nd_order` in the Eiffel source); this class has no equivalent field.
+ * Second-order (tuple) constraints across sibling attributes are in [attributeTuples]; the
+ * attributes of each tuple are also ordinary members of [attributes].
  */
 open class CComplexObject(rmTypeName: String, private val objectId: String) : CDefinedObject() {
 
@@ -27,6 +26,9 @@ open class CComplexObject(rmTypeName: String, private val objectId: String) : CD
 
     /** This object's attributes, in order of insertion. */
     val attributes: MutableList<CAttribute> = mutableListOf()
+
+    /** Attributes that occur in tuples of 2 or more; empty if none. */
+    val attributeTuples: MutableList<CAttributeTuple> = mutableListOf()
 
     private val objectRepresentation: OgObjectNode
         get() = representation as OgObjectNode
@@ -95,6 +97,21 @@ open class CComplexObject(rmTypeName: String, private val objectId: String) : CD
         return objectRepresentation.hasChildWithId(attrName)
     }
 
+    val hasAttributeTuples: Boolean
+        get() = attributeTuples.isNotEmpty()
+
+    /** True if attribute [attrName] is constrained by a tuple constraint in this object. */
+    fun attributeIsTupleConstrained(attrName: String): Boolean = attributeTuples.any { it -> it.hasAttribute(attrName) }
+
+    /** True if there is some tuple in this object that could be compared to [tuple], i.e. constrains the same attributes. */
+    fun hasComparableAttributeTuple(tuple: CAttributeTuple): Boolean = attributeTuples.any { it -> it.isComparableTo(tuple) }
+
+    /** The tuple in this object that could be compared to [tuple], i.e. constrains the same attributes. */
+    fun comparableAttributeTuple(tuple: CAttributeTuple): CAttributeTuple {
+        require(hasComparableAttributeTuple(tuple)) { "has_comparable_attribute_tuple" }
+        return attributeTuples.first { it -> it.isComparableTo(tuple) }
+    }
+
     // -------- Modification --------
 
     fun putAttribute(attr: CAttribute) {
@@ -120,6 +137,17 @@ open class CComplexObject(rmTypeName: String, private val objectId: String) : CD
     fun removeAllAttributes() {
         objectRepresentation.removeAllChildren()
         attributes.clear()
+    }
+
+    /** Add [attrTuple]; its member attributes must be added separately via [putAttribute]. */
+    fun putAttributeTuple(attrTuple: CAttributeTuple) {
+        attributeTuples.add(attrTuple)
+    }
+
+    /** Replace the tuple in this object that matches the signature of [attrTuple]. */
+    fun replaceComparableAttributeTuple(attrTuple: CAttributeTuple) {
+        require(hasComparableAttributeTuple(attrTuple)) { "has_comparable_attribute_tuple" }
+        attributeTuples[attributeTuples.indexOfFirst { it -> it.isComparableTo(attrTuple) }] = attrTuple
     }
 
     /** Used by the (not yet converted) template flattener to write a template-overlay node id. */

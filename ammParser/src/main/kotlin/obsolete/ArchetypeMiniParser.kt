@@ -1,8 +1,7 @@
-package org.splashform.archetypeLibrary
+package obsolete
 
 import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
-import org.splashform.grammarUtils.Logger
 import java.io.File
 
 /**
@@ -92,7 +91,7 @@ object ArchetypeMiniParser {
         // line 2, typically
         //         openEHR-EHR-CLUSTER.adverse_reaction_event_summary.v0.0.1
         result.id = lines[1]
-        if (!ArchetypeHrid.isValidAdl2Id(result.id))
+        if (!ArchetypeHrid.Companion.isValidAdl2Id(result.id))
             result.addError("invalid archetype id '${result.id}'")
 
         // line 3 & 4, if they exist, are typically
@@ -100,7 +99,7 @@ object ArchetypeMiniParser {
         //         openEHR-EHR-CLUSTER.adverse_reaction_event_summary.v0.0.1-alpha
         if (lines.size >= 4 && (lines[2] == "specialise" || lines[2] == "specialize")) {
             result.parentArchetypeId = lines[3]
-            if (!ArchetypeHrid.isValidRef(result.parentArchetypeId))
+            if (!ArchetypeHrid.Companion.isValidRef(result.parentArchetypeId))
                 result.addError("invalid specialisation parent id '${result.parentArchetypeId}'")
         }
     }

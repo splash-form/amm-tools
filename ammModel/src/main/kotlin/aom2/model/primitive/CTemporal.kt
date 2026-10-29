@@ -37,6 +37,20 @@ abstract class CTemporal protected constructor(
         this.pattern = pattern
     }
 
+    // -------- Comparison --------
+
+    /**
+     * True if [other] has no pattern, or this node has the same pattern. The Eiffel original also
+     * allows a pattern that is a valid narrowing replacement of [other]'s (its
+     * `valid_pattern_constraint_replacement`, backed by per-type replacement tables in the date/time
+     * library), which is not converted.
+     */
+    override fun cValueConformsTo(other: CPrimitiveObject): Boolean =
+        other is CTemporal && this::class == other::class && (other.pattern == null || pattern == other.pattern)
+
+    override fun cValueCongruentTo(other: CPrimitiveObject): Boolean =
+        other is CTemporal && this::class == other::class && pattern == other.pattern
+
     /** Always true: pattern-constraint value checking is not implemented, matching the Eiffel original. */
     fun validValue(value: String): Boolean = true
 

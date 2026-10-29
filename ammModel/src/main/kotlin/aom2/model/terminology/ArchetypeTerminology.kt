@@ -49,7 +49,18 @@ class ArchetypeTerminology private constructor(
     }
 
     /** Original language of the terminology, as set at archetype creation or parsing time. */
-    val originalLanguage: String = originalLanguage
+    var originalLanguage: String = originalLanguage
+        private set
+
+    fun setOriginalLanguage(language: String) {
+        require(language.isNotEmpty()) { "Language_valid" }
+        originalLanguage = language
+    }
+
+    /** Remove any languages not in [languages]. */
+    fun reduceLanguagesTo(languages: Set<String>) {
+        termDefinitions.keys.retainAll(languages)
+    }
 
     /** Term code of the concept of the terminology as a whole. */
     val conceptCode: String = conceptCode

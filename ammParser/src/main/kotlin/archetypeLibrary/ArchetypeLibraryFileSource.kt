@@ -1,6 +1,7 @@
 package org.splashform.archetypeLibrary
 
 import archetypeLibrary.ArchetypeEnv
+import obsolete.ArchetypeMiniParser
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.grammarUtils.Logger
 import java.io.File

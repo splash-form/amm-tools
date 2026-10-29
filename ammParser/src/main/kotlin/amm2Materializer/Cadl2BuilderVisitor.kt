@@ -6,6 +6,7 @@ import org.splashform.aom2.model.archetype.MultiplicityInterval
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
 import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CAttributeTuple
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CComplexObjectProxy
 import org.splashform.aom2.model.constraint.CObject
@@ -23,8 +24,11 @@ import org.splashform.aom2.model.primitive.CTime
 import org.splashform.aom2.model.primitive.ValueInterval
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.bmmModel.metaModel.model.BmmModel
+import org.splashform.bmmModel.metaModel.type.BmmContainerType
 import org.splashform.elParser.generated.Cadl2Parser
 import org.splashform.elParser.generated.Cadl2ParserBaseVisitor
+import org.splashform.archetypeCompiler.AdlMessages
+import org.splashform.archetypeCompiler.computedPropertyDefinition
 import org.splashform.grammarUtils.logger.CompileStatusReporter
 import java.math.BigDecimal
 
@@ -58,7 +62,7 @@ class Cadl2BuilderVisitor(
     lateinit var result: CComplexObject
 
     private val objectStack: ArrayDeque<CObject> = ArrayDeque()
-    private val attributeStack: ArrayDeque<CAttribute> = ArrayDeque()
+    private val attributeStack: ArrayDeque<CAttribute?> = ArrayDeque()
 
     /** The [CComplexObject] whose `cAttributes` are currently being visited, innermost last. */
     private val enclosingObjectStack: ArrayDeque<CComplexObject> = ArrayDeque()
@@ -78,17 +82,18 @@ class Cadl2BuilderVisitor(
         val complexObject = CComplexObject(info.rmTypeName, info.nodeId)
         info.occurrences?.let { complexObject.setOccurrences(it) }
 
-        val attributesCtx = ctx.cAttributes()
-        if (attributesCtx.cAttributeTuple().isNotEmpty()) {
-            reportWarning(
-                attributesCtx,
-                "attribute tuples (2nd-order constraints) are not converted; ignoring ${attributesCtx.cAttributeTuple().size} on ${info.nodeId}"
-            )
-        }
+        // attributes and attribute tuples may be interleaved, and are processed in source order,
+        // so that duplicate detection (VCATU) sees every attribute defined before the current one
         enclosingObjectStack.addLast(complexObject)
-        attributesCtx.cAttribute().forEach { attrCtx ->
-            visitCAttribute(attrCtx)
-            complexObject.putAttribute(attributeStack.removeLast())
+        ctx.cAttributes().children.orEmpty().forEach { child ->
+            when (child) {
+                is Cadl2Parser.CAttributeContext -> {
+                    visitCAttribute(child)
+                    // a null entry is a rejected (already reported) attribute, e.g. a duplicate
+                    attributeStack.removeLast()?.let { it -> complexObject.putAttribute(it) }
+                }
+                is Cadl2Parser.CAttributeTupleContext -> visitCAttributeTuple(child)
+            }
         }
         enclosingObjectStack.removeLast()
         objectStack.addLast(complexObject)
@@ -125,39 +130,53 @@ class Cadl2BuilderVisitor(
                 children.any { child -> child.occurrences?.let { it.upperUnbounded || it.upper > 1 } == true }
             if (isMultiple) CAttribute.makeMultiple(path, existence, explicitCardinality) else CAttribute.makeSingle(path, existence)
         }
-        children.forEach { attribute.putChild(it) }
+        attribute?.let { attr -> children.forEach { attr.putChild(it) } }
         attributeStack.addLast(attribute)
     }
 
     /**
      * Builds a [CAttribute] for a plain `rmAttributeId`, resolving single/multiple against the RM
      * (`ref_model.has_property`/`property_definition(...).is_container` in `CADL_2_PARSER.c_attribute_head`).
+     *
+     * Errors are reported and building continues, so that one pass reports every such error in
+     * the definition: a duplicate attribute (VCATU) is dropped (null result); an attribute
+     * unknown in the RM (VCARM) is built single-valued unless it states a cardinality; a
+     * cardinality on a single-valued RM attribute (VSAM2) is dropped. A constraint on a computed
+     * property (a BMM function) is allowed, with a warning (WCARMC).
      */
     private fun buildNamedAttribute(
         attrName: String,
         ctx: Cadl2Parser.CAttributeContext,
         existence: MultiplicityInterval?,
         explicitCardinality: Cardinality?
-    ): CAttribute {
+    ): CAttribute? {
         val enclosing = enclosingObjectStack.last()
         if (enclosing.hasAttribute(attrName)) {
-            reportError(ctx, "cADL object duplicate attribute '$attrName' [VCATU]")
+            reportError(ctx, AdlMessages.message("VCATU", attrName))
+            return null
         }
-        if (!bmmModel.hasProperty(enclosing.rmTypeName, attrName)) {
-            reportError(
-                ctx,
-                "attribute name '$attrName' in object node '${enclosing.nodeId}' (type=${enclosing.rmTypeName}) " +
-                    "not among flat set of properties in reference model [VCARM]"
-            )
+        val computedProperty = bmmModel.computedPropertyDefinition(enclosing.rmTypeName, attrName)
+        val isContainer = when {
+            bmmModel.hasTypeClassDefinition(enclosing.rmTypeName) && bmmModel.hasProperty(enclosing.rmTypeName, attrName) ->
+                bmmModel.propertyDefinition(enclosing.rmTypeName, attrName).isContainer
+
+            computedProperty != null -> {
+                reportWarning(ctx, AdlMessages.message("WCARMC", attrName, enclosing.nodeId, enclosing.rmTypeName))
+                computedProperty.bmmType is BmmContainerType
+            }
+
+            else -> {
+                reportError(ctx, AdlMessages.message("VCARM", attrName, enclosing.nodeId, enclosing.rmTypeName))
+                explicitCardinality != null
+            }
         }
-        val isContainer = bmmModel.propertyDefinition(enclosing.rmTypeName, attrName).isContainer
         return when {
             isContainer -> CAttribute.makeMultiple(attrName, existence, explicitCardinality)
             explicitCardinality == null -> CAttribute.makeSingle(attrName, existence)
-            else -> reportError(
-                ctx,
-                "attribute '$attrName' is multiply-valued but is defined as single-valued in flat parent [VSAM2]"
-            )
+            else -> {
+                reportError(ctx, AdlMessages.message("VSAM2", attrName))
+                CAttribute.makeSingle(attrName, existence)
+            }
         }
     }
 
@@ -170,7 +189,7 @@ class Cadl2BuilderVisitor(
             ctx.archetypeSlot() != null -> visitArchetypeSlot(ctx.archetypeSlot()!!)
             ctx.cRegularPrimitiveObject() != null -> visitCRegularPrimitiveObject(ctx.cRegularPrimitiveObject()!!)
             ctx.cObjectType() != null -> objectStack.addLast(buildBareObjectType(ctx.cObjectType()!!))
-            else -> reportError(ctx, "cRegularObject matched no known alternative")
+            else -> unexpectedTree(ctx, "cRegularObject matched no known alternative")
         }
     }
 
@@ -227,7 +246,78 @@ class Cadl2BuilderVisitor(
     private fun buildAssertion(ctx: Cadl2Parser.ArchetypeIdConstraintContext): Assertion =
         Assertion(sourceText = "${ctx.rmRelPath().text} matches {${ctx.DELIMITED_REGEX().text}}", tag = ctx.rmRelPath().text)
 
-    // -------- Primitive constraints --------
+    // ---------------------------------- tuple constraints ----------------------------------
+    //
+    // As in `CADL_2_PARSER.c_attribute_tuple`, a tuple constraint such as
+    //
+    //     [magnitude, units] matches {
+    //         [{|0.0..1000.0|}, {"mm[Hg]"}],
+    //         [{|0.0..100.0|}, {"cm[H20]"}]
+    //     }
+    //
+    // produces one single-valued CAttribute per tuple attribute (added to the enclosing object
+    // like any other attribute), each having as children the primitive constraints in its column;
+    // and one CAttributeTuple, added to the enclosing object's attributeTuples, whose rows
+    // (CPrimitiveTuples) refer to the same primitive constraint objects.
+    //
+    // Unlike the other visitor functions, the tuple visitors add directly to the tuple being
+    // built in [currentTuple], rather than via the object/attribute stacks.
+
+    /** The tuple being built by [visitCAttributeTuple], if any. */
+    private var currentTuple: CAttributeTuple? = null
+
+    override fun visitCAttributeTuple(ctx: Cadl2Parser.CAttributeTupleContext) {
+        val enclosing = enclosingObjectStack.last()
+        val attrTuple = CAttributeTuple()
+        currentTuple = attrTuple
+        visitCAttributeTupleAttrs(ctx.cAttributeTupleAttrs())
+        visitCPrimitiveTuples(ctx.cPrimitiveTuples())
+        currentTuple = null
+
+        // a malformed tuple has been reported, and is dropped
+        val tupleErrorCount = statusReporter.errorCount
+        attrTuple.members.groupingBy { it -> it.rmAttributeName }.eachCount().filterValues { it -> it > 1 }.keys.forEach { attrName ->
+            reportError(ctx, AdlMessages.message("VCATU", attrName))
+        }
+        attrTuple.members.filter { it -> enclosing.hasAttribute(it.rmAttributeName) }.forEach { ca ->
+            reportError(ctx, AdlMessages.message("VCATU", ca.rmAttributeName))
+        }
+        attrTuple.tuples.withIndex().filter { (_, tuple) -> tuple.count != attrTuple.count }.forEach { (i, tuple) ->
+            reportError(ctx, AdlMessages.message("VTPLC", attrTuple.signature, enclosing.nodeId, i + 1, tuple.count, attrTuple.count))
+        }
+        if (statusReporter.errorCount == tupleErrorCount) {
+            attrTuple.members.forEach { ca -> enclosing.putAttribute(ca) }
+            enclosing.putAttributeTuple(attrTuple)
+        }
+    }
+
+    override fun visitCAttributeTupleAttrs(ctx: Cadl2Parser.CAttributeTupleAttrsContext) {
+        val attrTuple = requireNotNull(currentTuple) { "cAttributeTupleAttrs visited outside a cAttributeTuple" }
+        ctx.rmAttributeId().forEach { attrIdCtx -> attrTuple.putMember(CAttribute.makeSingle(attrIdCtx.text)) }
+    }
+
+    override fun visitCPrimitiveTuples(ctx: Cadl2Parser.CPrimitiveTuplesContext) {
+        ctx.cPrimitiveTuple().forEach { tupleCtx -> visitCPrimitiveTuple(tupleCtx) }
+    }
+
+    /**
+     * One row of the tuple: each primitive constraint is attached both to the new
+     * [CPrimitiveTuple] and, as a child, to the attribute of the tuple in the same position. A
+     * value with no corresponding attribute is reported by [visitCAttributeTuple].
+     */
+    override fun visitCPrimitiveTuple(ctx: Cadl2Parser.CPrimitiveTupleContext) {
+        val attrTuple = requireNotNull(currentTuple) { "cPrimitiveTuple visited outside a cAttributeTuple" }
+        attrTuple.addTuple()
+        val primitiveTuple = attrTuple.tuples.last()
+        ctx.cInlinePrimitiveObject().forEach { primitiveCtx ->
+            val cpo = buildInlinePrimitiveObject(primitiveCtx)
+            val position = primitiveTuple.count
+            if (position < attrTuple.count) attrTuple.member(position).putChild(cpo)
+            primitiveTuple.putMember(cpo)
+        }
+    }
+
+    // ---------------------------------- Primitive constraints ----------------------------------
     //
     // These are ordinary functions, not visitor overrides: each one is a single leaf value fully
     // determined by its own context, so there's nothing for the object/attribute stacks above to
@@ -248,7 +338,7 @@ class Cadl2BuilderVisitor(
         temporalCtx.cTime()?.let { return buildCTime(it, nodeId) }
         temporalCtx.cDateTime()?.let { return buildCDateTime(it, nodeId) }
         temporalCtx.cDuration()?.let { return buildCDuration(it, nodeId) }
-        reportError(temporalCtx, "cInlineDTemporalObject matched no known alternative")
+        unexpectedTree(temporalCtx, "cInlineDTemporalObject matched no known alternative")
     }
 
     private fun buildCString(ctx: Cadl2Parser.CStringContext, nodeId: String): CString {
@@ -379,9 +469,17 @@ class Cadl2BuilderVisitor(
 
     private fun sourceLine(ctx: ParserRuleContext): Int = ctx.start?.line ?: -1
 
-    private fun reportError(ctx: ParserRuleContext, msg: String): Nothing {
+    private fun reportError(ctx: ParserRuleContext, msg: String) {
         statusReporter.reportError(sourceContextPath, sourceLine(ctx), msg)
-        error(msg) // reportError always throws before reaching here
+    }
+
+    /**
+     * The parse tree has a shape this visitor doesn't handle - a toolchain bug rather than an
+     * archetype content error, so it aborts the build of this tree (see [ArchetypeMaterializer],
+     * which records it against the archetype).
+     */
+    private fun unexpectedTree(ctx: ParserRuleContext, msg: String): Nothing {
+        error("$sourceContextPath:${sourceLine(ctx)} $msg")
     }
 
     private fun reportWarning(ctx: ParserRuleContext, msg: String) {

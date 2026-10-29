@@ -9,12 +9,11 @@ import java.io.File
  * form under `adl2-shredded/`, mirroring the rest of the directory structure as-is (non-archetype
  * files, e.g. `_repo_lib.json`, are copied verbatim).
  *
- * Deliberately runs independently of Task03's library/RM-model cataloguing
- * ([org.splashform.archetypeLibrary.ArchetypeEnv]): the shredded form is intended to become the
- * normative source form that all real parsing eventually happens from, so even an archetype with
- * a malformed header or no matching loaded RM model still gets a shredding attempt here, rather
- * than being silently skipped the way [org.splashform.archetypeLibrary.ArchetypeLibraryFileSource] skips
- * it when cataloguing.
+ * The shredded form is intended to become the normative source form that all real parsing
+ * happens from, so only archetypes that the library can use are shredded: one with a malformed
+ * archetype id, or whose reference model isn't loaded (see
+ * [org.splashform.archetypeLibrary.ArchetypeEnv.hasModelForArchetypeId]), is logged and skipped
+ * by [ArchetypeShredder]. The reference models must therefore be loaded before shredding.
  */
 object RepositoryShredder {
 

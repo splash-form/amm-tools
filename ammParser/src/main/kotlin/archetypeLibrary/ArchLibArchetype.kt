@@ -1,33 +1,59 @@
 package org.splashform.archetypeLibrary
 
+import archetypeLibrary.ArchetypeEnv
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.archetypeCompiler.AdlMessages
+import org.splashform.archetypeCompiler.AmmPhase1Validator
+import org.splashform.archetypeCompiler.AmmPhase2Validator
+import org.splashform.archetypeCompiler.AmmValidationContext
+import org.splashform.archetypeCompiler.CompilationState
+import org.splashform.bmmModel.metaModel.model.BmmModel
+import org.splashform.grammarUtils.Logger
+import org.splashform.grammarUtils.logger.CompileStatusReporter
+import java.time.Instant
 
 /**
- * Descriptor of an archetype in a library of archetypes. Converted from the Eiffel
- * `ARCH_LIB_ARCHETYPE`, trimmed to identification/relationship data only.
+ * Descriptor of an archetype in a library of archetypes. The class provides the compiler
+ * functionality on a per-artifact level, via a formal compilation state machine model (see
+ * [compile] and [CompilationState]), so that any artifact is in a known state in the process.
+ * Converted from the Eiffel `ARCH_LIB_ARCHETYPE`.
  *
- * The Eiffel original's "Artefacts"/"Compilation" feature clauses — `differential_archetype`/
- * `flat_archetype` and everything derived from them (`all_paths`, `data_value_paths`,
- * `locatable_paths`, the `compile`/`parse`/`validate`/`flatten` state machine, `suppliers_index`/
- * `slot_fillers_index`/`is_supplier`) all require a working ADL parser, flattener and comparator
- * — none of which exist yet in this toolchain (Task04/05). They are not stubbed here at all
- * (rather than littering the class with `TODO()` bodies nothing yet calls): once a real parser
- * exists, this class gains a `differentialArchetype: Archetype?` field and those derived members.
+ * The Eiffel `ADL_2_ENGINE` (holder of re-entrant parser and validator instances) has no
+ * counterpart: parsing is done by the subclass's [parse] (materialisation from the shredded
+ * form), and validation calls the stateless validators [AmmPhase1Validator]/[AmmPhase2Validator]
+ * directly.
  *
- * `group_name`'s Eiffel implementation suffixes `artefactType` with the compilation state
- * (`_valid`/`_warning`/`_parsed`/`_parse_failed`) and `_adhoc`; since compilation state doesn't
- * exist yet either, [groupName] here is just [artefactType].
+ * Errors and warnings from every phase, from materialisation to final validation, accumulate in
+ * this descriptor's own [errors] (the Eiffel original inherits `ANY_VALIDATOR` for this), so
+ * they can be inspected at any time, and are logged by [logErrors].
+ *
+ * Not converted, or not yet:
+ *  - Flattening, and so phase 3 validation and the validation of specialised archetypes, whose
+ *    phase 1/2 need the flat parent: [flatArchetype] is not yet produced (see [validateFlat]),
+ *    so a specialised archetype stops at [CompilationState.READY_TO_VALIDATE] (see [validate]).
+ *    In the Eiffel original, flattening happens lazily on first access to `flat_archetype` from
+ *    `validate_flat`; the intention here is to make it an explicit step of [validateFlat] instead.
+ *  - Detection of source changes on disk (`signal_source_edited`, `old_semantic_parent_name`) —
+ *    see [org.splashform.archetypeCompiler.ArchetypeLibraryCompiler]'s class doc.
+ *  - Paths/serialisation/statistics/editing feature groups (`all_paths`, `serialised_*`,
+ *    `generate_statistics`, `flat_archetype_editable`, ...) — GUI/publishing concerns.
+ *  - `group_name`'s compilation-state suffixes (UI icon keys); [groupName] is just [artefactType].
+ *  - `status` (a running text log of the last operation) — subsumed by [errors].
  */
 abstract class ArchLibArchetype : ArchLibItem() {
 
+    // ---------------- Identification ----------------
+
     abstract val artefactType: String
 
-    /** Archetype identifier; initially set from thumbnail parsing. */
+    /** Archetype identifier; initially set from the shredded archetype's `id` file. */
     var id: ArchetypeHrid = ArchetypeHrid.makeDefault()
 
     /**
-     * Archetype id ref of the specialisation parent, from the original archetype header; this
-     * won't usually include full version information on its own.
+     * Archetype id ref of the specialisation parent, from the archetype's metadata; this won't
+     * usually include full version information on its own (it is resolved to an actual parent
+     * archetype in [ArchetypeLibrary.populate]).
      */
     var parentRef: String? = null
 
@@ -42,16 +68,9 @@ abstract class ArchLibArchetype : ArchLibItem() {
 
     override val hasArtefacts: Boolean = true
 
-    /** True if this archetype is a specialisation of another archetype. */
-    val isSpecialised: Boolean
-        get() = parentRef != null
-
-    /**
-     * Specialisation parent, if this archetype is attached (in the item tree) as a child of its
-     * parent archetype rather than a model/package/class node.
-     */
-    val specialisationParent: ArchLibArchetype?
-        get() = parent as? ArchLibArchetype
+    /** Reference model of this archetype. */
+    val refModel: BmmModel
+        get() = ArchetypeEnv.modelForArchetypeId(id)
 
     /** Archetype id of the specialisation parent matched in this repository. */
     val parentId: ArchetypeHrid
@@ -59,27 +78,6 @@ abstract class ArchLibArchetype : ArchLibItem() {
             require(isSpecialised)
             return requireNotNull(specialisationParent).id
         }
-
-    /** List of specialisation parents, nearest first; empty if none. */
-    val ancestors: List<ArchLibArchetype>
-        get() {
-            val result = mutableListOf<ArchLibArchetype>()
-            var csr = specialisationParent
-            while (csr != null) {
-                result.add(csr)
-                csr = csr.specialisationParent
-            }
-            return result
-        }
-
-    val ancestorIds: List<String>
-        get() = ancestors.map { it -> it.id.asString() }
-
-    fun hasAncestorDescriptor(anAncestor: ArchLibArchetype): Boolean =
-        specialisationParent?.let { it -> it === anAncestor || it.hasAncestorDescriptor(anAncestor) } == true
-
-    fun hasAncestor(anArchetypeId: String): Boolean =
-        specialisationParent?.let { it -> it.id.physicalId == anArchetypeId || it.hasAncestor(anArchetypeId) } == true
 
     /**
      * Semantic key to find the parent node in the semantic id tree: [ArchetypeHrid.qualifiedRmClass]
@@ -94,4 +92,477 @@ abstract class ArchLibArchetype : ArchLibItem() {
     /** Semantic id of the parent node in the semantic id tree. */
     val semanticParentId: String
         get() = if (isSpecialised) requireNotNull(specialisationParent).id.asString() else id.qualifiedRmClass
+
+    // ---------------- Relationships ----------------
+
+    /**
+     * Descriptors of slot fillers or other external references, keyed by archetype id; currently
+     * generated only from the [org.splashform.aom2.model.constraint.CArchetypeRoot] index of
+     * [differentialArchetype], in [evaluateSuppliers].
+     */
+    val suppliersIndex: MutableMap<String, ArchLibArchetype> = linkedMapOf()
+
+    /** Ids of archetypes that reference this archetype. */
+    val clientsIndex: MutableList<String> = mutableListOf()
+
+    /** Ids of archetypes that have slots that could be filled by this archetype. */
+    val slotOwnersIndex: MutableList<String> = mutableListOf()
+
+    /**
+     * Ids of archetypes matching the slot definitions of [differentialArchetype], keyed by slot
+     * path; computing it also posts this archetype's id to each filler's [slotOwnersIndex].
+     */
+    val slotFillersIndex: Map<String, Set<String>>
+        get() {
+            require(compilationState.atLeast(CompilationState.VALIDATED_PHASE_1)) { "compilation_state >= Cs_validated_phase_1" }
+            return slotFillersIndexCache ?: computeSlotFillersIndex(safeDifferentialArchetype).also { it -> slotFillersIndexCache = it }
+        }
+
+    /** Same as [slotFillersIndex] but for [flatArchetype]. */
+    val flatSlotFillersIndex: Map<String, Set<String>>
+        get() {
+            require(compilationState.atLeast(CompilationState.VALIDATED_PHASE_1)) { "compilation_state >= Cs_validated_phase_1" }
+            return flatSlotFillersIndexCache
+                ?: computeSlotFillersIndex(requireNotNull(flatArchetype) { "flat archetype of ${id.physicalId} not available" })
+                    .also { it -> flatSlotFillersIndexCache = it }
+        }
+
+    /**
+     * Specialisation parent, if this archetype is attached (in the item tree) as a child of its
+     * parent archetype rather than a model/package/class node.
+     */
+    val specialisationParent: ArchLibArchetype?
+        get() = parent as? ArchLibArchetype
+
+    /** True if this archetype has [anAncestor] as an ancestor. */
+    fun hasAncestorDescriptor(anAncestor: ArchLibArchetype): Boolean =
+        specialisationParent?.let { it -> it === anAncestor || it.hasAncestorDescriptor(anAncestor) } == true
+
+    /** True if this archetype has [anArchetypeId] among its ancestors. */
+    fun hasAncestor(anArchetypeId: String): Boolean =
+        specialisationParent?.let { it -> it.id.physicalId == anArchetypeId || it.hasAncestor(anArchetypeId) } == true
+
+    /** Ids of specialisation parents, nearest first; empty if none. */
+    val ancestorIds: List<String>
+        get() = ancestors.map { it -> it.id.asString() }
+
+    /** List of specialisation parents, nearest first; empty if none. */
+    val ancestors: List<ArchLibArchetype>
+        get() {
+            val result = mutableListOf<ArchLibArchetype>()
+            var csr = specialisationParent
+            while (csr != null) {
+                result.add(csr)
+                csr = csr.specialisationParent
+            }
+            return result
+        }
+
+    /** True if this archetype is a specialisation of another archetype. */
+    val isSpecialised: Boolean
+        get() = parentRef != null
+
+    /** Does this archetype have any slots? */
+    val differentialHasSlots: Boolean
+        get() = compilationState.atLeast(CompilationState.VALIDATED_PHASE_1) && safeDifferentialArchetype.slotIndex.isNotEmpty()
+
+    /** Is this archetype used by any other archetypes (i.e. matches any of their slots)? */
+    val isSupplier: Boolean
+        get() = slotOwnersIndex.isNotEmpty()
+
+    /** True if this archetype or any ancestor has [anArchetypeId] in its suppliers index. */
+    fun hasFlatSupplier(anArchetypeId: String): Boolean =
+        suppliersIndex.containsKey(anArchetypeId) || specialisationParent?.hasFlatSupplier(anArchetypeId) == true
+
+    private fun addSlotOwner(anArchetypeId: String) {
+        slotOwnersIndex.add(anArchetypeId)
+    }
+
+    private fun addClient(anArchetypeId: String) {
+        clientsIndex.add(anArchetypeId)
+    }
+
+    // ---------------- Artifacts ----------------
+
+    /**
+     * Archetype representing the differential structure with respect to the parent archetype;
+     * for a non-specialised archetype, it is the same as the flat form, else it is just the
+     * differences (like an object-oriented source file for a subclass).
+     */
+    var differentialArchetype: Archetype? = null
+        protected set
+
+    /** Attached form of [differentialArchetype], after parsing. */
+    val safeDifferentialArchetype: Archetype
+        get() = requireNotNull(differentialArchetype) { "differential archetype of ${id.physicalId} not available" }
+
+    /**
+     * Inheritance-flattened form of the archetype. Not yet produced, since the flattener isn't
+     * converted yet (see class doc): always null for now.
+     */
+    var flatArchetype: Archetype? = null
+        protected set
+
+    // ---------------- Compilation ----------------
+
+    /** Current compilation state, obeying the state machine described in [compile]. */
+    var compilationState: CompilationState = CompilationState.UNREAD
+        protected set
+
+    /** Errors and warnings accumulated from all phases of the last compilation. */
+    var errors: CompileStatusReporter = CompileStatusReporter(id.physicalId)
+        private set
+
+    /** Time the last compile attempt was made. */
+    var lastCompileAttemptTimestamp: Instant = Instant.EPOCH
+        private set
+
+    val readyToValidate: Boolean
+        get() = compilationState == CompilationState.READY_TO_VALIDATE
+
+    /** Has a compile been attempted in this session? */
+    val compileAttempted: Boolean
+        get() = lastCompileAttemptTimestamp != Instant.EPOCH
+
+    /**
+     * True if the archetype has been compiled and is available in memory. This is useful for
+     * specialised archetypes, because the parent must be compiled (up the lineage) before the
+     * current one can be.
+     */
+    val isValid: Boolean
+        get() = compilationState == CompilationState.VALIDATED
+
+    /** True if at least the state of the differential being validated was reached. */
+    val isValidDifferential: Boolean
+        get() = compilationState.atLeast(CompilationState.VALIDATED_PHASE_2)
+
+    /** Is this archetype out of date with respect to parents or suppliers? */
+    val isOutOfDate: Boolean
+        get() = isSpecialised && specialisationParent?.let { it -> it.lastCompileAttemptTimestamp > lastCompileAttemptTimestamp } == true ||
+            suppliersIndex.values.any { it -> it.lastCompileAttemptTimestamp > lastCompileAttemptTimestamp }
+
+    val isInTerminalCompilationState: Boolean
+        get() = compilationState.isTerminal
+
+    /**
+     * Perform as many steps of the compilation process as possible, by repeatedly executing the
+     * action for the current [compilationState] (see [compileAction]) until there is none, or an
+     * action ends the current compile phase. May be called repeatedly by
+     * [org.splashform.archetypeCompiler.ArchetypeLibraryCompiler], as it does initial parsing
+     * here, finds dependencies, compiles them, comes back here, etc.
+     *
+     * The state machine:
+     *  - first phase, up to [CompilationState.VALIDATED_SELF]: [initialise] -> [evaluateLineage]
+     *    (specialised only) -> [parse] -> [evaluateSuppliers] -> [validate] -> [validateFlat];
+     *  - then wait for [signalSuppliersCompiled] to be called (by the library compiler, once all
+     *    suppliers have been compiled);
+     *  - second phase, from [CompilationState.VALIDATED_CLOSURE]: [validateClosure].
+     *
+     * Any exception thrown by an action is caught, recorded as an error, and puts the archetype
+     * in the [CompilationState.INVALID] state (the Eiffel original's `rescue`/`retry`).
+     */
+    fun compile() {
+        compileFinished = false
+        try {
+            while (!compileFinished) {
+                val action = compileAction(compilationState)
+                if (action != null) action() else compileFinished = true
+            }
+        } catch (e: Exception) {
+            signalException()
+            addError("compile_exception", id.physicalId, e.toString())
+            Logger.debug { e.stackTraceToString() }
+        }
+        lastCompileAttemptTimestamp = Instant.now()
+    }
+
+    /** If the archetype has gone out of date due to parents or suppliers being recompiled more recently, set state accordingly. */
+    fun checkCompilationCurrency() {
+        if (isOutOfDate) {
+            compilationState = CompilationState.UNREAD
+            initialise()
+        }
+    }
+
+    /** Signal a rebuild from scratch; this rebuilds from the existing source. */
+    fun signalFromScratch() {
+        differentialArchetype = null
+        clearCache()
+        lastCompileAttemptTimestamp = Instant.EPOCH
+        compilationState = CompilationState.UNREAD
+        reset()
+    }
+
+    /**
+     * Advance compilation state once all suppliers have been compiled:
+     *  - all suppliers valid: -> [CompilationState.VALIDATED_CLOSURE]
+     *  - any supplier failed: -> [CompilationState.SUPPLIERS_INVALID]
+     */
+    fun signalSuppliersCompiled() {
+        require(compilationState.atLeast(CompilationState.VALIDATED_SELF)) { "compilation_state >= Cs_validated_self" }
+        val failedSupplier = suppliersIndex.values.firstOrNull { it -> !it.compilationState.atLeast(CompilationState.VALIDATED_SELF) }
+        if (failedSupplier == null) {
+            compilationState = CompilationState.VALIDATED_CLOSURE
+        } else {
+            compilationState = CompilationState.SUPPLIERS_INVALID
+            addError("compile_e2", failedSupplier.id.physicalId)
+            errors.mergeFrom(failedSupplier.errors)
+        }
+    }
+
+    /** Signal an exception caught during compilation; set the archetype to an invalid state. */
+    fun signalException() {
+        compilationState = CompilationState.INVALID
+        differentialArchetype = null
+        clearCache()
+    }
+
+    /**
+     * Log all accumulated errors and warnings to the console (via [Logger]), headed by a line
+     * identifying this archetype. Does nothing if there are none.
+     */
+    fun logErrors() {
+        if (errors.hasStatuses()) {
+            val header = "========== ${id.physicalId}: ${compilationState.displayName} " +
+                "(${errors.errorCount} error(s), ${errors.warningCount} warning(s)) =========="
+            if (errors.hasErrors()) Logger.error { header } else Logger.warn { header }
+            errors.logAll()
+        }
+    }
+
+    // ---------------- Compilation (state machine actions) ----------------
+
+    /**
+     * Action to perform in [state], or null if no further progress can be made from it in this
+     * compile phase. Converted from the Eiffel `compile_actions` table; subclasses may override.
+     */
+    protected open fun compileAction(state: CompilationState): (() -> Unit)? = when (state) {
+        // first phase up till validated flat
+        CompilationState.UNREAD -> ::initialise
+        CompilationState.LINEAGE_KNOWN -> ::evaluateLineage
+        CompilationState.READY_TO_PARSE -> ::parse
+        CompilationState.PARSED -> ::evaluateSuppliers
+        CompilationState.READY_TO_VALIDATE -> ::validate
+        CompilationState.VALIDATED_PHASE_2 -> ::validateFlat
+        CompilationState.VALIDATED_SELF -> ::endCompilePhase
+
+        // wait for signalSuppliersCompiled to be called
+
+        // second phase to completion
+        CompilationState.VALIDATED_CLOSURE -> ::validateClosure
+        CompilationState.VALIDATED -> ::endCompilePhase
+        else -> null
+    }
+
+    /** True if this archetype has a source form, i.e. can be parsed (as opposed to having been created in memory). */
+    protected abstract val hasSource: Boolean
+
+    /** Set compilation state at creation, or if editing occurs. */
+    protected fun initialise() {
+        require(compilationState == CompilationState.UNREAD) { "compilation_state = Cs_unread" }
+        reset()
+        if (hasSource) {
+            compilationState = if (isSpecialised) CompilationState.LINEAGE_KNOWN else CompilationState.READY_TO_PARSE
+        } else if (differentialArchetype != null) {
+            // newly created in memory
+            compilationState = CompilationState.VALIDATED
+        }
+    }
+
+    /**
+     * Set compilation state according to inheritance lineage:
+     *  - parent valid: [CompilationState.LINEAGE_KNOWN] -> [CompilationState.READY_TO_PARSE]
+     *  - otherwise: [CompilationState.LINEAGE_KNOWN] -> [CompilationState.LINEAGE_INVALID]
+     */
+    protected fun evaluateLineage() {
+        require(compilationState == CompilationState.LINEAGE_KNOWN && isSpecialised) { "Initial_state" }
+        if (specialisationParent?.isValid == true) {
+            compilationState = CompilationState.READY_TO_PARSE
+        } else {
+            compilationState = CompilationState.LINEAGE_INVALID
+            addError("compile_e1", specialisationParent?.id?.physicalId ?: parentRef)
+        }
+    }
+
+    /**
+     * Parse the archetype, in differential form, into [differentialArchetype], including
+     * post-parse processing. Compilation state changes:
+     *  - parse succeeded: [CompilationState.READY_TO_PARSE] -> [CompilationState.PARSED]
+     *  - parse failed: [CompilationState.READY_TO_PARSE] -> [CompilationState.PARSE_FAILED]
+     */
+    protected abstract fun parse()
+
+    /**
+     * Determine the suppliers of this archetype (archetypes it references via `use_archetype`
+     * nodes), and check for supplier loops. Compilation state changes:
+     *  - no supplier loop: [CompilationState.PARSED] -> [CompilationState.READY_TO_VALIDATE]
+     *  - a supplier has the current archetype as an ancestor: [CompilationState.PARSED] -> [CompilationState.SUPPLIER_LOOP]
+     */
+    protected fun evaluateSuppliers() {
+        require(compilationState == CompilationState.PARSED) { "Initial_state" }
+        val library = ArchetypeEnv.libraries.currentLibrary
+
+        // determine the suppliers list for ongoing compilation; exclude the current archetype to
+        // avoid an infinite recursion
+        suppliersIndex.clear()
+        safeDifferentialArchetype.suppliersIndex.keys.forEach { archetypeRef ->
+            val suppArch = library.archetypeMatchingRef(archetypeRef)
+            if (suppArch != null && !suppArch.id.physicalId.equals(id.physicalId, ignoreCase = true)) {
+                suppliersIndex[suppArch.id.physicalId] = suppArch
+                suppArch.addClient(id.physicalId)
+            }
+        }
+
+        compilationState = CompilationState.READY_TO_VALIDATE
+
+        // determine if any of the current archetype's suppliers has the current archetype as an ancestor
+        suppliersIndex.values.forEach { suppArch ->
+            if (suppArch.hasAncestorDescriptor(this)) {
+                compilationState = CompilationState.SUPPLIER_LOOP
+                addError("VINH", suppArch.id.physicalId)
+            }
+        }
+    }
+
+    /**
+     * Perform phase 1 and phase 2 validation on [differentialArchetype]. Compilation state changes:
+     *  - validation succeeded: [CompilationState.READY_TO_VALIDATE] -> [CompilationState.VALIDATED_PHASE_2]
+     *  - validation failed: [CompilationState.READY_TO_VALIDATE] -> [CompilationState.VALIDATE_FAILED]
+     *
+     * A specialised archetype needs its parent's [flatArchetype], which isn't produced yet (see
+     * class doc), so for now its compilation stops here, still in [CompilationState.READY_TO_VALIDATE].
+     */
+    protected fun validate() {
+        val diffArch = safeDifferentialArchetype
+        val flatParent = if (isSpecialised) specialisationParent?.flatArchetype else null
+
+        if (id.physicalId != diffArch.archetypeId.physicalId) {
+            // this is a serious error, because it means that the archetype and its descriptor are
+            // out of sync, due to some uncontrolled modification on the archetype
+            addError("validate_e3", id.physicalId, diffArch.archetypeId.physicalId)
+            compilationState = CompilationState.VALIDATE_FAILED
+
+        } else if (isSpecialised && flatParent == null) {
+            // TODO: remove once the flattener exists and validateFlat produces flatArchetype
+            Logger.debug { "${id.physicalId}: validation of specialised archetypes not yet supported (no flattener)" }
+            endCompilePhase()
+
+        } else {
+            val library = ArchetypeEnv.libraries.currentLibrary
+
+            // phase 1: validate archetype stand-alone
+            val phase1Ctx = AmmValidationContext(diffArch, flatParent, refModel, library, errors, PHASE_1_CONTEXT)
+            AmmPhase1Validator.validate(phase1Ctx)
+
+            if (phase1Ctx.passed) {
+                compilationState = CompilationState.VALIDATED_PHASE_1
+
+                // phase 2: validate archetype against RM and flat parent
+                val flatParentSlotFillersIndex = if (isSpecialised) requireNotNull(specialisationParent).flatSlotFillersIndex else emptyMap()
+                val phase2Ctx = AmmValidationContext(diffArch, flatParent, refModel, library, errors, PHASE_2_CONTEXT)
+                AmmPhase2Validator.validate(phase2Ctx, flatParentSlotFillersIndex)
+
+                if (phase2Ctx.passed) {
+                    compilationState = CompilationState.VALIDATED_PHASE_2
+                    diffArch.isValid = true
+                } else
+                    compilationState = CompilationState.VALIDATE_FAILED
+            } else
+                compilationState = CompilationState.VALIDATE_FAILED
+        }
+    }
+
+    /**
+     * Generate the flat form of the archetype, and validate it. Compilation state changes:
+     *  - validation succeeded: [CompilationState.VALIDATED_PHASE_2] -> [CompilationState.VALIDATED_SELF]
+     *  - validation failed: [CompilationState.VALIDATED_PHASE_2] -> [CompilationState.VALIDATE_FAILED]
+     *
+     * TODO: flattening (`ARCHETYPE_FLATTENER`, or a deep copy of the differential for a
+     * non-specialised archetype), proxy-object and value-set expansion, and phase 3 validation
+     * are not converted yet, so for now this just advances the state.
+     */
+    protected fun validateFlat() {
+        require(compilationState == CompilationState.VALIDATED_PHASE_2) { "compilation_state = Cs_validated_phase_2" }
+        compilationState = CompilationState.VALIDATED_SELF
+    }
+
+    /**
+     * Perform validation with closure, i.e. with respect to suppliers. Compilation state changes:
+     *  - validation succeeded: [CompilationState.VALIDATED_CLOSURE] -> [CompilationState.VALIDATED]
+     *  - validation failed: [CompilationState.VALIDATED_CLOSURE] -> [CompilationState.VALIDATE_FAILED]
+     *
+     * Nothing to check for archetypes; templates would add phase 4 validation here.
+     */
+    protected fun validateClosure() {
+        require(compilationState == CompilationState.VALIDATED_CLOSURE) { "compilation_state = Cs_validated_closure" }
+        compilationState = CompilationState.VALIDATED
+    }
+
+    /**
+     * Call this when a phase of compilation is completed, usually when some other external
+     * action has to be done before the next phase can be entered.
+     */
+    protected fun endCompilePhase() {
+        compileFinished = true
+    }
+
+    // ---------------- Implementation ----------------
+
+    private var compileFinished: Boolean = false
+
+    private var slotFillersIndexCache: Map<String, Set<String>>? = null
+
+    private var flatSlotFillersIndexCache: Map<String, Set<String>>? = null
+
+    @Suppress("NOTHING_TO_INLINE")
+    protected inline fun addError(code: String, vararg args: Any?) {
+        errors.reportError(COMPILE_CONTEXT, 0, AdlMessages.message(code, *args))
+    }
+
+    @Suppress("NOTHING_TO_INLINE")
+    protected inline fun addWarning(code: String, vararg args: Any?) {
+        errors.reportWarning(COMPILE_CONTEXT, 0, AdlMessages.message(code, *args))
+    }
+
+    /** Reset errors before a new compilation. */
+    private fun reset() {
+        errors = CompileStatusReporter(id.physicalId)
+    }
+
+    protected fun clearCache() {
+        flatArchetype = null
+        slotFillersIndexCache = null
+        flatSlotFillersIndexCache = null
+    }
+
+    /**
+     * Generate a table of slot fillers for [anArchetype]; if it is the differential, also post
+     * this archetype's id to each filler's [slotOwnersIndex].
+     */
+    private fun computeSlotFillersIndex(anArchetype: Archetype): Map<String, Set<String>> {
+        val library = ArchetypeEnv.libraries.currentLibrary
+        val result = linkedMapOf<String, MutableSet<String>>()
+        anArchetype.slotIndex.forEach { slot ->
+            val slotFillerIds = library.slotFillers(slot, id)
+            result.getOrPut(slot.path) { linkedSetOf() }.addAll(slotFillerIds)
+
+            // if it's the differential, post the results in the reverse indexes
+            if (anArchetype.isDifferential) {
+                slotFillerIds.forEach { fillerId ->
+                    val filler = library.archetypeWithId(fillerId)
+                    if (id.physicalId !in filler.slotOwnersIndex) {
+                        filler.addSlotOwner(id.physicalId)
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    companion object {
+        /** Labels under which errors are grouped in [errors], for the compiler itself and each validation phase. */
+        const val COMPILE_CONTEXT: String = "compile"
+        const val PHASE_1_CONTEXT: String = "validation phase 1"
+        const val PHASE_2_CONTEXT: String = "validation phase 2"
+    }
 }

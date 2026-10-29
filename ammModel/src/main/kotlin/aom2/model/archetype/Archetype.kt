@@ -1,11 +1,17 @@
 package org.splashform.aom2.model.archetype
 
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
+import org.splashform.aom2.model.constraint.ArchetypeSlot
+import org.splashform.aom2.model.constraint.CArchetypeRoot
 import org.splashform.aom2.model.constraint.CAttribute
 import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.constraint.CComplexObjectProxy
 import org.splashform.aom2.model.constraint.CIterator
 import org.splashform.aom2.model.constraint.CObject
+import org.splashform.aom2.model.constraint.CObjectVisitorIterator
+import org.splashform.aom2.model.constraint.CRollupBuilder
 import org.splashform.aom2.model.primitive.CPrimitiveObject
+import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.ammUtils.objectGraph.OgPath
@@ -15,19 +21,18 @@ import kotlin.collections.iterator
  * Archetype abstraction: an identifier, a constraint-model definition tree, a terminology, and
  * (optionally) archetype-level rules.
  *
- * This is a substantially trimmed conversion of the Eiffel `ARCHETYPE` (1309 lines). Not
- * converted, as flattener/comparator/UI-reporting territory out of this pass's scope:
- * `overlay_differential`/`convert_to_differential_paths`/`node_set_differential_path`
- * (`ARCHETYPE_FLATTENER`-restricted — phase 3); `import_definition`; `rebuild`/
- * `roll_up_inheritance_status`; `reduce_languages_to`/`remove_terminology_unused_codes`;
- * the whole interface-tag/annotated-path/semantic-path family (`interface_tags`,
- * `interface_descriptions`, `annotated_path`, `semantic_path`, `all_interface_tags`,
- * `locatable_descriptions`, `*_annotated`, `rm_type_paths_annotated`) — path-to-text rendering
- * for UI/codegen, not core structure; and the deeper validation indices (`value_codes_index`,
- * `term_constraints_index`, `use_node_index`, `suppliers_index`, `slot_index`,
- * `tuple_parent_index`, `rules_index` — the last needs the deferred EL/assertion model anyway).
- * `make_from_other` (deep-copy duplication) is also not converted, since none of this pass's
- * classes implement Eiffel's `deep_twin` equivalent.
+ * This is a trimmed conversion of the Eiffel `ARCHETYPE` (1309 lines). Not converted:
+ *  - `convert_to_differential_paths`/`node_set_differential_path` — comparator territory
+ *    (generating a differential from a flat archetype), not compilation.
+ *  - `import_definition` and `make_from_other` — both need a deep copy of the definition tree
+ *    (Eiffel's `deep_twin`), which no constraint class implements yet; `import_definition` is
+ *    in any case an editing operation.
+ *  - the whole interface-tag/annotated-path/semantic-path family (`interface_tags`,
+ *    `interface_descriptions`, `annotated_path`, `semantic_path`, `all_interface_tags`,
+ *    `locatable_descriptions`, `*_annotated`, `rm_type_paths_annotated`) — path-to-text
+ *    rendering for UI/codegen, not core structure.
+ *
+ * [rulesIndex] exists but is always empty, since parsed rule expressions are not converted yet.
  */
 open class Archetype protected constructor(
     archetypeId: ArchetypeHrid,
@@ -236,6 +241,122 @@ open class Archetype protected constructor(
             return result
         }
 
+    /**
+     * Table of {list of [CTerminologyCode] nodes, code} for term codes which appear in archetype
+     * nodes as data. Keys are local value codes, e.g. "at44", including assumed values (which
+     * are at-codes that can occur with an ac-code). Doesn't include id-codes.
+     */
+    val valueCodesIndex: Map<String, List<CTerminologyCode>>
+        get() {
+            val result = mutableMapOf<String, MutableList<CTerminologyCode>>()
+            CIterator(definition).doAllOnEntry { node, _ ->
+                if (node is CTerminologyCode) {
+                    if (Adl2TermCodeTools.isValidValueCode(node.constraint)) {
+                        val list = result.getOrPut(node.constraint) { mutableListOf() }
+                        if (list.none { it -> it === node }) list.add(node)
+                    }
+                    node.assumedValue?.let { av ->
+                        val list = result.getOrPut(av) { mutableListOf() }
+                        if (list.none { it -> it === node }) list.add(node)
+                    }
+                }
+            }
+            return result
+        }
+
+    /**
+     * Table of {[CTerminologyCode], code} keyed by ac-codes (doesn't include [CTerminologyCode]s
+     * containing only an at-code; use [valueCodesIndex] for that).
+     */
+    val termConstraintsIndex: Map<String, CTerminologyCode>
+        get() {
+            val result = mutableMapOf<String, CTerminologyCode>()
+            CIterator(definition).doAllOnEntry { node, _ ->
+                if (node is CTerminologyCode && Adl2TermCodeTools.isValidValueSetCode(node.constraint)) {
+                    result[node.constraint] = node
+                }
+            }
+            return result
+        }
+
+    /** Table of {list of [CComplexObjectProxy], target path}, i.e. use_nodes keyed by the path they point to. */
+    val useNodeIndex: Map<String, List<CComplexObjectProxy>>
+        get() {
+            val result = mutableMapOf<String, MutableList<CComplexObjectProxy>>()
+            CIterator(definition).doAllOnEntry { node, _ ->
+                if (node is CComplexObjectProxy) {
+                    result.getOrPut(node.targetPath) { mutableListOf() }.add(node)
+                }
+            }
+            return result
+        }
+
+    /**
+     * Table of {list of [CArchetypeRoot], archetype ref}, i.e. use_archetype nodes keyed by
+     * archetype ref. Only the outermost [CArchetypeRoot]s are found (the walk stops at each one).
+     */
+    val suppliersIndex: Map<String, List<CArchetypeRoot>>
+        get() {
+            val result = mutableMapOf<String, MutableList<CArchetypeRoot>>()
+            CIterator(definition).doAtSurface(
+                { node, _ ->
+                    if (node is CArchetypeRoot) {
+                        result.getOrPut(node.archetypeRef) { mutableListOf() }.add(node)
+                    }
+                },
+                { node -> node is CArchetypeRoot }
+            )
+            return result
+        }
+
+    /** List of archetype slots in this archetype. */
+    val slotIndex: List<ArchetypeSlot>
+        get() {
+            val result = mutableListOf<ArchetypeSlot>()
+            CIterator(definition).doAllOnEntry { node, _ ->
+                if (node is ArchetypeSlot) result.add(node)
+            }
+            return result
+        }
+
+    /** List of [CComplexObject]s that have attribute tuples (second-order constraints). */
+    val tupleParentIndex: List<CComplexObject>
+        get() {
+            val result = mutableListOf<CComplexObject>()
+            CIterator(definition).doAllOnEntry { node, _ ->
+                if (node is CComplexObject && node.hasAttributeTuples) result.add(node)
+            }
+            return result
+        }
+
+    /**
+     * Table of {list of rule-expression archetype-path references, target path}. Always empty for
+     * now: [rules] holds only raw [Assertion] source text pending the EL expression model (see
+     * [Assertion]'s class doc), so there are no parsed path references to index.
+     */
+    val rulesIndex: Map<String, List<Assertion>>
+        get() = emptyMap()
+
+    /** List of codes found in the terminology that are not referenced anywhere in the archetype definition. */
+    val terminologyUnusedTermCodes: List<String>
+        get() {
+            val result = mutableListOf<String>()
+
+            val idCodes = idCodesIndex
+            terminology.idCodes.filterTo(result) { it -> !idCodes.containsKey(it) }
+
+            val valueCodes = mutableSetOf<String>()
+            terminology.valueSets.values.forEach { vs -> valueCodes.addAll(vs.members) }
+            valueCodes.addAll(valueCodesIndex.keys)
+            terminology.valueCodes.filterTo(result) { it -> it !in valueCodes }
+
+            val constraintCodes = termConstraintsIndex
+            terminology.valueSetCodes.filterTo(result) { it -> !constraintCodes.containsKey(it) }
+
+            result.remove(conceptId)
+            return result
+        }
+
     // -------- Status Setting --------
 
     fun setDifferential() {
@@ -293,6 +414,66 @@ open class Archetype protected constructor(
 
     fun addLanguage(languageTag: String) {
         terminology.addLanguage(languageTag)
+    }
+
+    fun setOriginalLanguage(language: String) {
+        terminology.setOriginalLanguage(language)
+    }
+
+    /** Rebuild any cached state after changes to definition or rules structure. */
+    fun rebuild() {
+        if (isSpecialised) {
+            rollUpInheritanceStatus()
+        }
+        isDirty = false
+        pathMapCache = null
+
+        // update highest id code in terminology
+        extractHighestAddedIdCodes()
+    }
+
+    /** Remove all term and constraint codes from the terminology that the definition doesn't use. */
+    fun removeTerminologyUnusedCodes() {
+        require(isDifferential) { "is_differential" }
+        terminologyUnusedTermCodes.forEach { it -> terminology.removeDefinition(it) }
+    }
+
+    // -------- Flattening --------
+
+    /**
+     * Overlay specific parts of this (flat) archetype with elements from the differential
+     * archetype [diff], as preparation for the full flattening process. The following items from
+     * [diff] are used: archetype id, parent archetype id, languages (this archetype's
+     * terminology is reduced to [diff]'s languages, and its original language set from it), and
+     * the definition root node id.
+     */
+    internal fun overlayDifferential(diff: Archetype) {
+        require(isFlat) { "Is_flat" }
+        require(diff.isDifferential) { "Differential_valid" }
+        require(diff.specialisationDepth == specialisationDepth + 1) { "Valid_specialisation_relationship" }
+
+        // identifiers
+        archetypeId = ArchetypeHrid.makeFromString(diff.archetypeId.physicalId)
+        parentArchetypeId = diff.parentArchetypeId
+
+        // adjust languages
+        terminology.reduceLanguagesTo(diff.terminology.languagesAvailable)
+        setOriginalLanguage(diff.originalLanguage)
+
+        // set definition root code to the one from `diff`
+        definition.setRootNodeId(diff.conceptId)
+    }
+
+    // -------- Implementation --------
+
+    /**
+     * Set rolled-up specialisation statuses in nodes of [definition]; only useful to call for
+     * specialised archetypes. Converted from the Eiffel `roll_up_inheritance_status` plus its
+     * `C_ROLLUP_BUILDER` visitor (see [CRollupBuilder]).
+     */
+    private fun rollUpInheritanceStatus() {
+        require(isSpecialised) { "is_specialised" }
+        CObjectVisitorIterator(definition, CRollupBuilder()).doAll()
     }
 
     /** Set [highestAddedIdCode] and populate [highestRedefinedIdCodes] by walking the definition tree. */
