@@ -7,10 +7,12 @@ plugins {
 }
 
 val bmmToolsVersion = extra["bmmToolsVersion"]
+val grammarToolsVersion = extra["grammarToolsVersion"]
 
 dependencies {
     implementation(project(":ammUtils"))
     implementation("org.splashform:bmmModel:$bmmToolsVersion")
+    implementation("org.splashform:grammarUtils:${grammarToolsVersion}")
 
     testImplementation(kotlin("test"))
 }

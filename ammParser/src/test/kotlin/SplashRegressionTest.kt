@@ -18,8 +18,7 @@ import kotlin.test.assertTrue
  * which is either `PASS` or the code of the (first) error it is expected to produce.
  *
  * The expected codes come from the Eiffel ADL Workbench, and won't all line up with this
- * compiler (some checks are made at different points, some aren't converted yet, and
- * specialised archetypes can't be validated until the flattener is converted), so this reports
+ * compiler (some checks are made at different points, and some aren't converted yet), so this reports
  * every mismatch, and asserts only that there are no internal compile exceptions and that a
  * minimum number of archetypes behave as expected (a ratchet, to be raised as the compiler
  * catches up).
@@ -60,7 +59,6 @@ class SplashRegressionTest {
     private enum class OutcomeKind(val description: String) {
         PASSED_AS_EXPECTED("passed, as expected"),
         FAILED_AS_EXPECTED("failed with the expected error"),
-        AWAITING_FLATTENER("specialised, not validated yet (flattener not converted)"),
         FAILED_DIFFERENTLY("failed as expected, but without the expected error"),
         UNEXPECTED_PASS("passed, but expected to fail"),
         UNEXPECTED_FAILURE("failed, but expected to pass"),
@@ -84,7 +82,6 @@ class SplashRegressionTest {
                 val state = ara.compilationState
                 return when {
                     expected == null -> OutcomeKind.NO_REGRESSION_TAG
-                    state == CompilationState.READY_TO_VALIDATE && ara.isSpecialised -> OutcomeKind.AWAITING_FLATTENER
                     expected == PASS && state == CompilationState.VALIDATED -> OutcomeKind.PASSED_AS_EXPECTED
                     expected == PASS -> OutcomeKind.UNEXPECTED_FAILURE
                     state == CompilationState.VALIDATED -> OutcomeKind.UNEXPECTED_PASS
@@ -135,10 +132,10 @@ class SplashRegressionTest {
         private const val OTHER_DETAILS_KEY: String = "other_details"
         private const val REGRESSION_KEY: String = "regression"
 
-        /** The code that [org.splashform.archetypeCompiler.AdlMessages.message] appends to each message, e.g. ` [VCARM]`. */
+        /** The code that [aom2.common.AdlMessages.message] appends to each message, e.g. ` [VCARM]`. */
         private val MESSAGE_CODE: Regex = Regex("""\[(\w+)]$""")
 
         /** Minimum number of archetypes that must compile as expected; raise as the compiler catches up. */
-        private const val MIN_AS_EXPECTED: Int = 120
+        private const val MIN_AS_EXPECTED: Int = 160
     }
 }

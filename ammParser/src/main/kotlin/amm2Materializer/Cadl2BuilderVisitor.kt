@@ -11,6 +11,7 @@ import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CComplexObjectProxy
 import org.splashform.aom2.model.constraint.CObject
 import org.splashform.aom2.model.constraint.Cardinality
+import org.splashform.aom2.model.constraint.SiblingOrder
 import org.splashform.aom2.model.primitive.CBoolean
 import org.splashform.aom2.model.primitive.CDate
 import org.splashform.aom2.model.primitive.CDateTime
@@ -23,12 +24,13 @@ import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.aom2.model.primitive.CTime
 import org.splashform.aom2.model.primitive.ValueInterval
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
+import org.splashform.ammUtils.objectGraph.OgPath
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.bmmModel.metaModel.type.BmmContainerType
 import org.splashform.elParser.generated.Cadl2Parser
 import org.splashform.elParser.generated.Cadl2ParserBaseVisitor
-import org.splashform.archetypeCompiler.AdlMessages
-import org.splashform.archetypeCompiler.computedPropertyDefinition
+import org.splashform.aom2.common.AdlMessages
+import org.splashform.amm2Validator.computedPropertyDefinition
 import org.splashform.grammarUtils.logger.CompileStatusReporter
 import java.math.BigDecimal
 
@@ -53,13 +55,19 @@ import java.math.BigDecimal
  * `model/definition.cdl`.
  */
 class Cadl2BuilderVisitor(
-    private val statusReporter: CompileStatusReporter,
-    private val sourceContextPath: String,
-    private val bmmModel: BmmModel
+    statusReporter: CompileStatusReporter,
+    sourceArtefactMetatype: String,
+    sourceArtefactPath: String,
+    bmmModel: BmmModel
 ) : Cadl2ParserBaseVisitor<Unit>() {
 
     /** The root of the built tree, valid once [visitCRootObject] has completed. */
     lateinit var result: CComplexObject
+
+    private val statusReporter: CompileStatusReporter = statusReporter
+    private val sourceArtefactMetatype: String = sourceArtefactMetatype
+    private val sourceArtefactPath: String = sourceArtefactPath
+    private val bmmModel: BmmModel = bmmModel
 
     private val objectStack: ArrayDeque<CObject> = ArrayDeque()
     private val attributeStack: ArrayDeque<CAttribute?> = ArrayDeque()
@@ -107,7 +115,9 @@ class Cadl2BuilderVisitor(
         val children: List<CObject> = when {
             tailCtx.cAttributeDef() != null -> tailCtx.cAttributeDef()!!.cRegularObjectOrdered().map { orderedCtx ->
                 visitCRegularObject(orderedCtx.cRegularObject())
-                objectStack.removeLast()
+                objectStack.removeLast().also { obj ->
+                    orderedCtx.siblingOrder()?.let { it -> obj.siblingOrder = buildSiblingOrder(it) }
+                }
             }
             tailCtx.cInlinePrimitiveObject() != null -> listOf(buildInlinePrimitiveObject(tailCtx.cInlinePrimitiveObject()!!))
             else -> emptyList()
@@ -117,21 +127,54 @@ class Cadl2BuilderVisitor(
         val attribute = if (rmAttrIdCtx != null) {
             buildNamedAttribute(rmAttrIdCtx.text, ctx, existence, explicitCardinality)
         } else {
-            // The adlPath alternative represents a path-compressed ("differential path")
-            // attribute reference; neither fixture this was built against uses it, and
-            // reconstructing the intermediate nodes it stands for is a specialisation-flattening
-            // concern not converted yet (see CAttribute.setDifferentialPathToHere) — the raw path
-            // text stands in as the name, and the RM can't be consulted via a simple property
-            // name lookup here (the Eiffel parser instead calls
-            // `ref_model.has_property_path`/`property_at_path`), so fall back to the same
-            // text-only heuristic used before RM checking was wired in for the plain-name case.
-            val path = ctx.adlPath()!!.text
-            val isMultiple = explicitCardinality != null ||
-                children.any { child -> child.occurrences?.let { it.upperUnbounded || it.upper > 1 } == true }
-            if (isMultiple) CAttribute.makeMultiple(path, existence, explicitCardinality) else CAttribute.makeSingle(path, existence)
+            buildDifferentialPathAttribute(ctx.adlPath()!!.text, ctx, existence, explicitCardinality)
         }
         attribute?.let { attr -> children.forEach { attr.putChild(it) } }
         attributeStack.addLast(attribute)
+    }
+
+    /**
+     * Builds a [CAttribute] for an `adlPath`, i.e. a path-compressed ("differential path")
+     * attribute such as `/data[id2]/events[id3]/data[id4]/items`, as found in specialised
+     * archetypes: the attribute is named by the last path segment, and the rest of the path
+     * becomes its differential path. As in the Eiffel `CADL_2_PARSER.c_attribute_head` rule,
+     * whether it is single- or multiple-valued is resolved via the RM property at the path
+     * (`ref_model.has_property_path`/`property_at_path`).
+     *
+     * A duplicate (VCATU) or a path not legal in the RM (VDIFP2) is reported and dropped (null
+     * result); a cardinality on a single-valued RM attribute (VSAM2) is reported and dropped.
+     */
+    private fun buildDifferentialPathAttribute(
+        path: String,
+        ctx: Cadl2Parser.CAttributeContext,
+        existence: MultiplicityInterval?,
+        explicitCardinality: Cardinality?
+    ): CAttribute? {
+        val enclosing = enclosingObjectStack.last()
+        val ogPath = OgPath(path)
+        val attrName = ogPath.last().attrName
+        val parentPath = ogPath.parentPath().asString()
+        return when {
+            enclosing.hasAttribute(path) -> {
+                reportError(ctx, AdlMessages.message("VCATU", path))
+                null
+            }
+            !bmmModel.hasPropertyPath(enclosing.rmTypeName, path) -> {
+                reportError(ctx, AdlMessages.message("VDIFP2", path))
+                null
+            }
+            bmmModel.propertyAtPath(enclosing.rmTypeName, path).isContainer ->
+                CAttribute.makeMultiple(attrName, existence, explicitCardinality).also { it -> it.setDifferentialPath(parentPath) }
+            else -> {
+                if (explicitCardinality != null) reportError(ctx, AdlMessages.message("VSAM2", path))
+                CAttribute.makeSingle(attrName, existence).also { it -> it.setDifferentialPath(parentPath) }
+            }
+        }
+    }
+
+    private fun buildSiblingOrder(ctx: Cadl2Parser.SiblingOrderContext): SiblingOrder {
+        val siblingNodeId = ctx.nodeId().nodeIdCode().text
+        return if (ctx.SYM_AFTER() != null) SiblingOrder.makeAfter(siblingNodeId) else SiblingOrder.makeBefore(siblingNodeId)
     }
 
     /**
@@ -474,7 +517,7 @@ class Cadl2BuilderVisitor(
     private fun sourceLine(ctx: ParserRuleContext): Int = ctx.start?.line ?: -1
 
     private fun reportError(ctx: ParserRuleContext, msg: String) {
-        statusReporter.reportError(sourceContextPath, sourceLine(ctx), msg)
+        statusReporter.reportError(sourceArtefactMetatype, sourceArtefactPath, sourceLine(ctx), msg)
     }
 
     /**
@@ -483,11 +526,11 @@ class Cadl2BuilderVisitor(
      * which records it against the archetype).
      */
     private fun unexpectedTree(ctx: ParserRuleContext, msg: String): Nothing {
-        error("$sourceContextPath:${sourceLine(ctx)} $msg")
+        error("$sourceArtefactPath:${sourceLine(ctx)} $msg")
     }
 
     private fun reportWarning(ctx: ParserRuleContext, msg: String) {
-        statusReporter.reportWarning(sourceContextPath, sourceLine(ctx), msg)
+        statusReporter.reportWarning(sourceArtefactMetatype, sourceArtefactPath, sourceLine(ctx), msg)
     }
 
     override fun defaultResult() {}

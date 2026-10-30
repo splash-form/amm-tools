@@ -1,6 +1,7 @@
 package org.splashform.aom2.model.archetype
 
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.resource.AuthoredResource
@@ -14,8 +15,7 @@ import org.splashform.resource.TranslationDetails
  *
  * Trimmed from the Eiffel `AUTHORED_ARCHETYPE` (311 lines): the real `uid`/`build_uid`
  * (`HIER_OBJECT_ID`, an RM identifier type) are simplified to plain strings here.
- * `overlayDifferential` (flattener-restricted in the original) and `make_from_other` (deep-copy
- * duplication) are likewise not converted — both are flattener/phase-3 territory.
+ * `make_from_other` (only used for templates) is not converted.
  *
  * The Eiffel original inherits *both* `ARCHETYPE` and `AUTHORED_RESOURCE` (Eiffel supports
  * multiple inheritance) and "undefines" `ARCHETYPE`'s `original_language`/`languages_available`
@@ -118,6 +118,68 @@ open class AuthoredArchetype protected constructor(
     val otherMetadata: MutableMap<String, String> = mutableMapOf()
 
     var isControlled: Boolean = false
+
+    // ---------------- Duplication ----------------
+
+    override fun deepCopy(): AuthoredArchetype =
+        AuthoredArchetype(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(), terminology.deepCopy(), adlVersion, rmRelease)
+            .also { it -> copyStateTo(it) }
+
+    override fun copyStateTo(target: Archetype) {
+        super.copyStateTo(target)
+        target as AuthoredArchetype
+        target.uid = uid
+        target.buildUid = buildUid
+        target.description = description.deepCopy()
+        translations.forEach { (lang, translation) -> target.translations[lang] = translation.deepCopy() }
+        // JSON elements are immutable, so can be shared with the copy
+        target.annotations = annotations
+        target.otherMetadata.putAll(otherMetadata)
+        target.isControlled = isControlled
+    }
+
+    // ---------------- Flattening ----------------
+
+    /**
+     * As for [Archetype.overlayDifferential]; in addition, if [diff] is an [AuthoredArchetype],
+     * the following items from it are used: [buildUid], [otherMetadata] (values from [diff]
+     * overwrite any with the same key here; other keys are kept), and [description] (replaced).
+     * As in the Eiffel original, [translations] are left as they are.
+     */
+    override fun overlayDifferential(diff: Archetype) {
+        super.overlayDifferential(diff)
+        if (diff is AuthoredArchetype) {
+            // identifiers
+            diff.buildUid?.let { it -> buildUid = it }
+
+            // flatten other_metadata so that child archetype values overwrite any parent values
+            // with the same key; otherwise parent key/val pairs are preserved
+            diff.otherMetadata.forEach { (key, value) -> putOtherMetadataValue(key, value) }
+
+            // replace description with differential
+            description = diff.description.deepCopy()
+        }
+    }
+
+    /**
+     * Merge the annotations of [other], if any, into this archetype's: for each language and
+     * path, annotation items of [other] replace any with the same key here, and others are
+     * added. Since [annotations] is unmodelled JSON (see [AuthoredResource]), this is done as a
+     * recursive merge of JSON objects, in which [other]'s values win.
+     */
+    fun mergeAnnotationsFrom(other: AuthoredResource) {
+        val otherAnnotations = other.annotations ?: return
+        annotations = annotations?.let { it -> mergeJson(it, otherAnnotations) } ?: otherAnnotations
+    }
+
+    private fun mergeJson(base: JsonElement, overlay: JsonElement): JsonElement =
+        if (base is JsonObject && overlay is JsonObject) {
+            JsonObject(base + overlay.mapValues { (key, value) -> base[key]?.let { it -> mergeJson(it, value) } ?: value })
+        } else {
+            overlay
+        }
+
+    // ---------------- Modification ----------------
 
     fun setOtherMetadata(metadata: Map<String, String>) {
         otherMetadata.clear()

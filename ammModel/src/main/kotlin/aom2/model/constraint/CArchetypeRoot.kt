@@ -52,12 +52,16 @@ class CArchetypeRoot(
      * [CAttribute.overlayDifferential], since if the node_id changes, the keyed list in the
      * parent needs to be updated.
      */
-    internal override fun overlayDifferential(other: CObject) {
+    override fun overlayDifferential(other: CObject) {
         super.overlayDifferential(other)
         if (other is CArchetypeRoot) {
             archetypeRef = other.archetypeRef
         }
     }
+
+    override fun deepCopy(): CArchetypeRoot = super.deepCopy() as CArchetypeRoot
+
+    override fun newInstance(): CComplexObject = CArchetypeRoot(rmTypeName, nodeId, archetypeRef)
 
     override fun out(): String = buildString {
         append(rmTypeName).append('[').append(nodeId).append(", ").append(archetypeRef).append("] ")

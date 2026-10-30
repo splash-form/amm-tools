@@ -1,7 +1,8 @@
-package org.splashform.archetypeCompiler
+package org.splashform.amm2Validator
 
+import org.splashform.aom2.common.AdlMessages
 import org.splashform.aom2.model.archetype.Archetype
-import org.splashform.aom2.model.archetype.AmmDefinitions
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.MultiplicityInterval
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.primitive.CPrimitiveObject
@@ -32,6 +33,7 @@ class AmmValidationContext(
     refModel: BmmModel,
     library: ArchetypeLibrary,
     reporter: CompileStatusReporter,
+    sourceArtefactMetatype: String,
     sourceContextPath: String
 ) {
 
@@ -50,6 +52,8 @@ class AmmValidationContext(
     val library: ArchetypeLibrary = library
 
     val reporter: CompileStatusReporter = reporter
+
+    val sourceArtefactMetatype: String = sourceArtefactMetatype
 
     /** Label under which this pass's errors are grouped in [reporter]. */
     val sourceContextPath: String = sourceContextPath
@@ -74,12 +78,12 @@ class AmmValidationContext(
     // inline, so that the reporter records the validator routine as the call site, not this class
     @Suppress("NOTHING_TO_INLINE")
     inline fun addError(code: String, vararg args: Any?) {
-        reporter.reportError(sourceContextPath, 0, AdlMessages.message(code, *args))
+        reporter.reportError(sourceArtefactMetatype, sourceContextPath, 0, AdlMessages.message(code, *args))
     }
 
     @Suppress("NOTHING_TO_INLINE")
     inline fun addWarning(code: String, vararg args: Any?) {
-        reporter.reportWarning(sourceContextPath, 0, AdlMessages.message(code, *args))
+        reporter.reportWarning(sourceArtefactMetatype, sourceContextPath, 0, AdlMessages.message(code, *args))
     }
 
     // ---------------- AMM profile ----------------
@@ -105,11 +109,23 @@ class AmmValidationContext(
      * merged table doesn't live in the profile here).
      */
     fun hasRmAmmTypeMapping(anRmType: String, cpo: CPrimitiveObject): Boolean {
-        val equivalentType = ammProfile?.rmPrimitiveTypeEquivalences?.get(anRmType) ?: anRmType
+        // the profile's keys may differ in case from the RM's type names (e.g. `ISO8601_DATE` vs `Iso8601_date`)
+        val equivalentType = ammProfile?.rmPrimitiveTypeEquivalences?.entries
+            ?.firstOrNull { it -> it.key.equals(anRmType, ignoreCase = true) }?.value ?: anRmType
         val constrainerType = AmmDefinitions.PRIMITIVE_AOM_CONSTRAINER_TYPES[equivalentType]
             ?: RM_PRIMITIVE_ALIASES[equivalentType]
         return constrainerType == cpo::class.simpleName
     }
+
+    /**
+     * True if the profile's `aom_rm_type_mappings` maps AMM type [anRmType] (e.g. `Terminology_code`,
+     * used as an RM property type) to [aNodeType] (e.g. `CODE_PHRASE`), i.e. a node of [aNodeType]
+     * is the mapped form of a constraint on [anRmType] (see [AmmPostParseProcessor]).
+     */
+    fun isAmmMappedType(anRmType: String, aNodeType: String): Boolean =
+        ammProfile?.aomRmTypeMappings?.entries?.any { it ->
+            it.key.equals(anRmType, ignoreCase = true) && it.value.targetClassName == aNodeType
+        } == true
 
     // ---------------- Slots ----------------
 

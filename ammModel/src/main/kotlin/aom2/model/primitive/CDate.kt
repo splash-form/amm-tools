@@ -22,6 +22,8 @@ class CDate private constructor(nodeId: String) : CTemporal(nodeId) {
     /** Make with no constraint (any value allowed - only the type is constrained). */
     constructor() : this(Adl2TermCodeTools.PRIMITIVE_NODE_ID)
 
+    override fun deepCopy(): CDate = CDate().also { it -> copyStateTo(it) }
+
     override fun enterSubtree(visitor: CVisitor, depth: Int) {
         super.enterSubtree(visitor, depth)
         visitor.startCDate(this, depth)

@@ -64,6 +64,9 @@ class ArchetypeTerm private constructor(code: String, text: String, description:
         this.description = description
     }
 
+    /** An independent copy of this term. */
+    fun deepCopy(): ArchetypeTerm = makeAll(code, text, description)
+
     /**
      * A new term with the same code, text/description prefixed with '*' and suffixed with
      * "(lang)" — an obvious placeholder for translation.

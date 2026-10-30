@@ -17,7 +17,7 @@ The core classes rely on some generic exernal libraries, that are found under /h
 The newly created Kotlin classes will go into this project, as follows.
 
 * openEHR/tools/adl-tools/libraries/openehr/src/am/archetype -> :ammModel/src/main/kotlin/model
-* /home/thomas/openEHR/tools/adl-tools/components/adl_compiler/src/validator and comparator -> :ammModel/src/main/kotlin/validator, flattener, comparator.
+* /home/thomas/openEHR/tools/adl-tools/components/adl_compiler/src/amm2Validator and comparator -> :ammModel/src/main/kotlin/amm2Validator, amm2Flattener, comparator.
 
 ## Strategy 
 

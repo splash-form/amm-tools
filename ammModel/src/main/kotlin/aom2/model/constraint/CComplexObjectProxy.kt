@@ -43,6 +43,10 @@ class CComplexObjectProxy(
     override fun occurrencesConformsTo(other: CObject): Boolean =
         if (other is CComplexObjectProxy) super.occurrencesConformsTo(other) else true
 
+    override fun deepCopy(): CComplexObjectProxy = super.deepCopy() as CComplexObjectProxy
+
+    override fun newInstance(): CComplexObject = CComplexObjectProxy(rmTypeName, nodeId, targetPath)
+
     override fun enterSubtree(visitor: CVisitor, depth: Int) {
         visitor.startCComplexObjectProxy(this, depth)
     }

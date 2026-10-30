@@ -1,11 +1,8 @@
 package org.splashform.archetypeLibrary
 
-import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.bmmModel.definitions.BasicDefinitions
-import org.splashform.bmmModel.definitions.BmmBuiltins
-import org.splashform.bmmModel.definitions.BmmDefinitions
 import org.splashform.bmmModel.definitions.BmmSyntaxDefinitions
 import org.splashform.bmmModel.metaModel.metaClass.BmmClass
 import org.splashform.bmmModel.metaModel.model.BmmModel

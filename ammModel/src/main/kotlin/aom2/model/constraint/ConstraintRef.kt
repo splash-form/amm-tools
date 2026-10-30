@@ -1,6 +1,5 @@
 package org.splashform.aom2.model.constraint
 
-import org.splashform.aom2.model.archetype.AmmDefinitions
 import org.splashform.ammUtils.objectGraph.OgItem
 import org.splashform.ammUtils.objectGraph.OgObjectLeaf
 import org.splashform.bmmModel.definitions.BasicDefinitions
@@ -50,6 +49,11 @@ class ConstraintRef(code: String) : CObject() {
         require(extRef.isNotEmpty()) { "Ref_valid" }
         require(syntax.isNotEmpty()) { "Syntax_valid" }
         externalReference = ExternalReference(extRef, syntax)
+    }
+
+    override fun deepCopy(): ConstraintRef = ConstraintRef(target).also { cr ->
+        copyStateTo(cr)
+        cr.externalReference = externalReference
     }
 
     override fun enterSubtree(visitor: CVisitor, depth: Int) {

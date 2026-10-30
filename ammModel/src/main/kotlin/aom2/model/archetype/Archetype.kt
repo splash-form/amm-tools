@@ -21,12 +21,11 @@ import kotlin.collections.iterator
  * Archetype abstraction: an identifier, a constraint-model definition tree, a terminology, and
  * (optionally) archetype-level rules.
  *
- * This is a trimmed conversion of the Eiffel `ARCHETYPE` (1309 lines). Not converted:
+ * This is a trimmed conversion of the Eiffel `ARCHETYPE` (1309 lines). Eiffel's `deep_twin` is
+ * [deepCopy]. Not converted:
  *  - `convert_to_differential_paths`/`node_set_differential_path` — comparator territory
  *    (generating a differential from a flat archetype), not compilation.
- *  - `import_definition` and `make_from_other` — both need a deep copy of the definition tree
- *    (Eiffel's `deep_twin`), which no constraint class implements yet; `import_definition` is
- *    in any case an editing operation.
+ *  - `import_definition` and `make_from_other` — editing operations.
  *  - the whole interface-tag/annotated-path/semantic-path family (`interface_tags`,
  *    `interface_descriptions`, `annotated_path`, `semantic_path`, `all_interface_tags`,
  *    `locatable_descriptions`, `*_annotated`, `rm_type_paths_annotated`) — path-to-text
@@ -438,6 +437,24 @@ open class Archetype protected constructor(
         terminologyUnusedTermCodes.forEach { it -> terminology.removeDefinition(it) }
     }
 
+    // -------- Duplication --------
+
+    /** A deep copy of this archetype. Equivalent of the Eiffel `deep_twin`. */
+    open fun deepCopy(): Archetype =
+        Archetype(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(), terminology.deepCopy())
+            .also { it -> copyStateTo(it) }
+
+    /** Copy the state of this archetype other than its id, definition and terminology to [target], a new archetype made by [deepCopy]. */
+    protected open fun copyStateTo(target: Archetype) {
+        target.parentArchetypeId = parentArchetypeId
+        // assertions are immutable, so can be shared with the copy
+        target.rules = rules?.toMutableList()
+        target.isDifferential = isDifferential
+        target.isValid = isValid
+        target.isDirty = isDirty
+        target.isGenerated = isGenerated
+    }
+
     // -------- Flattening --------
 
     /**
@@ -447,7 +464,7 @@ open class Archetype protected constructor(
      * terminology is reduced to [diff]'s languages, and its original language set from it), and
      * the definition root node id.
      */
-    internal fun overlayDifferential(diff: Archetype) {
+    open fun overlayDifferential(diff: Archetype) {
         require(isFlat) { "Is_flat" }
         require(diff.isDifferential) { "Differential_valid" }
         require(diff.specialisationDepth == specialisationDepth + 1) { "Valid_specialisation_relationship" }

@@ -1,5 +1,6 @@
 package org.splashform.aom2.model.primitive
 
+import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.CVisitor
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 
@@ -60,6 +61,15 @@ class CBoolean private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
 
     fun cValueCongruentTo(other: CBoolean): Boolean =
         allowedValues.size == other.allowedValues.size && allowedValues.all { other.allowedValues.contains(it) }
+
+    override fun deepCopy(): CBoolean = CBoolean().also { it -> copyStateTo(it) }
+
+    override fun copyStateTo(target: ArchetypeConstraint) {
+        super.copyStateTo(target)
+        target as CBoolean
+        target.allowedValues.addAll(allowedValues)
+        target.assumedValue = assumedValue
+    }
 
     fun setAssumedValue(value: Boolean) {
         require(validValue(value)) { "valid_assumed_value" }

@@ -31,6 +31,8 @@ class CReal private constructor(
     /** Make an unconstrained real (any value allowed - only the type is constrained). */
     constructor() : this(Adl2TermCodeTools.PRIMITIVE_NODE_ID)
 
+    override fun deepCopy(): CReal = CReal().also { it -> copyStateTo(it) }
+
     override fun enterSubtree(visitor: CVisitor, depth: Int) {
         super.enterSubtree(visitor, depth)
         visitor.startCReal(this, depth)

@@ -1,6 +1,6 @@
 package obsolete
 
-import org.splashform.aom2.model.archetype.AmmDefinitions
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 
 /**

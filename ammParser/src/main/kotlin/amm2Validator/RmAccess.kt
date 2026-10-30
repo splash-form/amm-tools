@@ -1,4 +1,4 @@
-package org.splashform.archetypeCompiler
+package org.splashform.amm2Validator
 
 import org.splashform.bmmModel.metaModel.feature.BmmFunction
 import org.splashform.bmmModel.metaModel.model.BmmModel

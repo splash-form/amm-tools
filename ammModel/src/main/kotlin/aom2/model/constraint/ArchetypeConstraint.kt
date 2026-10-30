@@ -94,6 +94,28 @@ abstract class ArchetypeConstraint protected constructor() : OgVisitable {
      */
     var rolledUpSpecialisationStatus: SpecialisationStatus = SpecialisationStatus.UNDEFINED
 
+    // -------- Duplication --------
+
+    /**
+     * A deep copy of this node and the whole subtree below it, as a root node, i.e. detached
+     * from any parent. Equivalent of the Eiffel `safe_deep_twin`. The copy gets its own
+     * [representation], built up by the normal structure-building calls; any second-order
+     * (tuple) constraints within the subtree are rebuilt to refer to the copied nodes, but
+     * [socParent] membership of this node itself in a tuple of its parent is not copied.
+     */
+    abstract fun deepCopy(): ArchetypeConstraint
+
+    /**
+     * Copy the state of this node defined at this level of the class hierarchy (not including
+     * child nodes) to [target], a node just created by [deepCopy]. Subclasses that add state
+     * extend this.
+     */
+    protected open fun copyStateTo(target: ArchetypeConstraint) {
+        target.isPathCompressible = isPathCompressible
+        target.specialisationStatus = specialisationStatus
+        target.rolledUpSpecialisationStatus = rolledUpSpecialisationStatus
+    }
+
     // -------- Representation --------
 
     private var representationCache: OgItem? = null

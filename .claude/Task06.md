@@ -16,13 +16,13 @@ The core classes rely on some generic exernal libraries, that are found under /h
 
 The newly created Kotlin classes will go into this project, as follows.
 
-* /home/thomas/openEHR/tools/adl-tools/components/adl_compiler/src/validator and comparator -> :ammModel/src/main/kotlin/validator, flattener, comparator.
+* /home/thomas/openEHR/tools/adl-tools/components/adl_compiler/src/amm2Validator and comparator -> :ammModel/src/main/kotlin/amm2Validator, amm2Flattener, comparator.
 
 ## Strategy 
 
 Not all Eiffel code needs to be converted. There are libraries in sibling directories of the ones mentioned above that I will no longer use, e.g. openehr/src/am/persistence, and quite a few others.
 
-In this pass, convert the flattener and validator classes.
+In this pass, convert the amm2Flattener and amm2Validator classes.
 
 On its own, this will not build anything working, as I have to integrate the new ammParser into these new classes.
 

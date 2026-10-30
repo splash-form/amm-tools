@@ -1,8 +1,7 @@
 package aom2.model.archetype
 
-import org.splashform.aom2.model.archetype.AmmDefinitions
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.bmmModel.definitions.BasicDefinitions
-import org.splashform.bmmModel.definitions.BmmDefinitions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

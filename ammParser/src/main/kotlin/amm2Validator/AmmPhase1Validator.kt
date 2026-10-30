@@ -1,4 +1,4 @@
-package org.splashform.archetypeCompiler
+package org.splashform.amm2Validator
 
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.AuthoredArchetype
@@ -255,16 +255,14 @@ object AmmPhase1Validator {
     private fun validateSuppliers(ctx: AmmValidationContext) {
         ctx.archDiffChild.suppliersIndex.forEach { (archetypeRef, carList) ->
             // check that supplier is known in archetype library
-            if (!ctx.library.hasArchetypeMatchingRef(archetypeRef)) {
+            if (!ctx.library.hasArchetypeMatchingRef(archetypeRef))
                 ctx.addError("VARXRA", carList.first().path, archetypeRef)
-            }
 
             // check that the RM type in the archetype reference is compatible with the RM type of the C_ARCHETYPE_ROOT node
             carList.forEach { car ->
                 val fillerId = ArchetypeHrid.makeRefFromString(car.archetypeRef)
-                if (!(car.rmTypeName == fillerId.rmClass || ctx.refModel.typeConformsTo(fillerId.rmClass, car.rmTypeName))) {
+                if (!(car.rmTypeName == fillerId.rmClass || ctx.refModel.typeConformsTo(fillerId.rmClass, car.rmTypeName)))
                     ctx.addError("VARXTV", car.path, car.archetypeRef, car.rmTypeName)
-                }
             }
         }
     }

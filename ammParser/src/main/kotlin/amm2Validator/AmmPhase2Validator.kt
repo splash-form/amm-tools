@@ -1,7 +1,6 @@
-package org.splashform.archetypeCompiler
+package org.splashform.amm2Validator
 
-import org.splashform.aom2.model.archetype.AmmDefinitions
-import org.splashform.aom2.model.archetype.MultiplicityInterval
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
@@ -20,6 +19,7 @@ import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.bmmModel.metaModel.feature.BmmContainerProperty
 import org.splashform.bmmModel.metaModel.metaClass.BmmEnumerationInteger
 import org.splashform.bmmModel.metaModel.metaClass.BmmEnumerationString
+import kotlin.collections.get
 
 /**
  * Phase 2 validation: validation of the archetype against the reference model (all archetypes),
@@ -160,16 +160,14 @@ object AmmPhase2Validator {
                             Adl2TermCodeTools.specialisationDepthFromCode(coChildDiff.nodeId) != ctx.archDiffChild.specialisationDepth ->
                                 ctx.addError("VARXID", coChildDiff.nodeId, coChildPath, flatAncAtStart.nodeId)
                         }
-                    } else {
+                    } else
                         ctx.addError("compiler_unexpected_error", "${this::class.simpleName}.specialisedNodeValidate location 3; descriptor does not have slot match list")
-                    }
                 }
 
                 // ARCHETYPE_SLOT redefines ARCHETYPE_SLOT
                 coChildDiff is ArchetypeSlot && flatAncAtStart is ArchetypeSlot -> {
-                    if (coChildDiff.nodeId != flatAncAtStart.nodeId) {
+                    if (coChildDiff.nodeId != flatAncAtStart.nodeId)
                         ctx.addError("VDSSID", coChildDiff.nodeId, coChildPath, flatAncAtStart.nodeId)
-                    }
                 }
 
                 // C_ARCHETYPE_ROOT redefines C_ARCHETYPE_ROOT
@@ -180,13 +178,11 @@ object AmmPhase2Validator {
                         if (coChildDiff.archetypeRef != flatAncAtStart.archetypeRef) {
                             // the following lookup has to work, because the parent is already validated
                             val matchedParent = ctx.library.archetypeMatchingRef(flatAncAtStart.archetypeRef)
-                            if (matchedParent != null && !matchedChild.hasAncestorDescriptor(matchedParent)) {
+                            if (matchedParent != null && !matchedChild.hasAncestorDescriptor(matchedParent))
                                 ctx.addError("VARXAV", coChildPath, coChildDiff.archetypeRef, flatAncAtStart.archetypeRef)
-                            }
                         }
-                    } else {
+                    } else
                         ctx.addError("VARXRA", coChildPath, coChildDiff.archetypeRef)
-                    }
                 }
 
                 // where C_COMPLEX_OBJECT redefines a C_COMPLEX_OBJECT_PROXY: if the child is a
@@ -194,11 +190,10 @@ object AmmPhase2Validator {
                 // use_node target - so we re-assign coInFlatAnc to point to the target structure;
                 // unless they both are use_nodes, in which case leave them as is
                 coChildDiff is CComplexObject && flatAncAtStart is CComplexObjectProxy -> {
-                    if (flatParent.hasObjectPath(flatAncAtStart.path)) {
+                    if (flatParent.hasObjectPath(flatAncAtStart.path))
                         coInFlatAnc = flatParent.objectAtPath(flatAncAtStart.path)
-                    } else {
+                    else
                         ctx.addError("VSUNT", coChildPath, coChildDiff::class.simpleName, coFlatAncPath, flatAncAtStart::class.simpleName)
-                    }
                 }
 
                 // a C_COMPLEX_OBJECT with any_allowed = True can be redefined into anything
@@ -243,22 +238,21 @@ object AmmPhase2Validator {
 
                 // process nodes that redefine multiple-occurrence object nodes
                 } else if (caChild != null && coAncOcc != null && coAncOcc.isMultiple &&
-                    !intersects(caChild.collectiveOccurrencesOf(coInFlatAnc, ctx::rmPropertyObjectMultiplicity), coAncOcc)
+                    !caChild.collectiveOccurrencesOf(coInFlatAnc, ctx::rmPropertyObjectMultiplicity).intersects(coAncOcc)
                 ) {
-                    ctx.addError("VSONCOm", coChildPath, caChild.collectiveOccurrencesOf(coInFlatAnc, ctx::rmPropertyObjectMultiplicity).asString(),
+                    ctx.addError("VSONCOm", coChildPath, caChild.collectiveOccurrencesOf(
+                        coInFlatAnc, ctx::rmPropertyObjectMultiplicity).asString(),
                         coFlatAncPath, coAncOcc.asString())
 
                 } else {
                     // deal with any tuples under C_COMPLEX_OBJECTs
-                    if (coChildDiff is CComplexObject && coInFlatAnc is CComplexObject) {
+                    if (coChildDiff is CComplexObject && coInFlatAnc is CComplexObject)
                         validateAttributeTuples(ctx, coChildDiff, coChildPath, coInFlatAnc, coFlatAncPath)
-                    }
 
                     // deal with sibling marker on C_OBJECTs that are redefines of nodes in flat parent
                     val siblingOrder = coChildDiff.siblingOrder
-                    if (siblingOrder != null && coInFlatAnc.parent?.hasChildWithId(siblingOrder.siblingNodeId) != true) {
+                    if (siblingOrder != null && coInFlatAnc.parent?.hasChildWithId(siblingOrder.siblingNodeId) != true)
                         ctx.addError("VSSM", coChildPath, siblingOrder.siblingNodeId)
-                    }
                 }
             }
         }
@@ -274,9 +268,8 @@ object AmmPhase2Validator {
         ccoChild.attributeTuples.forEach { childTuple ->
             if (ccoFlat.hasComparableAttributeTuple(childTuple)) {
                 val flatTuple = ccoFlat.comparableAttributeTuple(childTuple)
-                if (!childTuple.cConformsTo(flatTuple) { desc, anc -> ctx.refModel.typeConformsTo(desc, anc) }) {
+                if (!childTuple.cConformsTo(flatTuple) { desc, anc -> ctx.refModel.typeConformsTo(desc, anc) })
                     ctx.addError("VTPNC", ccoChild.rmTypeName, ccoChildPath, childTuple.signature, ccoFlatPath)
-                }
             } else {
                 childTuple.filter { ca -> ccoFlat.hasAttribute(ca.rmAttributeName) }.forEach { ca ->
                     ctx.addError("VTPIN", ccoChild.rmTypeName, ccoChildPath, childTuple.signature, ca.rmAttributeName, ccoFlatPath)
@@ -349,15 +342,13 @@ object AmmPhase2Validator {
                     val caInFlatAnc = flatParent.attributeAtPath(ArchetypePathAnalyser.make(parentCa.ogPath).pathAtLevel(flatDepth))
                     if (!(caInFlatAnc.hasChildWithId(siblingOrder.siblingNodeId) ||
                             caInFlatAnc.hasChildWithId(Adl2TermCodeTools.codeAtLevel(siblingOrder.siblingNodeId, flatDepth)))
-                    ) {
+                    )
                         ctx.addError("VSSM", coChildPath, siblingOrder.siblingNodeId)
-                    }
                 }
 
                 // if it has occurrences matches {0}, it's an error because this can only make sense for nodes that exist
-                if (node.isProhibited) {
+                if (node.isProhibited)
                     ctx.addError("VSONPO", coChildPath)
-                }
             }
 
         } else if (node is CAttribute && !node.isSecondOrderConstrained) {
@@ -389,9 +380,8 @@ object AmmPhase2Validator {
         return if (diffPath != null && ctx.isSpecialised) {
             val apa = ArchetypePathAnalyser.makeFromString(diffPath)
             ctx.flatParent.objectAtPath(apa.pathAtLevel(ctx.flatParent.specialisationDepth)).rmTypeName
-        } else {
+        } else
             requireNotNull(ca.parent) { "attribute ${ca.path} has no parent object" }.rmTypeName
-        }
     }
 
     /** True if [aTypeName] has a property [aPropName], treating an unknown type as having none. */
@@ -452,7 +442,7 @@ object AmmPhase2Validator {
                         refModel.hasTypeClassDefinition(node.rmTypeName) && refModel.typeConformsTo(
                             node.rmTypeName,
                             rmAttrType
-                        )
+                        ) || ctx.isAmmMappedType(rmAttrType, node.rmTypeName)
                     if (!conformant)
                         vcormtFail = true
                 } else
@@ -577,10 +567,6 @@ object AmmPhase2Validator {
         }
         return true
     }
-
-    /** True if [a] and [b] overlap. */
-    private fun intersects(a: MultiplicityInterval, b: MultiplicityInterval): Boolean =
-        (a.upperUnbounded || b.lower <= a.upper) && (b.upperUnbounded || a.lower <= b.upper)
 
     private fun primitiveAsString(cpo: CPrimitiveObject): String = when (cpo) {
         is COrdered<*> -> cpo.asString()

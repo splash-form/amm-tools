@@ -1,6 +1,6 @@
 package org.splashform.aom2.model.primitive
 
-import org.splashform.aom2.model.archetype.AmmDefinitions
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.constraint.CLeafObject
 import org.splashform.aom2.model.constraint.CObject
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
@@ -65,6 +65,10 @@ abstract class CPrimitiveObject protected constructor(
      */
     override fun cCongruentTo(other: CObject): Boolean =
         other is CPrimitiveObject && this::class == other::class && cValueCongruentTo(other)
+
+    // -------- Duplication --------
+
+    abstract override fun deepCopy(): CPrimitiveObject
 
     override fun createDefaultRepresentation(): OgItem = OgObjectLeaf(initialNodeId)
 }

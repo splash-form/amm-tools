@@ -22,6 +22,9 @@ open class TerminologyRelation(id: String, members: List<String>) {
         id = newId
     }
 
+    /** An independent copy of this relation. */
+    open fun deepCopy(): TerminologyRelation = TerminologyRelation(id, members)
+
     internal fun replaceMemberCode(oldCode: String, newCode: String) {
         require(hasMemberCode(oldCode)) { "has_member_code" }
         members[members.indexOf(oldCode)] = newCode

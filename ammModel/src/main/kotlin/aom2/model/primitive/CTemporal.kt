@@ -1,5 +1,6 @@
 package org.splashform.aom2.model.primitive
 
+import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 
 /**
@@ -50,6 +51,15 @@ abstract class CTemporal protected constructor(
 
     override fun cValueCongruentTo(other: CPrimitiveObject): Boolean =
         other is CTemporal && this::class == other::class && pattern == other.pattern
+
+    // -------- Duplication --------
+
+    override fun copyStateTo(target: ArchetypeConstraint) {
+        super.copyStateTo(target)
+        target as CTemporal
+        target.pattern = pattern
+        target.assumedValue = assumedValue
+    }
 
     /** Always true: pattern-constraint value checking is not implemented, matching the Eiffel original. */
     fun validValue(value: String): Boolean = true

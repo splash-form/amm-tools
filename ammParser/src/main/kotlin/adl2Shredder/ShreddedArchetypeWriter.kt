@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import org.splashform.aom2.model.archetype.AmmDefinitions
+import org.splashform.aom2.common.AmmDefinitions
 import java.io.File
 
 /**

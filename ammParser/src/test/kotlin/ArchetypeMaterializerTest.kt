@@ -3,6 +3,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.splashform.adl2Shredder.ArchetypeShredder
 import org.splashform.amm2Materializer.ArchetypeMaterializer
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CComplexObject
@@ -132,7 +133,7 @@ class ArchetypeMaterializerTest {
         )
         ArchetypeShredder.shred(sourceFile, tempDir)
         val statusReporter = CompileStatusReporter(archetypeSubdir)
-        val archetype = ArchetypeMaterializer(File(tempDir, archetypeSubdir).path).materialize(statusReporter)
+        val archetype = ArchetypeMaterializer(AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE, File(tempDir, archetypeSubdir).path).materialize(statusReporter)
         statusReporter.logAll()
         return assertNotNull(archetype, "materialisation of $archetypeSubdir failed: ${statusReporter.statuses}")
     }

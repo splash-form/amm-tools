@@ -7,7 +7,8 @@ import org.splashform.grammarUtils.Logger
 import java.io.File
 
 /**
- * Directory representation of a file-system archetype repository.
+ * Access to a shredded file archetype library, usually a sub-directory of a repository, which may have multiple
+ * libraries..
  *
  * Converted from the Eiffel `ARCHETYPE_FILE_SOURCE`.
  *
@@ -48,40 +49,40 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
         getShreddedArchetypesInFolder(fullPath)
     }
 
-    override fun putArchetypeFromFile(fullPath: String) {
-        lastAddedArchetype = null
-        val thumbnail = ArchetypeMiniParser.parse(fullPath)
-
-        if (thumbnail.hasErrors())
-            Logger.warn{"failed to parse archetype header in $fullPath; errors:\n${thumbnail.parseErrors}"}
-        else {
-            val physicalId = thumbnail.archetypeId.physicalId
-            when {
-                !ArchetypeEnv.hasModelForArchetypeId(thumbnail.archetypeId) ->
-                    Logger.warn { "no RM model loaded for archetype id '$physicalId' in $fullPath" }
-
-                archPhysIdIndex.containsKey(physicalId) ->
-                    Logger.trace { "archetype '$physicalId' already indexed" }
-
-                else -> {
-                    val ara = ArchLibAuthoredArchetype(fullPath, this, thumbnail.archetypeId)
-                    archPhysIdIndex[physicalId] = ara
-                    lastAddedArchetype = ara
-                }
-            }
-        }
-    }
-
-    override fun readTextFromFile(fullPath: String) {
-        text = File(fullPath).readText()
-        textTimestamp = File(fullPath).lastModified()
-    }
-
-    override fun saveTextToFile(fullPath: String, text: String) {
-        val file = File(fullPath)
-        file.writeText(text)
-        textTimestamp = file.lastModified()
-    }
+//    override fun putArchetypeFromFile(fullPath: String) {
+//        lastAddedArchetype = null
+//        val thumbnail = ArchetypeMiniParser.parse(fullPath)
+//
+//        if (thumbnail.hasErrors())
+//            Logger.warn{"failed to parse archetype header in $fullPath; errors:\n${thumbnail.parseErrors}"}
+//        else {
+//            val physicalId = thumbnail.archetypeId.physicalId
+//            when {
+//                !ArchetypeEnv.hasModelForArchetypeId(thumbnail.archetypeId) ->
+//                    Logger.warn { "no RM model loaded for archetype id '$physicalId' in $fullPath" }
+//
+//                archPhysIdIndex.containsKey(physicalId) ->
+//                    Logger.trace { "archetype '$physicalId' already indexed" }
+//
+//                else -> {
+//                    val ara = ArchLibAuthoredArchetype(fullPath, this, thumbnail.archetypeId)
+//                    archPhysIdIndex[physicalId] = ara
+//                    lastAddedArchetype = ara
+//                }
+//            }
+//        }
+//    }
+//
+//    override fun readTextFromFile(fullPath: String) {
+//        text = File(fullPath).readText()
+//        textTimestamp = File(fullPath).lastModified()
+//    }
+//
+//    override fun saveTextToFile(fullPath: String, text: String) {
+//        val file = File(fullPath)
+//        file.writeText(text)
+//        textTimestamp = file.lastModified()
+//    }
 
     private val folderStack: MutableList<ArchLibItem> = mutableListOf()
 

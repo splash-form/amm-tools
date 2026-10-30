@@ -137,7 +137,7 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
      * Apply any differences from [other] to this object node, including node_id, overridden
      * rm_type_name and occurrences. This node is assumed to be in a flat archetype.
      */
-    internal open fun overlayDifferential(other: CObject) {
+    open fun overlayDifferential(other: CObject) {
         if (other.nodeId != nodeId) {
             setNodeId(other.nodeId)
             specialisationStatus = SpecialisationStatus.REDEFINED
@@ -152,8 +152,8 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
         }
     }
 
-    /** Root-node variant of [overlayDifferential], used by the (not yet converted) archetype flattener. */
-    internal fun overlayDifferentialRoot(other: CObject) {
+    /** Root-node variant of [overlayDifferential], used by the archetype flattener. */
+    fun overlayDifferentialRoot(other: CObject) {
         require(isRoot && other.isRoot) { "Current.is_root and other.is_root" }
         if (other.nodeId != nodeId) {
             setNodeId(other.nodeId)
@@ -163,6 +163,22 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
             rmTypeName = other.rmTypeName
             specialisationStatus = SpecialisationStatus.REDEFINED
         }
+    }
+
+    // -------- Duplication --------
+
+    abstract override fun deepCopy(): CObject
+
+    override fun copyStateTo(target: ArchetypeConstraint) {
+        super.copyStateTo(target)
+        target as CObject
+        if (target.nodeId != nodeId) {
+            target.representation.setNodeId(nodeId)
+        }
+        target.rmTypeName = rmTypeName
+        target.occurrences = occurrences?.deepCopy()
+        target.siblingOrder = siblingOrder
+        target.isDeprecated = isDeprecated
     }
 
     // -------- Output --------

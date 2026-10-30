@@ -382,9 +382,9 @@ class CAttribute(
     fun replaceNodeId(oldId: String, newId: String) {
         require(newId.isNotEmpty() && !hasChildWithId(newId)) { "New_id_valid" }
         require(hasChildWithId(oldId)) { "Old_id_valid" }
+        // setting the node id of the child's representation also re-keys it in this attribute's representation
         if (oldId != newId) {
-            attributeRepresentation.replaceNodeId(oldId, newId)
-            childWithId(newId).setNodeId(newId)
+            childWithId(oldId).setNodeId(newId)
         }
     }
 
@@ -392,10 +392,19 @@ class CAttribute(
      * Apply any differences from [diffObj] to [flatObj], including node_id.
      * Note: does not overlay attribute tuples, which must be done separately.
      */
-    internal fun overlayDifferential(flatObj: CObject, diffObj: CObject) {
+    fun overlayDifferential(flatObj: CObject, diffObj: CObject) {
         require(hasChild(flatObj)) { "Flat_obj_valid" }
         flatObj.overlayDifferential(diffObj)
     }
+
+    // -------- Duplication --------
+
+    override fun deepCopy(): CAttribute =
+        CAttribute(rmAttributeName, isMultiple, existence?.deepCopy(), cardinality?.deepCopy()).also { ca ->
+            copyStateTo(ca)
+            differentialPath?.let { it -> ca.setDifferentialPath(it) }
+            children.forEach { child -> ca.putChild(child.deepCopy()) }
+        }
 
     // -------- Validation --------
 

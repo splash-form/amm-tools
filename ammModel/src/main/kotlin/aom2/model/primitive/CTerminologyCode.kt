@@ -1,5 +1,6 @@
 package org.splashform.aom2.model.primitive
 
+import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.CVisitor
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 
@@ -107,7 +108,18 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject(no
             constraint == other.constraint
         }
 
-    internal fun setValueSetTerms(terms: List<String>) {
+    override fun deepCopy(): CTerminologyCode = CTerminologyCode().also { it -> copyStateTo(it) }
+
+    override fun copyStateTo(target: ArchetypeConstraint) {
+        super.copyStateTo(target)
+        target as CTerminologyCode
+        target.constraint = constraint
+        target.constraintStatus = constraintStatus
+        target.valueSetTerms.addAll(valueSetTerms)
+        target.assumedValue = assumedValue
+    }
+
+    fun setValueSetTerms(terms: List<String>) {
         valueSetTerms.clear()
         valueSetTerms.addAll(terms)
     }

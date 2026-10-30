@@ -1,4 +1,4 @@
-package org.splashform.archetypeCompiler
+package org.splashform.amm2Validator
 
 import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.AuthoredArchetype

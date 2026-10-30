@@ -3,8 +3,9 @@ package org.splashform.archetypeLibrary
 import java.io.File
 
 /**
- * Descriptor of a file system directory node in a directory of archetypes, representing the
- * physical layout of a repository. Converted from the Eiffel `ARCH_LIB_FILESYS_ITEM`.
+ * Archetype Library descriptor of a single archetype in the shredded shredded archetypes file system.
+ *
+ * Converted from the Eiffel `ARCH_LIB_FILESYS_ITEM`.
  *
  * [dirPath] null constructs the top-level directory at the root of the file system (the Eiffel
  * original's separate `make_root` creation routine) — the two Eiffel creation routines collapse

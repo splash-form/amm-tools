@@ -1,5 +1,6 @@
-package org.splashform.aom2.model.archetype
+package org.splashform.aom2.common
 
+import org.splashform.aom2.model.archetype.MultiplicityInterval
 import org.splashform.aom2.model.primitive.CBoolean
 import org.splashform.aom2.model.primitive.CDate
 import org.splashform.aom2.model.primitive.CDateTime
@@ -129,10 +130,10 @@ object AmmDefinitions {
 
     /** The full set of commonly-used occurrences values (0..0, 0..1, 1..1, 0..*, 1..*), keyed by their string form. */
     val OCCURRENCES_DEFAULTS: Map<String, MultiplicityInterval> = listOf(
-        MultiplicityInterval.makeOptional(),
-        MultiplicityInterval.makeMandatory(),
-        MultiplicityInterval.makeProhibited(),
-        MultiplicityInterval.makeUpperUnbounded(0),
-        MultiplicityInterval.makeUpperUnbounded(1)
+        MultiplicityInterval.Companion.makeOptional(),
+        MultiplicityInterval.Companion.makeMandatory(),
+        MultiplicityInterval.Companion.makeProhibited(),
+        MultiplicityInterval.Companion.makeUpperUnbounded(0),
+        MultiplicityInterval.Companion.makeUpperUnbounded(1)
     ).associateBy { it.asString() }
 }

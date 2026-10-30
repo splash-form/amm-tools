@@ -27,7 +27,7 @@ The aim of this round of work is to be able to run compilation (including flatte
 
 1. The main logic of the ArchLibArchetype and ArchLibAuthoredArchetype classes, ArchetypeCompiler, and relevant capabilities in ArchetypeLibrary need to be converted, if they were left in the previous rounds.
 2. The classes ArchetypeFlattener, and the aom_phase_1_validator, aom_phase_2_validator etc classes are needed. The classes PARSER_VALDIATOR and ANY_VALIDATOR are likely to be useful
-3. The class ADL_2_ENGINE was designed to encpasulate the parse and validate calls, plus re-entrant parser and validator instances. Its facilities is called from ArchLibArchetype. This can most likely be replaced with calls from ArchLibArchetype, that directly invoke the validators.
+3. The class ADL_2_ENGINE was designed to encpasulate the parse and validate calls, plus re-entrant parser and amm2Validator instances. Its facilities is called from ArchLibArchetype. This can most likely be replaced with calls from ArchLibArchetype, that directly invoke the validators.
 4. There is an Eiffel class called AOM_POST_PARSE_PROCESSOR, which is used to adjust archetypes once converted to AMM form. This will need to be converted as well.
 5. Since there will be compiling of hundreds of archetypes in a library, attention should be paid to performance and uncontrolled instance creation. In the original, ADL_2_ENGINE, ARCHETYPE_COMPILER and other classes (or their parts) are 'once' in Eiffel, i.e. Kotlin 'object' and made re-entrant, to limit in-memory instance creation. In Kotlin, feel free to manage this via stateless objects (i.e. no retained internal state) for validation, and other places it makes sense.
 
@@ -79,9 +79,9 @@ When an ArchLibAuthoredArchetype is created during the materialization pass, a c
 
 ### Flattening
 
-In the flattener (ARCHETYPE_FLATTENER in the old code), there is a lot of intricate code which has been heavily tested. Unless you find a provable bug, this logic needs to be preserved via careful conversion. I would prefer to replace if/then/else changes with Kotlin when{} constructs for clarity, but the logic should not change.
+In the amm2Flattener (ARCHETYPE_FLATTENER in the old code), there is a lot of intricate code which has been heavily tested. Unless you find a provable bug, this logic needs to be preserved via careful conversion. I would prefer to replace if/then/else changes with Kotlin when{} constructs for clarity, but the logic should not change.
 
-In the original code, the flattener is invoked in a lazy fashion by a call to validate_flat(). This is not entirely necessary, and it may be clearer to just do it as a sequential compilation step (i.e. non-lazy).
+In the original code, the amm2Flattener is invoked in a lazy fashion by a call to validate_flat(). This is not entirely necessary, and it may be clearer to just do it as a sequential compilation step (i.e. non-lazy).
 
 ### Annotations
 

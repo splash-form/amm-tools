@@ -5,10 +5,10 @@ package org.splashform.aom2.model.terminology
  * code, then by language), term bindings to external terminologies, and value sets.
  *
  * This is a substantially trimmed conversion of the Eiffel `ARCHETYPE_TERMINOLOGY` (1436
- * lines). Not converted: the `to_flat`/`to_differential`/`merge`/`replicate_bindings`/
- * `reduce_languages_to`/`remove_inherited_codes`/`merge_specialised_*`/`import_terms` family
- * (specialisation-lineage merging, squarely flattener/comparator territory — phase 3);
- * `terminology_extracts` and the ADL 1.4 term-code-tools integration (legacy); and the
+ * lines). The flattening operations ([merge], [replicateBindings], [reduceLanguagesTo]) are
+ * converted; not converted: the `to_differential`/`remove_inherited_codes`/`import_terms` family
+ * (differential generation and editing, comparator territory); `terminology_extracts` and the
+ * ADL 1.4 term-code-tools integration (legacy); and the
  * `DT_CONVERTIBLE` persistence plumbing (`make_dt`/`finalise_dt`/`sync_stored_properties`/
  * `clear_cache` and friends — an artefact of the Eiffel attribute-caching idiom this Kotlin port
  * doesn't need). `new_id_code_agt` (a callback letting the owning archetype coordinate new id
@@ -63,7 +63,8 @@ class ArchetypeTerminology private constructor(
     }
 
     /** Term code of the concept of the terminology as a whole. */
-    val conceptCode: String = conceptCode
+    var conceptCode: String = conceptCode
+        private set
 
     /** Term definitions, keyed by code, keyed by language. */
     val termDefinitions: MutableMap<String, MutableMap<String, ArchetypeTerm>> = mutableMapOf()
@@ -363,6 +364,150 @@ class ArchetypeTerminology private constructor(
             termDefinitions.getOrPut(lang) { mutableMapOf() }[code] = term
         }
         updateHighestCodes(code)
+    }
+
+    // -------- Duplication --------
+
+    /** An independent copy of this terminology. Equivalent of the Eiffel `deep_twin`. */
+    fun deepCopy(): ArchetypeTerminology = ArchetypeTerminology(originalLanguage, conceptCode, isDifferential).also { copy ->
+        termDefinitions.forEach { (lang, terms) ->
+            copy.termDefinitions[lang] = terms.mapValuesTo(mutableMapOf()) { (_, term) -> term.deepCopy() }
+        }
+        termBindings.forEach { (terminologyId, bindings) -> copy.termBindings[terminologyId] = bindings.toMutableMap() }
+        valueSets.forEach { (code, valueSet) -> copy.valueSets[code] = valueSet.deepCopy() }
+        copy.lastNewDefinitionCode = lastNewDefinitionCode
+        copy.highestRedefinedCodeIndex.putAll(highestRedefinedCodeIndex)
+        copy.highestIdCode = highestIdCode
+        copy.highestValueCode = highestValueCode
+        copy.highestValueSetCode = highestValueSetCode
+    }
+
+    // -------- Flattening --------
+
+    /**
+     * Merge [other]'s terminology (the differential terminology of a specialised child archetype)
+     * into this (flat parent) terminology:
+     *  - replace term definitions, bindings and value sets with [other]'s, if they are overrides;
+     *  - add new term definitions, bindings and value sets if they are new in [other].
+     *
+     * The Eiffel original's precondition `Code_new` on the `put_definition_and_translations` it
+     * calls (that no code of [other] is already here) is not enforced: a code already here is
+     * replaced instead.
+     */
+    fun merge(other: ArchetypeTerminology) {
+        require(isFlat && other.isDifferential) { "Logical_conformance" }
+
+        // concept code
+        conceptCode = other.conceptCode
+
+        // term definitions
+        other.termCodes.forEach { code ->
+            other.termDefinitionsForCode(code).forEach { (lang, term) ->
+                termDefinitions.getOrPut(lang) { mutableMapOf() }[code] = term.deepCopy()
+            }
+            updateHighestCodes(code)
+        }
+
+        // terminology bindings; these are sparse and don't work like term definition translations
+        // so have to be done individually
+        other.termBindings.forEach { (terminologyId, bindings) ->
+            bindings.forEach { (key, binding) -> mergeSpecialisedTermBinding(binding, terminologyId, key) }
+        }
+
+        // value sets: here we have to account for replacement of value sets in parent by child
+        other.valueSets.values.forEach { valueSet -> mergeSpecialisedValueSet(valueSet.deepCopy()) }
+
+        replicateBindings()
+    }
+
+    /** Replicate bindings from higher level codes to descendants, for use in OPTs. */
+    fun replicateBindings() {
+        // do this a few times to force all bindings to be evaluated
+        var bindingAdded = true
+        var sanityCount = 0
+        while (bindingAdded && sanityCount <= 10) {
+            bindingAdded = false
+            termBindings.forEach { (terminologyId, bindings) ->
+                // get the immediate redefined codes of each code, one level down; for each one
+                // that has no binding, create one from the parent
+                val pendingBindings = linkedMapOf<String, String>()
+                bindings.forEach { (key, binding) ->
+                    if (Adl2TermCodeTools.isValidCode(key)) {
+                        immediateRedefinedChildCodes(key).forEach { redefCode ->
+                            if (!hasTermBinding(terminologyId, redefCode)) {
+                                pendingBindings[redefCode] = binding
+                            }
+                        }
+                    }
+                }
+
+                // now insert the new bindings
+                pendingBindings.forEach { (key, binding) ->
+                    bindings[key] = binding
+                    bindingAdded = true
+                }
+            }
+            sanityCount++
+        }
+    }
+
+    /**
+     * Merge the binding [childBindingKey]/[binding] into this terminology, if necessary removing
+     * any existing binding to a parent code of [childBindingKey], or an existing binding for the
+     * same path.
+     */
+    private fun mergeSpecialisedTermBinding(binding: String, terminologyId: String, childBindingKey: String) {
+        // determine any parent code that might exist in this flat terminology
+        if (Adl2TermCodeTools.isValidCode(childBindingKey)) {
+            if (Adl2TermCodeTools.isRedefinedCode(childBindingKey)) {
+                var codeInParent = childBindingKey
+                val codeAncSpecLevel = Adl2TermCodeTools.codeAncestorLevel(codeInParent)
+                var specDepth = specialisationDepth
+                while (!(specDepth <= codeAncSpecLevel || hasTermBinding(terminologyId, codeInParent))) {
+                    specDepth--
+                    codeInParent = Adl2TermCodeTools.codeAtLevel(childBindingKey, specDepth)
+                }
+                if (hasTermBinding(terminologyId, codeInParent)) {
+                    removeTermBinding(codeInParent, terminologyId)
+                }
+            }
+
+        // it must be a path - see if there is already a binding for this path
+        } else if (hasTermBinding(terminologyId, childBindingKey)) {
+            removeTermBinding(childBindingKey, terminologyId)
+        }
+        termBindings.getOrPut(terminologyId) { mutableMapOf() }[childBindingKey] = binding
+    }
+
+    /**
+     * Merge [valueSet] into this terminology, if necessary removing any existing value set bound
+     * to a parent code of ac-code `valueSet.id`, along with the definitions of the codes in that
+     * parent value set that are not in [valueSet].
+     */
+    private fun mergeSpecialisedValueSet(valueSet: ValueSet) {
+        var parentCodeSet: List<String>? = null
+
+        // determine any parent code that might exist in this flat terminology
+        if (Adl2TermCodeTools.isRedefinedCode(valueSet.id)) {
+            var codeInParent = valueSet.id
+            val codeAncSpecLevel = Adl2TermCodeTools.codeAncestorLevel(codeInParent)
+            var specDepth = specialisationDepth
+            while (!(specDepth <= codeAncSpecLevel || valueSets.containsKey(codeInParent))) {
+                specDepth--
+                codeInParent = Adl2TermCodeTools.codeAtLevel(valueSet.id, specDepth)
+            }
+            valueSets.remove(codeInParent)?.let { it -> parentCodeSet = it.members }
+        }
+        // as in the Eiffel original (`HASH_TABLE.put`), an existing value set with the same id is kept
+        valueSets.putIfAbsent(valueSet.id, valueSet)
+
+        // remove at-codes from the parent value set that are not in the current one; a code may
+        // already have gone, if it was in more than one replaced value set
+        parentCodeSet?.forEach { parentCode ->
+            if (!valueSet.hasMemberCode(parentCode) && hasCode(parentCode)) {
+                removeDefinition(parentCode)
+            }
+        }
     }
 
     // -------- Highest codes --------

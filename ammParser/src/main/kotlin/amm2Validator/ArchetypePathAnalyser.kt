@@ -1,7 +1,7 @@
-package org.splashform.archetypeCompiler
+package org.splashform.amm2Validator
 
-import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.ammUtils.objectGraph.OgPath
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 
 /**
  * Analyser of archetype paths with respect to specialisation levels: computes the form of a path
@@ -54,7 +54,7 @@ class ArchetypePathAnalyser private constructor(target: OgPath) {
 
     /**
      * True if this path corresponds to a node that does not exist at level [aLevel], i.e. if it
-     * contains any object id whose parent ends in a '0', e.g. `.../items[id0.0.9]` returns True
+     * contains any object id whose parent ends in a '0', e.g. `.../items\[id0.0.9]` returns True
      * for [aLevel] = 1, because `id0.0.9` is a new node, only introduced at level 2.
      */
     fun isPhantomPathAtLevel(aLevel: Int): Boolean {

@@ -4,9 +4,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.splashform.amm2Materializer.ArchetypeMaterializer
 import org.splashform.amm2Materializer.MATERIALIZER_JSON
-import org.splashform.aom2.model.archetype.AmmDefinitions
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
-import org.splashform.archetypeCompiler.AmmPostParseProcessor
+import org.splashform.amm2Validator.AmmPostParseProcessor
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.grammarUtils.Logger
 import java.io.File
@@ -34,9 +34,9 @@ class ArchLibAuthoredArchetype(
         this.parentRef = readParentRef(path)
     }
 
-    val materializer: ArchetypeMaterializer = ArchetypeMaterializer(path)
-
     override val artefactType: String = AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE
+
+    val materializer: ArchetypeMaterializer = ArchetypeMaterializer(artefactType, path)
 
     // ---------------- Compilation ----------------
 
@@ -56,9 +56,8 @@ class ArchLibAuthoredArchetype(
 
             // perform post-parse object structure finalisation
             AmmPostParseProcessor.execute(diffArch, refModel)
-        } else {
+        } else
             compilationState = CompilationState.PARSE_FAILED
-        }
     }
 
     companion object {

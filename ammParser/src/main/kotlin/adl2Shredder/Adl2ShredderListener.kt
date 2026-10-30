@@ -1,5 +1,6 @@
 package org.splashform.adl2Shredder
 
+import org.splashform.adl2Common.Adl2ReaderDefinitions
 import org.splashform.elParser.cadlReader.Cadl2SimpleListener
 import org.splashform.elParser.elReader.ElSimpleListener
 import kotlinx.serialization.json.JsonElement

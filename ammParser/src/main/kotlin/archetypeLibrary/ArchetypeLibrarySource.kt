@@ -58,11 +58,11 @@ abstract class ArchetypeLibrarySource : Iterable<ArchLibAuthoredArchetype> {
     abstract fun populate()
 
     /** Add the archetype designated by [fullPath] to this repository. */
-    abstract fun putArchetypeFromFile(fullPath: String)
-
-    abstract fun readTextFromFile(fullPath: String)
-
-    abstract fun saveTextToFile(fullPath: String, text: String)
+//    abstract fun putArchetypeFromFile(fullPath: String)
+//
+//    abstract fun readTextFromFile(fullPath: String)
+//
+//    abstract fun saveTextToFile(fullPath: String, text: String)
 
     companion object {
         private const val ARCHETYPE_CATEGORY: String = "archetypes"

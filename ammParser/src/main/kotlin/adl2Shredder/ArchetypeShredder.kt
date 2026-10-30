@@ -12,7 +12,7 @@ import java.nio.file.Files
  *
  * Only `authoredArchetype` (a plain archetype) is handled — `template`/`templateOverlay`/
  * `operationalTemplate` aren't converted anywhere else in this toolchain yet either (see
- * [org.splashform.aom2.model.archetype.AmmDefinitions]'s class doc), so they're logged and
+ * [aom2.AmmDefinitions]'s class doc), so they're logged and
  * skipped here too, pending a later task.
  *
  * Per [RepositoryShredder]'s class doc, the shredded form is meant to become the normative source

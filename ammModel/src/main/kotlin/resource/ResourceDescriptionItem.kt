@@ -45,6 +45,15 @@ class ResourceDescriptionItem(language: String, purpose: String) {
     /** Additional language-sensitive archetype meta-data, as name/value pairs. */
     val otherDetails: MutableMap<String, String> = mutableMapOf()
 
+    /** An independent copy of this item. */
+    fun deepCopy(): ResourceDescriptionItem = ResourceDescriptionItem(language, purpose).also { copy ->
+        copy.use = use
+        copy.keywords.addAll(keywords)
+        copy.misuse = misuse
+        copy.originalResourceUri.putAll(originalResourceUri)
+        copy.otherDetails.putAll(otherDetails)
+    }
+
     fun setPurpose(purpose: String) {
         this.purpose = purpose
     }

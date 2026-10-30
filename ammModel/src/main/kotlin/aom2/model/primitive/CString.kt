@@ -1,5 +1,6 @@
 package org.splashform.aom2.model.primitive
 
+import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.CVisitor
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 
@@ -85,6 +86,15 @@ class CString private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
 
     fun cValueCongruentTo(other: CString): Boolean =
         values.size == other.values.size && values.withIndex().all { (i, v) -> other.values[i] == v }
+
+    override fun deepCopy(): CString = CString().also { it -> copyStateTo(it) }
+
+    override fun copyStateTo(target: ArchetypeConstraint) {
+        super.copyStateTo(target)
+        target as CString
+        target.values.addAll(values)
+        target.assumedValue = assumedValue
+    }
 
     fun addString(str: String) {
         values.add(str)

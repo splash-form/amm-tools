@@ -1,4 +1,4 @@
-package org.splashform.archetypeCompiler
+package org.splashform.aom2.common
 
 /**
  * Message templates for archetype compilation errors and warnings, keyed by language, then by
@@ -83,6 +83,7 @@ object AdlMessages {
             // ---- phase 1: structure, slots, suppliers ----
             "VDIFV" to "differential path $1 not allowed in non-specialised archetype",
             "VDIFP1" to "differential path $1 should have corresponding node in flat parent at $2 but doesn't",
+            "VDIFP2" to "differential path $1 not legal with respect to RM",
             "VDIFP3" to "differential path $1 does not exist at specialisation level of flat parent",
             "VDSEV1" to "'exclude' constraint of slot of RM type $1 at path $2 invalid; exclude must be either empty or not match 'any' when 'include' matches 'any'",
             "VDSEV2" to "'exclude' constraint of slot of RM type $1 at path $2 invalid; exclude must be either empty or match 'any' when 'include' matches non-'any'",
@@ -146,13 +147,17 @@ object AdlMessages {
             "VPOV" to "$1 object node at path $2 leaf value redefinition $3 does not conform to $4 in $5 node at parent path $6",
             "VUNK" to "$1 object node at path $2 does not conform to $3 node at parent path $4 (unknown reason)",
             "VSONCOm" to "object node at path $1 in specialisation group whose collective occurrences $2 does not conform to node at parent path $3 occurrences $4",
-            "VSSM" to "node at path $1 has order marker referring to non-existant sibling node $2",
+            "VSSM" to "node at path $1 has order marker referring to non-existent sibling node $2",
             "VTPNC" to "$1 object node at path $2 tuple constraint $3 does not conform to counterpart at path $4 in parent",
             "VTPIN" to "$1 object node at path $2 has tuple constraint $3 that includes non-tuple constrained attribute '$4' in parent at path $5",
             "VSONPT" to "object node at path $1 prohibited occurrences (i.e. {0}) not allowed on a node with AOM type $2 that redefines node in the flat parent of different AOM type $3",
             "VSONPI" to "object node at path $1 with prohibited occurrences (i.e. {0}) must have identical id-code $2 to node being redefined",
             "VSONIN" to "object node identifier $1 (RM type $2) at path $3 should have corresponding node in flat parent at $4 but doesn't",
-            "VSONPO" to "object node at path $1 prohibited occurrences (i.e. {0}) not allowed on a node that does not redefine a node in the flat parent"
+            "VSONPO" to "object node at path $1 prohibited occurrences (i.e. {0}) not allowed on a node that does not redefine a node in the flat parent",
+
+            // ---- phase 3 (flat) validation ----
+            "VACMCO" to "for multiply-valued attribute '$1', minimum object count $2 must be less than cardinality upper limit $3 (it must be possible for at least one instance of one optional child object and one instance of every mandatory child object to contained in cardinality)",
+            "WACMCL" to "for multiply-valued attribute '$1' sum of occurrences lower bounds $2 must be less than cardinality upper limit $3"
         )
     )
 }

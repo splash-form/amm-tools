@@ -58,6 +58,9 @@ class Cardinality(
     /** True if upper limit is greater than one, including unbounded. */
     val isMultiple: Boolean get() = interval.isMultiple
 
+    /** An independent copy of this cardinality. */
+    fun deepCopy(): Cardinality = Cardinality(interval.deepCopy(), isOrdered, isUnique)
+
     /** True if this cardinality contains [other]. */
     fun contains(other: Cardinality): Boolean = interval.contains(other.interval)
 

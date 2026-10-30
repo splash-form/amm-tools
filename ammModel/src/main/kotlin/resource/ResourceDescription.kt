@@ -85,6 +85,26 @@ class ResourceDescription(originalAuthorName: String = DEFAULT_ORIGINAL_AUTHOR, 
     var lifecycleState: String = ResourceDefinitions.INITIAL_RESOURCE_LIFECYCLE_STATE
         private set
 
+    /** An independent copy of this description. */
+    fun deepCopy(): ResourceDescription = ResourceDescription(originalLanguage = originalLanguage).also { copy ->
+        copy.originalAuthor.clear()
+        copy.originalAuthor.putAll(originalAuthor)
+        copy.originalNamespace = originalNamespace
+        copy.originalPublisher = originalPublisher
+        copy.custodianNamespace = custodianNamespace
+        copy.custodianOrganisation = custodianOrganisation
+        copy.copyright = copyright
+        copy.licence = licence
+        copy.ipAcknowledgements.putAll(ipAcknowledgements)
+        copy.conversionDetails.putAll(conversionDetails)
+        details.forEach { (lang, item) -> copy.details[lang] = item.deepCopy() }
+        copy.otherContributors.addAll(otherContributors)
+        copy.references.putAll(references)
+        copy.otherDetails.putAll(otherDetails)
+        copy.resourcePackageUri = resourcePackageUri
+        copy.lifecycleState = lifecycleState
+    }
+
     /** All languages found in [details]. */
     val languages: Set<String>
         get() = details.keys

@@ -93,7 +93,7 @@ class ArchetypeRepositories : Iterable<ArchetypeRepositoryInterface> {
         repositories[repositoryPath] = repoIf
 
         // Now we shred the legacy single-file archetypes, if not already done.
-        if (!repoIf.isShredded)
+        //if (!repoIf.isShredded)
             RepositoryShredder.shred(repoIf)
 
         // Populate libraries from the shredded area.

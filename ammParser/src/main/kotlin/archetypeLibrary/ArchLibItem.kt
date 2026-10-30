@@ -1,6 +1,6 @@
 package org.splashform.archetypeLibrary
 
-import org.splashform.aom2.model.archetype.AmmDefinitions
+import org.splashform.aom2.common.AmmDefinitions
 
 /**
  * Node in a tree describing the contents of an archetype library/directory, converted from the

@@ -31,6 +31,8 @@ class CInteger private constructor(
     /** Make an unconstrained integer (any value allowed - only the type is constrained). */
     constructor() : this(Adl2TermCodeTools.PRIMITIVE_NODE_ID)
 
+    override fun deepCopy(): CInteger = CInteger().also { it -> copyStateTo(it) }
+
     override fun enterSubtree(visitor: CVisitor, depth: Int) {
         super.enterSubtree(visitor, depth)
         visitor.startCInteger(this, depth)

@@ -50,9 +50,8 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
     }
 
     private fun callArchetypeVisualUpdateAgent(ara: ArchLibArchetype) {
-        if (::archetypeVisualUpdateAgent.isInitialized) {
+        if (::archetypeVisualUpdateAgent.isInitialized)
             archetypeVisualUpdateAgent(ara)
-        }
     }
 
     // ------------ Commands ------------
@@ -73,9 +72,8 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
         }
         runList.clear()
         currentLibrary.doAllArchetypes { ara ->
-            if (regex.containsMatchIn(ara.qualifiedName)) {
+            if (regex.containsMatchIn(ara.qualifiedName))
                 buildLineage(ara, 0)
-            }
         }
     }
 
@@ -126,9 +124,8 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
             //   if ara.file_mgr.is_source_modified then
             //       ara.signal_source_edited
             //       if ara.semantic_parent_changed then current_library.rename_archetype(ara) end
-            if (fromScratch) {
+            if (fromScratch)
                 ara.signalFromScratch()
-            }
         }
     }
 
@@ -160,9 +157,8 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
             if (!isInterrupted) {
                 // only report archetypes that are actually (re)compiled in this run
                 val needsCompile = !ara.isInTerminalCompilationState || ara.isOutOfDate
-                if (needsCompile) {
+                if (needsCompile)
                     callConsoleUpdateAgent("Compiling ${ara.artefactType.uppercase()} ${ara.qualifiedName}")
-                }
 
                 ara.checkCompilationCurrency()
 
@@ -173,19 +169,16 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
 
                 if (ara.compilationState == CompilationState.VALIDATED_SELF) {
                     ara.suppliersIndex.values.forEach { supplier ->
-                        if (supplier !in runList) {
+                        if (supplier !in runList)
                             buildLineage(supplier, dependencyDepth + 1)
-                        }
                     }
                     ara.signalSuppliersCompiled()
-                    if (ara.compilationState == CompilationState.VALIDATED_CLOSURE) {
+                    if (ara.compilationState == CompilationState.VALIDATED_CLOSURE)
                         ara.compile()
-                    }
                 }
 
-                if (needsCompile) {
+                if (needsCompile)
                     ara.logErrors()
-                }
 
                 callArchetypeVisualUpdateAgent(ara)
                 updateProgress()

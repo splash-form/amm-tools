@@ -28,6 +28,14 @@ class TranslationDetails(language: String) {
     /** Any other meta-data about the translation. */
     val otherDetails: MutableMap<String, String> = mutableMapOf()
 
+    /** An independent copy of these details. */
+    fun deepCopy(): TranslationDetails = TranslationDetails(language).also { copy ->
+        copy.author.clear()
+        copy.author.putAll(author)
+        copy.accreditation = accreditation
+        copy.otherDetails.putAll(otherDetails)
+    }
+
     fun putAuthorItem(key: String, value: String) {
         require(key.isNotEmpty()) { "Key_valid" }
         require(value.isNotEmpty()) { "Value_valid" }

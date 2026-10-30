@@ -20,6 +20,8 @@ class CDuration private constructor(nodeId: String) : CTemporal(nodeId) {
 
     constructor() : this(Adl2TermCodeTools.PRIMITIVE_NODE_ID)
 
+    override fun deepCopy(): CDuration = CDuration().also { it -> copyStateTo(it) }
+
     override fun enterSubtree(visitor: CVisitor, depth: Int) {
         super.enterSubtree(visitor, depth)
         visitor.startCDuration(this, depth)

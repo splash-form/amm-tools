@@ -1,5 +1,7 @@
 package org.splashform.aom2.model.primitive
 
+import org.splashform.aom2.model.constraint.ArchetypeConstraint
+
 /**
  * Abstract constrainer type for instances of comparable primitive types: a list of
  * [ValueInterval]s (accommodating a single interval, multiple intervals, a list of single
@@ -52,6 +54,17 @@ abstract class COrdered<T : Comparable<T>> protected constructor(
 
     /** True if this node's value constraint is the same as [other]'s. */
     fun cValueCongruentTo(other: COrdered<T>): Boolean = intervals == other.intervals
+
+    // -------- Duplication --------
+
+    override fun copyStateTo(target: ArchetypeConstraint) {
+        super.copyStateTo(target)
+        @Suppress("UNCHECKED_CAST")
+        target as COrdered<T>
+        // intervals are immutable, so can be shared with the copy
+        target.intervals.addAll(intervals)
+        target.assumedValue = assumedValue
+    }
 
     // -------- Modification --------
 

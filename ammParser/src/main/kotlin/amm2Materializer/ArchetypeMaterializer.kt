@@ -7,7 +7,7 @@ import org.antlr.v4.kotlinruntime.CharStreams
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.constraint.CComplexObject
-import org.splashform.archetypeCompiler.AdlMessages
+import org.splashform.aom2.common.AdlMessages
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.elParser.cadlReader.Cadl2Reader
 import org.splashform.grammarUtils.logger.CompileStatusReporter
@@ -18,10 +18,16 @@ import java.io.File
  * Materializer for one Archetype.
  *
  * [path] is the path of the directory archetype_id/vN
+ * [metatype] is the artefact metatype, e.g. "archetype" or "operationalTemplate"
+ *
+ * The materializer reads the shredded form of the archetype, and converts it into a real
+ * [AuthoredArchetype] object.
  */
-class ArchetypeMaterializer(path: String) {
+class ArchetypeMaterializer(metatype: String, path: String) {
 
     private val archetypeDir: File = File(path)
+
+    private val metatype: String = metatype
 
     init {
         require(archetypeDir.isDirectory) { "not a shredded archetype directory: $path" }
@@ -46,7 +52,7 @@ class ArchetypeMaterializer(path: String) {
             ArchetypeHrid.makeFromString(requireNotNull(metadata["id"]?.jsonPrimitive?.content) { "missing 'id'" })
         } ?: return null
         if (!ArchetypeEnv.hasModelForArchetypeId(archetypeId)) {
-            statusReporter.reportError(METADATA_FILE, 0, AdlMessages.message("materialise_e3", archetypeId.physicalId))
+            statusReporter.reportError(metatype, METADATA_FILE, 0, AdlMessages.message("materialise_e3", archetypeId.physicalId))
             return null
         }
         val bmmModel = ArchetypeEnv.modelForArchetypeId(archetypeId)
@@ -95,7 +101,7 @@ class ArchetypeMaterializer(path: String) {
         try {
             reader(File(archetypeDir, relativePath))
         } catch (e: Exception) {
-            statusReporter.reportError(relativePath, 0, AdlMessages.message("materialise_e1", relativePath, e.message ?: e.toString()))
+            statusReporter.reportError(metatype, relativePath, 0, AdlMessages.message("materialise_e1", relativePath, e.message ?: e.toString()))
             null
         }
 
@@ -106,13 +112,13 @@ class ArchetypeMaterializer(path: String) {
         cadl2Reader.read(CharStreams.fromString(cadlText, File(archetypeDir, DEFINITION_FILE).path), "definition", 0, listener)
         if (cadl2Reader.errors.hasErrors()) {
             cadl2Reader.errors.errors().forEach { err ->
-                statusReporter.reportError(DEFINITION_FILE, err.lineNumber, AdlMessages.message("materialise_e2", DEFINITION_FILE, err.qualifiedMessage()))
+                statusReporter.reportError(metatype, DEFINITION_FILE, err.lineNumber, AdlMessages.message("materialise_e2", DEFINITION_FILE, err.qualifiedMessage()))
             }
             return null
         }
         val rootCtx = listener.result
         if (rootCtx == null) {
-            statusReporter.reportError(DEFINITION_FILE, 0, AdlMessages.message("materialise_e2", DEFINITION_FILE, "no root object found"))
+            statusReporter.reportError(metatype, DEFINITION_FILE, 0, AdlMessages.message("materialise_e2", DEFINITION_FILE, "no root object found"))
             return null
         }
 
@@ -120,7 +126,7 @@ class ArchetypeMaterializer(path: String) {
         // the parse tree had a shape the visitor doesn't expect, i.e. a toolchain error, but is
         // still recorded against this archetype rather than aborting a whole library build
         return readSection(statusReporter, DEFINITION_FILE) { _ ->
-            val visitor = Cadl2BuilderVisitor(statusReporter, DEFINITION_FILE, bmmModel)
+            val visitor = Cadl2BuilderVisitor(statusReporter, metatype, DEFINITION_FILE, bmmModel)
             visitor.visitCRootObject(rootCtx)
             visitor.result
         }

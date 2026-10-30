@@ -20,6 +20,8 @@ class CDateTime private constructor(nodeId: String) : CTemporal(nodeId) {
 
     constructor() : this(Adl2TermCodeTools.PRIMITIVE_NODE_ID)
 
+    override fun deepCopy(): CDateTime = CDateTime().also { it -> copyStateTo(it) }
+
     override fun enterSubtree(visitor: CVisitor, depth: Int) {
         super.enterSubtree(visitor, depth)
         visitor.startCDateTime(this, depth)

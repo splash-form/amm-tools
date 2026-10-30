@@ -1,4 +1,4 @@
-package org.splashform.adl2Shredder
+package org.splashform.adl2Common
 
 object Adl2Definitions {
     //

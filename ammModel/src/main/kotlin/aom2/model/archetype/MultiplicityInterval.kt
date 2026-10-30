@@ -87,6 +87,9 @@ class MultiplicityInterval(
     val isPoint: Boolean
         get() = !upperUnbounded && lower == upper
 
+    /** An independent copy of this interval. */
+    fun deepCopy(): MultiplicityInterval = MultiplicityInterval(lower, upper, upperUnbounded)
+
     fun setLower(newLower: Int) {
         require(newLower >= 0) { "Lower_valid" }
         lower = newLower
@@ -99,14 +102,20 @@ class MultiplicityInterval(
     }
 
     /** Mutate this interval into the outer interval of it and [other]. */
-    fun union(other: MultiplicityInterval) {
-        if (upperUnbounded || other.upperUnbounded) {
-            upperUnbounded = true
-        } else {
-            upper = maxOf(upper, other.upper)
-        }
-        lower = minOf(lower, other.lower)
+    fun union(other: MultiplicityInterval): MultiplicityInterval {
+        val result = deepCopy()
+        if (upperUnbounded || other.upperUnbounded)
+            result.upperUnbounded = true
+        else
+            result.upper = maxOf(upper, other.upper)
+        result.lower = minOf(lower, other.lower)
+
+        return result
     }
+
+    /** True if [a] and [b] overlap. */
+    fun intersects(other: MultiplicityInterval): Boolean =
+        (upperUnbounded || other.lower <= upper) && (other.upperUnbounded || lower <= other.upper)
 
     /** Mutate this interval into lower+other.lower .. upper+other.upper. */
     fun add(other: MultiplicityInterval) {

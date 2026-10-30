@@ -164,6 +164,26 @@ open class CComplexObject(rmTypeName: String, private val objectId: String) : CD
         }
     }
 
+    // -------- Duplication --------
+
+    override fun deepCopy(): CComplexObject = newInstance().also { it -> copyStateTo(it) }
+
+    /** A new, empty instance of the same type as this object, with the same RM type and node id. */
+    protected open fun newInstance(): CComplexObject = CComplexObject(rmTypeName, nodeId)
+
+    /** As for [ArchetypeConstraint.copyStateTo], plus copies of all attributes, and the tuples over the copied attributes. */
+    override fun copyStateTo(target: ArchetypeConstraint) {
+        super.copyStateTo(target)
+        target as CComplexObject
+        attributes.forEach { attr -> target.putAttribute(attr.deepCopy()) }
+        attributeTuples.forEach { tuple ->
+            target.putAttributeTuple(CAttributeTuple().also { newTuple ->
+                tuple.members.forEach { ca -> newTuple.putMember(target.attributeWithName(ca.rmAttributeName)) }
+                newTuple.rebuild()
+            })
+        }
+    }
+
     // -------- Output --------
 
     open fun out(): String = buildString {

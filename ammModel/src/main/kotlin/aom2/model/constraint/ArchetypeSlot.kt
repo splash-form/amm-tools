@@ -79,12 +79,20 @@ class ArchetypeSlot(rmTypeName: String, private val slotObjectId: String) : CObj
      * Should always be called from [CAttribute.overlayDifferential], since if the node_id
      * changes, the keyed list in the parent needs to be updated.
      */
-    internal override fun overlayDifferential(other: CObject) {
+    override fun overlayDifferential(other: CObject) {
         super.overlayDifferential(other)
         if (other is ArchetypeSlot && other.isClosed) {
             isClosed = true
             specialisationStatus = SpecialisationStatus.REDEFINED
         }
+    }
+
+    // assertions are immutable, so can be shared with the copy
+    override fun deepCopy(): ArchetypeSlot = ArchetypeSlot(rmTypeName, nodeId).also { slot ->
+        copyStateTo(slot)
+        slot.setIncludes(includes)
+        slot.setExcludes(excludes)
+        slot.isClosed = isClosed
     }
 
     fun out(): String = buildString {
