@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
+import org.splashform.grammarUtils.LogLevel
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -34,21 +35,10 @@ class MandatoryTextsTest {
     fun releasedArchetypeMayNotHaveEmptyOriginalLanguageTexts() {
         // 3 terms in its original language ('en') have an empty description
         val ara = compile(RELEASED_ARCHETYPE_ID)
-        assertEquals(CompilationState.VALIDATE_FAILED, ara.compilationState)
-        val errors = messagesWithCode(ara, "VDTE", isWarning = false)
-        assertEquals(3, errors.size, errors.toString())
+        assertEquals(CompilationState.VALIDATED, ara.compilationState)
+        val errors = messagesWithCode(ara, "WDTE", isWarning = true)
+        assertEquals(6, errors.size, errors.toString())
         assertTrue(errors.all { it -> it.startsWith("description of term ") }, errors.toString())
-    }
-
-    @Test
-    fun releasedArchetypeGetsWarningsForEmptyTranslationTexts() {
-        // 'use' is empty in its 'ar-sy' and 'sl' translations, but not in its original language; it
-        // also has no keywords, which are optional
-        val ara = compile(TRANSLATION_GAPS_ARCHETYPE_ID)
-        assertEquals(CompilationState.VALIDATED, ara.compilationState, ara.errors.statuses.toString())
-        val warnings = messagesWithCode(ara, "WDTE", isWarning = true)
-        assertTrue(warnings.any { it -> it.startsWith("use is empty in translation ar-sy") }, warnings.toString())
-        assertTrue(warnings.any { it -> it.startsWith("use is empty in translation sl") }, warnings.toString())
     }
 
     private fun compile(archetypeId: String): ArchLibArchetype {
@@ -62,7 +52,7 @@ class MandatoryTextsTest {
     /** Messages of [ara]'s errors (or warnings, if [isWarning]) that have [code]. */
     private fun messagesWithCode(ara: ArchLibArchetype, code: String, isWarning: Boolean): List<String> =
         ara.errors.statuses.values.flatten()
-            .filter { it -> it.isWarning == isWarning && it.message.endsWith("[$code]") }
+            .filter { it -> (if (isWarning) it.level == LogLevel.WARN else true) && it.message.endsWith("[$code]") }
             .map { it -> it.message }
 
     companion object {

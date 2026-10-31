@@ -3,7 +3,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.splashform.adl2Shredder.ArchetypeShredder
 import org.splashform.amm2Materializer.ArchetypeMaterializer
-import org.splashform.aom2.common.AmmDefinitions
+import org.splashform. aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CComplexObject
@@ -13,6 +13,7 @@ import org.splashform.aom2.model.primitive.CReal
 import org.splashform.aom2.model.primitive.CString
 import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.grammarUtils.logger.CompileStatusReporter
+import org.splashform.grammarUtils.logger.CompilerOptions
 import java.io.File
 import java.math.BigDecimal
 import kotlin.test.assertEquals
@@ -134,7 +135,7 @@ class ArchetypeMaterializerTest {
         ArchetypeShredder.shred(sourceFile, tempDir)
         val statusReporter = CompileStatusReporter(archetypeSubdir)
         val archetype = ArchetypeMaterializer(AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE, File(tempDir, archetypeSubdir).path).materialize(statusReporter)
-        statusReporter.logAll()
+        statusReporter.logAll(CompilerOptions.reportingLevel)
         return assertNotNull(archetype, "materialisation of $archetypeSubdir failed: ${statusReporter.statuses}")
     }
 

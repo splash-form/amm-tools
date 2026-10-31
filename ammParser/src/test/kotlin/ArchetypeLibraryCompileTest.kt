@@ -5,6 +5,7 @@ import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
+import org.splashform.grammarUtils.LogLevel
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -79,7 +80,7 @@ class ArchetypeLibraryCompileTest {
         assertTrue(bloodPressure.compileAttempted)
         // whatever the outcome, a failed state must come with recorded errors
         if (bloodPressure.compilationState.isFailed) {
-            assertTrue(bloodPressure.errors.hasErrors(), "${bloodPressure.compilationState} without errors")
+            assertTrue(bloodPressure.errors.hasStatuses(LogLevel.ERROR), "${bloodPressure.compilationState} without errors")
         }
     }
 

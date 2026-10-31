@@ -4,6 +4,7 @@ import archetypeLibrary.ArchetypeEnv
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.grammarUtils.compilerUtils.BuildManager
+import org.splashform.grammarUtils.logger.CompilerOptions
 import java.util.regex.PatternSyntaxException
 
 /** Build-setup arguments for [ArchetypeLibraryCompiler]. Converted from Eiffel's `TUPLE[from_scratch: BOOLEAN]`. */
@@ -178,7 +179,7 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
                 }
 
                 if (needsCompile)
-                    ara.logErrors()
+                    ara.logErrors(CompilerOptions.reportingLevel)
 
                 callArchetypeVisualUpdateAgent(ara)
                 updateProgress()

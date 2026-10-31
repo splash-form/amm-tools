@@ -228,14 +228,12 @@ open class Archetype protected constructor(
                 if (node is CAttribute) {
                     node.differentialPath?.let { diffPath ->
                         for (item in OgPath(diffPath)) {
-                            if (item.isAddressable && Adl2TermCodeTools.isIdCode(item.objectId)) {
+                            if (item.isAddressable && Adl2TermCodeTools.isIdCode(item.objectId))
                                 result.getOrPut(item.objectId) { mutableListOf() }.add(node)
-                            }
                         }
                     }
-                } else if (node is CObject && Adl2TermCodeTools.isIdCode(node.nodeId) && node.nodeId != Adl2TermCodeTools.PRIMITIVE_NODE_ID) {
+                } else if (node is CObject && Adl2TermCodeTools.isIdCode(node.nodeId) && !node.nodeId.startsWith(Adl2TermCodeTools.PRIMITIVE_NODE_ID))
                     result.getOrPut(node.nodeId) { mutableListOf() }.add(node)
-                }
             }
             return result
         }

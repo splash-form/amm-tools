@@ -11,7 +11,9 @@ import kotlinx.cli.default
 import kotlinx.cli.required
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeLibrary.ArchLibItem
+import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
+import org.splashform.grammarUtils.logger.CompilerOptions
 
 object AwbAppSettings {
     // location of App config file
@@ -42,9 +44,16 @@ fun parseArgs(args: Array<String>) {
 
     val logging by parser.option(
         type = ArgType.String,
-        fullName = "logging level: debug | trace | info | warn | error",
+        fullName = "logging-level",
         shortName = "l",
-        description = "Enable logging"
+        description = "General logging level: debug | trace | info | warn | error"
+    ).default("warn")
+
+    val compilerReporting by parser.option(
+        type = ArgType.String,
+        fullName = "compiler-reporting-level",
+        shortName = "r",
+        description = "Set compiler logging level: warn | error"
     ).default("warn")
 
     val compile by parser.option(
@@ -59,6 +68,10 @@ fun parseArgs(args: Array<String>) {
     AwbAppSettings.cfgFileDir = cfgFileDir
     AwbAppSettings.logging = logging
     AwbAppSettings.compile = compile
+
+    CompilerOptions.reportingLevel = LogLevel.entries.firstOrNull { it ->
+        it.name.equals(compilerReporting, ignoreCase = true)
+    } ?: LogLevel.WARN
 }
 
 fun parseOrFail(args: Array<String>) {
@@ -116,6 +129,7 @@ private fun compileCurrentLibrary(archetypeIdPattern: String) {
     library.doAllArchetypes { ara ->
         stateCounts.merge(ara.compilationState.displayName, 1, Int::plus)
     }
+
     println("\n================== compilation summary: ${ArchetypeEnv.libraries.currentLibraryName} ==================")
     stateCounts.forEach { (state, count) -> println("  %-22s %5d".format(state, count)) }
 }

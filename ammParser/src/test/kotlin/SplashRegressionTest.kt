@@ -7,6 +7,7 @@ import org.splashform.amm2Materializer.MATERIALIZER_JSON
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
+import org.splashform.grammarUtils.LogLevel
 import java.io.File
 import kotlin.test.assertTrue
 
@@ -73,7 +74,7 @@ class SplashRegressionTest {
 
         /** Codes of the errors (not warnings) recorded for [ara]. */
         val errorCodes: Set<String> = ara.errors.statuses.values.flatten()
-            .filter { it -> !it.isWarning }
+            .filter { it -> it.level != LogLevel.WARN }
             .mapNotNull { it -> MESSAGE_CODE.find(it.message)?.groupValues?.get(1) }
             .toSet()
 

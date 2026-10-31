@@ -69,8 +69,8 @@ object AdlMessages {
             "VDLM" to "description details missing for language(s) $1 declared in language section",
             // not in Eiffel original: descriptive texts
             "VTTE" to "term $1 has empty text in language $2",
-            "VDTE" to "$1 is empty in original language $2; only allowed in archetypes with major version 0 (this archetype's version is $3)",
-            "WDTE" to "$1 is empty in translation $2, but not in original language $3",
+            "VDTE" to "$1 is empty in language $2 in non-draft version $3",
+            "WDTE" to "$1 is empty in language $2",
 
             // ---- phase 1: basics ----
             "VARDT" to "archetype id type $1 does not match type $2 in definition section",

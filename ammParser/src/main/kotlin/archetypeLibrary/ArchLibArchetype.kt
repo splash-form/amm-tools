@@ -14,6 +14,7 @@ import org.splashform.amm2Validator.AmmPhase2Validator
 import org.splashform.amm2Flattener.ArchetypeFlattener
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.bmmModel.metaModel.model.BmmModel
+import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.logger.CompileStatusReporter
 import java.time.Instant
@@ -329,13 +330,11 @@ abstract class ArchLibArchetype : ArchLibItem() {
      * Log all accumulated errors and warnings to the console (via [Logger]), headed by a line
      * identifying this archetype. Does nothing if there are none.
      */
-    fun logErrors() {
-        if (errors.hasStatuses()) {
-            val header = "========== ${id.physicalId}: ${compilationState.displayName} " +
-                "(${errors.errorCount} error(s), ${errors.warningCount} warning(s)) =========="
-            if (errors.hasErrors()) Logger.error { header } else Logger.warn { header }
-            errors.logAll()
-        }
+    fun logErrors(level: LogLevel) {
+        val header = "========== ${id.physicalId}: ${compilationState.displayName} " +
+            "(${errors.errorCount} error(s), ${errors.warningCount} warning(s)) =========="
+
+        errors.logAll(level, header)
     }
 
     // ---------------- Compilation (state machine actions) ----------------

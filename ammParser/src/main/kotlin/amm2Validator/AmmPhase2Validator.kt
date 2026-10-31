@@ -144,7 +144,7 @@ object AmmPhase2Validator {
             // ----------------------------------------------------------------------------------
             val flatAncAtStart = coInFlatAnc
             when {
-                // C_ARCHETYPE_ROOT specialises (i.e. fills) an ARCHETYPE_SLOT
+                // CArchetypeRoot specialises (i.e. fills) an ArchetypeSlot
                 coChildDiff is CArchetypeRoot && flatAncAtStart is ArchetypeSlot -> {
                     if (flatParentSlotFillersIndex.containsKey(flatAncAtStart.path)) {
                         when {
@@ -164,13 +164,13 @@ object AmmPhase2Validator {
                         ctx.addError("compiler_unexpected_error", "${this::class.simpleName}.specialisedNodeValidate location 3; descriptor does not have slot match list")
                 }
 
-                // ARCHETYPE_SLOT redefines ARCHETYPE_SLOT
+                // ArchetypeSlot redefines ArchetypeSlot - nodeId must be identical
                 coChildDiff is ArchetypeSlot && flatAncAtStart is ArchetypeSlot -> {
                     if (coChildDiff.nodeId != flatAncAtStart.nodeId)
                         ctx.addError("VDSSID", coChildDiff.nodeId, coChildPath, flatAncAtStart.nodeId)
                 }
 
-                // C_ARCHETYPE_ROOT redefines C_ARCHETYPE_ROOT
+                // CArchetypeRoot redefines CArchetypeRoot
                 coChildDiff is CArchetypeRoot && flatAncAtStart is CArchetypeRoot -> {
                     val matchedChild = ctx.library.archetypeMatchingRef(coChildDiff.archetypeRef)
                     if (matchedChild != null) {
@@ -185,7 +185,7 @@ object AmmPhase2Validator {
                         ctx.addError("VARXRA", coChildPath, coChildDiff.archetypeRef)
                 }
 
-                // where C_COMPLEX_OBJECT redefines a C_COMPLEX_OBJECT_PROXY: if the child is a
+                // where CComplexObject redefines a CComplexObjectProxy: if the child is a
                 // redefine of a use_node (internal ref), then we have to do the comparison to the
                 // use_node target - so we re-assign coInFlatAnc to point to the target structure;
                 // unless they both are use_nodes, in which case leave them as is
@@ -196,7 +196,7 @@ object AmmPhase2Validator {
                         ctx.addError("VSUNT", coChildPath, coChildDiff::class.simpleName, coFlatAncPath, flatAncAtStart::class.simpleName)
                 }
 
-                // a C_COMPLEX_OBJECT with any_allowed = True can be redefined into anything
+                // a CComplexObject with any_allowed = True can be redefined into anything
                 // (basic conformance - RM type, occurrences - checked below)
                 flatAncAtStart is CComplexObject && flatAncAtStart.anyAllowed -> {}
 

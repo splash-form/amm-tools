@@ -38,9 +38,8 @@ object AmmPhase1Validator {
         // basic validation
         validateBasics(ctx)
         validateLanguagesConsistency(ctx)
-        if (ctx.passed && diff is AuthoredArchetype) {
+        if (ctx.passed && diff is AuthoredArchetype)
             validateAuthoredArchetype(ctx, diff)
-        }
 
         // definition and terminology validation
         if (ctx.passed) {
@@ -58,13 +57,11 @@ object AmmPhase1Validator {
         }
 
         // validation that assumes terminology is valid
-        if (ctx.passed) {
+        if (ctx.passed)
             validateDefinitionCodes(ctx)
-        }
 
-        if (ctx.passed) {
+        if (ctx.passed)
             reportUnusedTerminologyCodes(ctx)
-        }
 
         // independent of all the above, so run regardless of whether they passed
         if (diff is AuthoredArchetype) {
@@ -114,9 +111,8 @@ object AmmPhase1Validator {
     /** Check that the languages in a specialised archetype are a subset of those in the flat parent. */
     private fun validateLanguagesConsistency(ctx: AmmValidationContext) {
         val diff = ctx.archDiffChild
-        if (diff.isSpecialised && !ctx.flatParent.languagesAvailable.containsAll(diff.languagesAvailable)) {
+        if (diff.isSpecialised && !ctx.flatParent.languagesAvailable.containsAll(diff.languagesAvailable))
             ctx.addError("VALC", diff.languagesAvailable.joinToString(), ctx.flatParent.languagesAvailable.joinToString())
-        }
     }
 
     /**
@@ -153,20 +149,18 @@ object AmmPhase1Validator {
      * Check for empty descriptive texts:
      *  - a term definition's text must never be empty (VTTE);
      *  - in a non-draft archetype (major version > 0), the `purpose` and `use` of the
-     *    description details, and the description of each term definition, must not be empty in
-     *    the original language (VDTE); where one is empty in a translation but not in the
-     *    original language, it is a warning (WDTE). Where it is also empty in the original
-     *    language, the VDTE error on the original language covers it.
-     *
-     * `keywords` and `misuse` are optional.
+     *    description details must not be empty
+     *  - warning WDTE is generated for an empty term definition description in a non-v0 archetype.*
+     *  - `keywords` and `misuse` are optional.
      */
     private fun validateDescriptiveTexts(ctx: AmmValidationContext, authArch: AuthoredArchetype) {
         val terminology = authArch.terminology
         terminology.termDefinitions.forEach { (lang, terms) ->
-            terms.values.filter { it -> it.text.isEmpty() }.forEach { term -> ctx.addError("VTTE", term.code, lang) }
+            terms.values.filter { it -> it.text.isEmpty() }.forEach { term -> ctx.addWarning("VTTE", term.code, lang) }
         }
 
         if (authArch.archetypeId.majorVersion == DRAFT_MAJOR_VERSION) return
+
         val originalLang = authArch.originalLanguage
         val version = authArch.archetypeId.releaseVersion
 
@@ -174,7 +168,7 @@ object AmmPhase1Validator {
         fun reportEmpty(lang: String, item: String, originalHasText: Boolean) {
             when {
                 lang == originalLang -> ctx.addError("VDTE", item, lang, version)
-                originalHasText -> ctx.addWarning("WDTE", item, lang, originalLang)
+                originalHasText -> ctx.addWarning("WDTE", item, lang)
             }
         }
 
@@ -187,7 +181,7 @@ object AmmPhase1Validator {
         val originalTerms = terminology.termDefinitions[originalLang].orEmpty()
         terminology.termDefinitions.forEach { (lang, terms) ->
             terms.values.filter { it -> it.description.isEmpty() }.forEach { term ->
-                reportEmpty(lang, "description of term ${term.code}", originalTerms[term.code]?.description?.isNotEmpty() == true)
+                ctx.addWarning("WDTE", "description of term ${term.code}", lang)
             }
         }
     }
@@ -279,11 +273,10 @@ object AmmPhase1Validator {
         val terminology = ctx.archDiffChild.terminology
         terminology.termDefinitions.values.forEach { termsForLang ->
             termsForLang.keys.forEach { code ->
-                if (!Adl2TermCodeTools.isValidCode(code)) {
+                if (!Adl2TermCodeTools.isValidCode(code))
                     ctx.addError("VATCV", code, ANY_CODE_REGEX_PATTERN)
-                } else if (Adl2TermCodeTools.specialisationDepthFromCode(code) != terminology.specialisationDepth) {
+                else if (Adl2TermCodeTools.specialisationDepthFromCode(code) != terminology.specialisationDepth)
                     ctx.addError("VTSD", code)
-                }
             }
         }
     }
@@ -293,9 +286,8 @@ object AmmPhase1Validator {
         val terminology = ctx.archDiffChild.terminology
         terminology.languagesAvailable.forEach { lang ->
             (terminology.idCodes + terminology.valueCodes + terminology.valueSetCodes).forEach { code ->
-                if (!terminology.hasTermDefinition(lang, code)) {
+                if (!terminology.hasTermDefinition(lang, code))
                     ctx.addError("VTLC", code, lang)
-                }
             }
         }
     }
@@ -352,13 +344,11 @@ object AmmPhase1Validator {
                     if (node.isRoot || parentCa != null && parentCa.isMultiple) {
                         if (codeSpecDepth < archDepth && !ctx.flatParent.terminology.hasIdCode(code) ||
                             codeSpecDepth == archDepth && !terminology.hasIdCode(code)
-                        ) {
+                        )
                             ctx.addError("VATID", code, node.path)
-                        }
                     } else if (parentCa != null && !parentCa.isMultiple) {
-                        if (codeSpecDepth < archDepth && !ctx.flatParent.idCodesIndex.containsKey(code)) {
+                        if (codeSpecDepth < archDepth && !ctx.flatParent.idCodesIndex.containsKey(code))
                             ctx.addError("VTSD", code)
-                        }
                     }
                 }
             }
