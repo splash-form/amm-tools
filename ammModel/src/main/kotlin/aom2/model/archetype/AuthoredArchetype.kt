@@ -1,10 +1,9 @@
 package org.splashform.aom2.model.archetype
 
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.resource.AuthoredResource
+import org.splashform.resource.ResourceAnnotations
 import org.splashform.resource.ResourceDescription
 import org.splashform.resource.TranslationDetails
 
@@ -106,7 +105,7 @@ open class AuthoredArchetype protected constructor(
 
     override val translations: MutableMap<String, TranslationDetails> = mutableMapOf()
 
-    override var annotations: JsonElement? = null
+    override var annotations: ResourceAnnotations? = null
 
     override val originalLanguage: String
         get() = terminology.originalLanguage
@@ -132,8 +131,7 @@ open class AuthoredArchetype protected constructor(
         target.buildUid = buildUid
         target.description = description.deepCopy()
         translations.forEach { (lang, translation) -> target.translations[lang] = translation.deepCopy() }
-        // JSON elements are immutable, so can be shared with the copy
-        target.annotations = annotations
+        target.annotations = annotations?.deepCopy()
         target.otherMetadata.putAll(otherMetadata)
         target.isControlled = isControlled
     }
@@ -160,24 +158,6 @@ open class AuthoredArchetype protected constructor(
             description = diff.description.deepCopy()
         }
     }
-
-    /**
-     * Merge the annotations of [other], if any, into this archetype's: for each language and
-     * path, annotation items of [other] replace any with the same key here, and others are
-     * added. Since [annotations] is unmodelled JSON (see [AuthoredResource]), this is done as a
-     * recursive merge of JSON objects, in which [other]'s values win.
-     */
-    fun mergeAnnotationsFrom(other: AuthoredResource) {
-        val otherAnnotations = other.annotations ?: return
-        annotations = annotations?.let { it -> mergeJson(it, otherAnnotations) } ?: otherAnnotations
-    }
-
-    private fun mergeJson(base: JsonElement, overlay: JsonElement): JsonElement =
-        if (base is JsonObject && overlay is JsonObject) {
-            JsonObject(base + overlay.mapValues { (key, value) -> base[key]?.let { it -> mergeJson(it, value) } ?: value })
-        } else {
-            overlay
-        }
 
     // ---------------- Modification ----------------
 

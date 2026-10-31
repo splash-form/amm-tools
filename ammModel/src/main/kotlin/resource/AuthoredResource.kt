@@ -1,7 +1,5 @@
 package org.splashform.resource
 
-import kotlinx.serialization.json.JsonElement
-
 /**
  * Abstract informational resource/artefact created by a (usually) human author: original
  * language, translation meta-data, a description, and annotations.
@@ -11,11 +9,6 @@ import kotlinx.serialization.json.JsonElement
  * *both* `ARCHETYPE` and `AUTHORED_RESOURCE` (Eiffel supports multiple inheritance); Kotlin
  * doesn't, so [org.splashform.aom2.model.archetype.AuthoredArchetype] extends `Archetype` (as it
  * already did) and separately implements this interface.
- *
- * [annotations] is kept as opaque, unmodeled JSON (matching the ADL2 shredder's own treatment of
- * the `annotations`/`rm_overlay` sections) rather than a structured conversion of the Eiffel
- * `RESOURCE_ANNOTATIONS` (path-keyed free-form annotations) — deferred until there's a concrete
- * need for path-based annotation lookups.
  *
  * Not converted: `uid`/`buildUid` (simplified elsewhere in this project to plain strings living
  * directly on `AuthoredArchetype`, not part of this interface); `revisionHistory`/`isControlled`
@@ -28,16 +21,42 @@ interface AuthoredResource : LinguisticResource {
 
     var description: ResourceDescription
 
-    /** Opaque, unmodeled annotations content (see class doc) — raw JSON, not yet a structured model. */
-    var annotations: JsonElement?
+    /**
+     * Annotations, keyed by language. Annotations may be present for only one or some languages;
+     * if they are present for more than one, the structures must match.
+     */
+    var annotations: ResourceAnnotations?
+
+    // ---------------- Access ----------------
 
     override val languagesAvailable: Set<String>
         get() = setOf(originalLanguage) + translations.keys
 
-    fun hasTranslations(): Boolean = translations.isNotEmpty()
-
     /** Translation details for [language], or null if there is none. */
     fun translationForLanguage(language: String): TranslationDetails? = translations[language]
 
+    /** Annotations for [lang] at [path], or null if there are none. */
+    fun annotationsAtPath(lang: String, path: String): Map<String, String>? = annotations?.annotationsAtPathInLang(lang, path)
+
+    // ---------------- Status Report ----------------
+
+    fun hasTranslations(): Boolean = translations.isNotEmpty()
+
     fun hasAnnotations(): Boolean = annotations != null
+
+    /** True if [path] is found in [annotations] for [lang]. */
+    fun hasAnnotationsAtPath(lang: String, path: String): Boolean = annotations?.hasAnnotationAtPath(lang, path) == true
+
+    // ---------------- Modification ----------------
+
+    /** Merge [values] into the annotations for [lang] at [path], replacing any with the same key. */
+    fun mergeAnnotations(lang: String, path: String, values: Map<String, String>) {
+        (annotations ?: ResourceAnnotations().also { it -> annotations = it }).mergeAnnotationItems(lang, path, values)
+    }
+
+    /** Merge the annotations, if any, of [other] into these. */
+    fun mergeAnnotationsFromResource(other: AuthoredResource) {
+        val otherAnnotations = other.annotations ?: return
+        annotations?.merge(otherAnnotations) ?: run { annotations = otherAnnotations.deepCopy() }
+    }
 }

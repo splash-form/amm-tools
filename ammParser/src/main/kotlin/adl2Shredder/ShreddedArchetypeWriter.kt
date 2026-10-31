@@ -31,7 +31,7 @@ object ShreddedArchetypeWriter {
         archetype.language?.let { it -> writeJson(it, File(archetypeDir, "language.json")) }
         archetype.description?.let { it -> writeDescription(it, archetypeDir) }
         archetype.terminology?.let { it -> writeTerminology(it, archetypeDir) }
-        archetype.annotations?.let { it -> writeJson(it, File(archetypeDir, "annotations.json")) }
+        archetype.annotations?.let { it -> writeAnnotations(it, archetypeDir) }
         archetype.rmOverlay?.let { it -> writeJson(it, File(archetypeDir, "rm_overlay.json")) }
         archetype.componentTerminologies?.let { it ->
             writeJson(it, File(archetypeDir, "component_terminologies.json"))
@@ -88,12 +88,29 @@ object ShreddedArchetypeWriter {
         }
     }
 
+    /**
+     * `documentation` is split one file per language, as `annotations/documentation/<lang>.json`,
+     * each holding that language's annotations keyed by path. Any other top-level key (none is
+     * defined in ADL2 so far) falls through to its own generic `annotations/<key>.json`.
+     */
+    private fun writeAnnotations(annotations: JsonElement, archetypeDir: File) {
+        val obj = annotations.jsonObject
+        obj[DOCUMENTATION_KEY]?.jsonObject?.forEach { (lang, value) ->
+            writeJson(value, File(archetypeDir, "annotations/documentation/$lang.json"))
+        }
+
+        obj.forEach { (key, value) ->
+            if (key != DOCUMENTATION_KEY) writeJson(value, File(archetypeDir, "annotations/$key.json"))
+        }
+    }
+
     private fun writeJson(content: JsonElement, file: File) {
         file.parentFile.mkdirs()
         file.writeText(json.encodeToString(content))
     }
 
     private const val DETAILS_KEY: String = "details"
+    private const val DOCUMENTATION_KEY: String = "documentation"
     private const val TERM_DEFINITIONS_KEY: String = "term_definitions"
     private const val TERM_BINDINGS_KEY: String = "term_bindings"
     private const val VALUE_SETS_KEY: String = "value_sets"

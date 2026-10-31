@@ -11,6 +11,7 @@ import org.splashform.aom2.common.AdlMessages
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.elParser.cadlReader.Cadl2Reader
 import org.splashform.grammarUtils.logger.CompileStatusReporter
+import org.splashform.resource.ResourceAnnotations
 import org.splashform.resource.ResourceDescriptionItem
 import java.io.File
 
@@ -61,7 +62,7 @@ class ArchetypeMaterializer(metatype: String, path: String) {
         val descriptionDir = File(archetypeDir, DESCRIPTION_DIR)
         val descriptionDto = readSection(statusReporter, "$DESCRIPTION_DIR/description.json") { it -> decode<DescriptionDto>(it) }
         val descriptionDetails = readDescriptionDetails(statusReporter, descriptionDir)
-        val annotations = readSection(statusReporter, ANNOTATIONS_FILE) { it -> if (it.isFile) readJsonElement(it) else null }
+        val annotations = readAnnotations(statusReporter)
         val definition = parseDefinition(statusReporter, bmmModel)
 
         val termDefinitions = readSection(statusReporter, "$TERMINOLOGY_DIR/term_definitions") { it -> readTermDefinitions(it) }
@@ -154,6 +155,25 @@ class ArchetypeMaterializer(metatype: String, path: String) {
             ?.toMap()
             ?: emptyMap()
 
+    /**
+     * Each `annotations/documentation/<lang>.json` (annotations keyed by path) is read separately,
+     * as for [readDescriptionDetails]. The result is null if there are no annotations.
+     */
+    private fun readAnnotations(statusReporter: CompileStatusReporter): ResourceAnnotations? {
+        val docFiles = File(archetypeDir, ANNOTATIONS_DOCUMENTATION_DIR).takeIf { it.isDirectory }?.listFiles()
+            ?.filter { it -> it.extension == "json" }
+            ?.sortedBy { it -> it.name }
+            ?.takeIf { it -> it.isNotEmpty() }
+            ?: return null
+        return ResourceAnnotations().also { annotations ->
+            docFiles.forEach { file ->
+                readSection(statusReporter, "$ANNOTATIONS_DOCUMENTATION_DIR/${file.name}") { it ->
+                    annotations.addAnnotationTable(decode<Map<String, Map<String, String>>>(it), file.nameWithoutExtension)
+                }
+            }
+        }
+    }
+
     private fun readTermDefinitions(termDefinitionsDir: File): Map<String, Map<String, TermDto>> =
         termDefinitionsDir.takeIf { it.isDirectory }?.listFiles()
             ?.filter { it -> it.extension == "json" }
@@ -172,7 +192,7 @@ class ArchetypeMaterializer(metatype: String, path: String) {
     companion object {
         const val METADATA_FILE: String = "metadata.json"
         const val LANGUAGE_FILE: String = "language.json"
-        const val ANNOTATIONS_FILE: String = "annotations.json"
+        const val ANNOTATIONS_DOCUMENTATION_DIR: String = "annotations/documentation"
         const val DESCRIPTION_DIR: String = "description"
         const val TERMINOLOGY_DIR: String = "terminology"
         const val DEFINITION_FILE: String = "model/definition.cdl"

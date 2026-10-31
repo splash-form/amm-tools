@@ -16,7 +16,9 @@ import kotlin.test.assertTrue
  * repository, hard-wired at `~/Splash/splashlang/splash-archetypes`), whose archetypes constrain
  * the `test` component of the openEHR BMM, and compares each archetype's result with its
  * expected result: the `regression` tag in `other_details` of its `description/description.json`,
- * which is either `PASS` or the code of the (first) error it is expected to produce.
+ * which is either `PASS` or the code of the (first) error it is expected to produce. An expected
+ * code matches any error code it is a prefix of, since tags are often the general form of a code
+ * that has numbered variants (e.g. `VRANP` for `VRANP1`/`VRANP2`).
  *
  * The expected codes come from the Eiffel ADL Workbench, and won't all line up with this
  * compiler (some checks are made at different points, and some aren't converted yet), so this reports
@@ -86,7 +88,7 @@ class SplashRegressionTest {
                     expected == PASS && state == CompilationState.VALIDATED -> OutcomeKind.PASSED_AS_EXPECTED
                     expected == PASS -> OutcomeKind.UNEXPECTED_FAILURE
                     state == CompilationState.VALIDATED -> OutcomeKind.UNEXPECTED_PASS
-                    expected in errorCodes || expected == FAIL -> OutcomeKind.FAILED_AS_EXPECTED
+                    errorCodes.any { it -> it.startsWith(expected) } || expected == FAIL -> OutcomeKind.FAILED_AS_EXPECTED
                     else -> OutcomeKind.FAILED_DIFFERENTLY
                 }
             }
@@ -137,6 +139,6 @@ class SplashRegressionTest {
         private val MESSAGE_CODE: Regex = Regex("""\[(\w+)]$""")
 
         /** Minimum number of archetypes that must compile as expected; raise as the compiler catches up. */
-        private const val MIN_AS_EXPECTED: Int = 160
+        private const val MIN_AS_EXPECTED: Int = 200
     }
 }

@@ -66,6 +66,8 @@ object AdlMessages {
             "VOLT" to "original language $1 not defined in terminology",
             "VOTM" to "translations for $1 defined in the description / translations section but missing in the term_definition section",
             // not in Eiffel original: shredded form keeps description details per language file
+            "VRANP1" to "annotation in language $1 has invalid archetype path $2",
+            "VRANP2" to "annotation in language $1 has invalid reference model path $2",
             "VDLM" to "description details missing for language(s) $1 declared in language section",
             // not in Eiffel original: descriptive texts
             "VTTE" to "term $1 has empty text in language $2",

@@ -63,8 +63,10 @@ class ArchetypeShredderTest {
         val termBindingsOpenehr = readJsonObject(File(archetypeDir, "terminology/term_bindings/openehr.json"))
         assertEquals("http://openehr.org/id/433", termBindingsOpenehr["at1"]?.jsonPrimitive?.content)
 
-        val annotations = readJsonObject(File(archetypeDir, "annotations.json"))
-        assertTrue(annotations.containsKey("documentation"))
+        val annotationsEn = readJsonObject(File(archetypeDir, "annotations/documentation/en.json"))
+        assertEquals(listOf("/context/start_time", "/context/location", "/context/health_care_facility/name"), annotationsEn.keys.toList())
+        assertEquals("consultation start time", annotationsEn["/context/start_time"]?.jsonObject?.get("local_name")?.jsonPrimitive?.content)
+        assertFalse(File(archetypeDir, "annotations.json").exists())
     }
 
     private fun readJsonObject(file: File) = Json.parseToJsonElement(file.readText()).jsonObject

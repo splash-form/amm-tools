@@ -23,8 +23,6 @@ import org.splashform.ammUtils.objectGraph.OgPath
  *    and description details present for every declared language (VDLM, new). The remaining
  *    structural checks of that validator are subsumed by materialisation.
  *  - [validateDescriptiveTexts] (new) checks for empty descriptive texts (VTTE, VDTE, WDTE).
- *  - `validate_annotations` (VRANP1/VRANP2, annotation paths) is not converted: annotations are
- *    still held as opaque JSON (see `AuthoredResource.annotations`).
  *  - In [validateTerminologyBindings], the check of binding targets against a terminology
  *    service (VETDF/WETDF) is not converted, since no terminology service exists here.
  */
@@ -60,6 +58,10 @@ object AmmPhase1Validator {
         if (ctx.passed)
             validateDefinitionCodes(ctx)
 
+        // annotations
+        if (ctx.passed && diff is AuthoredArchetype)
+            validateAnnotations(ctx, diff)
+
         if (ctx.passed)
             reportUnusedTerminologyCodes(ctx)
 
@@ -77,6 +79,27 @@ object AmmPhase1Validator {
 
     /** Major version of archetypes that are still in draft. */
     private const val DRAFT_MAJOR_VERSION: String = "0"
+
+    /**
+     * Check that each annotation path is valid: an archetype path (one containing at least one
+     * node id) must exist in the archetype or its flat parent (VRANP1); any other path is a pure
+     * reference model path, which must exist in the reference model from the root type (VRANP2).
+     * Converted from the Eiffel `AUTHORED_ARCHETYPE_VALIDATOR.validate_annotations`, which also
+     * notes (as a FIXME) the unimplemented check that annotations in different languages have the
+     * same structure.
+     */
+    private fun validateAnnotations(ctx: AmmValidationContext, diff: AuthoredArchetype) {
+        diff.annotations?.documentation?.forEach { (lang, pathTable) ->
+            pathTable.keys.forEach { annPath ->
+                if (ArchetypePathAnalyser.makeFromString(annPath).isArchetypePath) {
+                    if (!(diff.hasPath(annPath) || ctx.archFlatParent?.hasPath(annPath) == true))
+                        ctx.addError("VRANP1", lang, annPath)
+                } else if (!ctx.refModel.hasPropertyPath(diff.definition.rmTypeName, annPath)) {
+                    ctx.addError("VRANP2", lang, annPath)
+                }
+            }
+        }
+    }
 
     /** Are basic features of the archetype structurally intact and correct? */
     private fun validateBasics(ctx: AmmValidationContext) {

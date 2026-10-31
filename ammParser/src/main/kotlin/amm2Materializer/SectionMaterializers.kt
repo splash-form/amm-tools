@@ -1,6 +1,5 @@
 package org.splashform.amm2Materializer
 
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -10,6 +9,7 @@ import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.terminology.ArchetypeTerm
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.aom2.model.terminology.ValueSet
+import org.splashform.resource.ResourceAnnotations
 import org.splashform.resource.ResourceDescription
 import org.splashform.resource.ResourceDescriptionItem
 import org.splashform.resource.TranslationDetails
@@ -110,7 +110,7 @@ fun materializeAuthoredArchetype(
     language: LanguageDto,
     description: ResourceDescription,
     terminology: ArchetypeTerminology,
-    annotations: JsonElement?
+    annotations: ResourceAnnotations?
 ): AuthoredArchetype {
     val archetypeId = ArchetypeHrid.makeFromString(requireNotNull(metadata["id"]?.jsonPrimitive?.content) { "metadata.json missing 'id'" })
     val adlVersion = requireNotNull(metadata["adl_version"]?.jsonPrimitive?.content) { "metadata.json missing 'adl_version'" }

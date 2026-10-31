@@ -85,7 +85,7 @@ In the original code, the amm2Flattener is invoked in a lazy fashion by a call t
 
 ### Annotations
 
-Annotations can have multiple subsections. When we implement them, they will need a strategy like for description, i.e. an annotations/ directory then documentation/ with language-based files, but also (future) other subdirectories that are not necessarily language-based.
+Annotations can have multiple subsections. When we implement them, they will need a strategy like for description, i.e. an annotations/ directory then documentation/ with language-based files.
 
 ### Error handling
 

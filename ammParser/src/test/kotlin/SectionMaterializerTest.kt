@@ -1,4 +1,3 @@
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -13,6 +12,7 @@ import org.splashform.amm2Materializer.materializeTerminology
 import org.splashform.amm2Materializer.toResourceDescription
 import org.splashform.amm2Materializer.toResourceDescriptionItem
 import org.splashform.adl2Shredder.ArchetypeShredder
+import org.splashform.resource.ResourceAnnotations
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -64,8 +64,9 @@ class SectionMaterializerTest {
         assertEquals("Prescription", terminology.termDefinition("en", "id1").text)
         assertEquals("http://openehr.org/id/433", terminology.termBinding("openehr", "at1"))
 
-        val annotations: JsonElement = MATERIALIZER_JSON.parseToJsonElement(File(archetypeDir, "annotations.json").readText())
-        assertTrue(annotations.jsonObject.containsKey("documentation"))
+        val annotations = ResourceAnnotations().also { it ->
+            it.addAnnotationTable(decode<Map<String, Map<String, String>>>(File(archetypeDir, "annotations/documentation/en.json")), "en")
+        }
 
         val metadata = MATERIALIZER_JSON.parseToJsonElement(File(archetypeDir, "metadata.json").readText()).jsonObject
 
@@ -79,6 +80,7 @@ class SectionMaterializerTest {
         assertEquals("published", archetype.description.lifecycleState)
         assertEquals("Prescription", archetype.terminology.termDefinition("en", "id1").text)
         assertTrue(archetype.hasAnnotations())
+        assertEquals(mapOf("test" to "XXXX", "local_name" to "consultation start time"), archetype.annotationsAtPath("en", "/context/start_time"))
     }
 
     private inline fun <reified T> decode(file: File): T = MATERIALIZER_JSON.decodeFromString(file.readText())

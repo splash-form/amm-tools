@@ -44,6 +44,9 @@ class ArchetypeMaterializerTest {
         assertEquals("openEHR-EHR-COMPOSITION.annotations_rm_path.v1.0.0", archetype.archetypeId.physicalId)
         assertEquals("Prescription", archetype.terminology.termDefinition("en", "id1").text)
         assertTrue(archetype.hasAnnotations())
+        assertEquals(setOf("en"), archetype.annotations?.documentation?.keys?.toSet())
+        assertEquals(listOf("/context/start_time", "/context/location", "/context/health_care_facility/name"), archetype.annotations?.paths?.toList())
+        assertEquals("consultation start time", archetype.annotationsAtPath("en", "/context/start_time")?.get("local_name"))
 
         val composition = archetype.definition
         assertEquals("COMPOSITION", composition.rmTypeName)

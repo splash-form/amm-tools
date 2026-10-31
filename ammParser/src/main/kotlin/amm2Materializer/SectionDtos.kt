@@ -13,9 +13,10 @@ import kotlinx.serialization.Serializable
  * those same factories, so construction-time validation still runs.
  *
  * Deliberately not covered here: `metadata.json` (an open-ended key set — known keys plus
- * arbitrary `other_metadata`, better handled as a plain `JsonObject` than a fixed DTO) and
- * `annotations.json`/`rm_overlay.json`/`component_terminologies.json` (kept as opaque
- * `JsonElement`, see [org.splashform.resource.AuthoredResource.annotations]'s doc).
+ * arbitrary `other_metadata`, better handled as a plain `JsonObject` than a fixed DTO);
+ * `annotations/documentation/<lang>.json` (a plain path-keyed map of string maps, decoded
+ * directly into [org.splashform.resource.ResourceAnnotations]); and
+ * `rm_overlay.json`/`component_terminologies.json` (not materialized).
  *
  * List-valued attributes are always JSON arrays in the shredded form, even when the ODIN source
  * gave a single value (see [org.splashform.adl2Shredder.ShreddedValueTypes]).

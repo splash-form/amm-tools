@@ -95,7 +95,7 @@ class ArchetypeFlattener private constructor(
 
         // any parts that rely on paths have to be done after definition flattening: annotations
         if (archDiffChild is AuthoredArchetype) {
-            archFlatOut.mergeAnnotationsFrom(archDiffChild)
+            archFlatOut.mergeAnnotationsFromResource(archDiffChild)
         }
 
         archFlatOut.isValid = true
