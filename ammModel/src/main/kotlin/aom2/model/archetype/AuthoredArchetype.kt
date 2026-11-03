@@ -14,7 +14,8 @@ import org.splashform.resource.TranslationDetails
  *
  * Trimmed from the Eiffel `AUTHORED_ARCHETYPE` (311 lines): the real `uid`/`build_uid`
  * (`HIER_OBJECT_ID`, an RM identifier type) are simplified to plain strings here.
- * `make_from_other` (only used for templates) is not converted.
+ * `make_from_other` (only used for templates) is [Template.makeFromOther] and
+ * [OperationalTemplate.makeFromOther].
  *
  * The Eiffel original inherits *both* `ARCHETYPE` and `AUTHORED_RESOURCE` (Eiffel supports
  * multiple inheritance) and "undefines" `ARCHETYPE`'s `original_language`/`languages_available`
@@ -48,10 +49,8 @@ open class AuthoredArchetype protected constructor(
             definition: CComplexObject,
             terminology: ArchetypeTerminology
         ): AuthoredArchetype =
-            AuthoredArchetype(archetypeId, definition, terminology, adlVersion, rmRelease).also {
-                it.uid = uid
-                it.buildUid = buildUid
-                it.description = description
+            AuthoredArchetype(archetypeId, definition, terminology, adlVersion, rmRelease).also { it ->
+                it.initialiseAuthored(uid, buildUid, description)
             }
 
         /** Make a new differential-form archetype. */
@@ -117,6 +116,13 @@ open class AuthoredArchetype protected constructor(
     val otherMetadata: MutableMap<String, String> = mutableMapOf()
 
     var isControlled: Boolean = false
+
+    /** Set the authoring items supplied to the `make` functions of this class and its descendants. */
+    protected fun initialiseAuthored(uid: String?, buildUid: String?, description: ResourceDescription) {
+        this.uid = uid
+        this.buildUid = buildUid
+        this.description = description
+    }
 
     // ---------------- Duplication ----------------
 

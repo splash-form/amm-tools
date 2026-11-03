@@ -4,7 +4,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.AuthoredArchetype
+import org.splashform.aom2.model.archetype.Template
+import org.splashform.aom2.model.archetype.TemplateOverlay
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.terminology.ArchetypeTerm
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
@@ -99,11 +102,12 @@ fun materializeTerminology(
  * sections, `metadata.json`'s keys aren't a fixed shape (see [SectionDtos]'s class doc) — a known
  * subset map onto [AuthoredArchetype]'s own fields, and everything else is free-form
  * `other_metadata`, copied across verbatim via [AuthoredArchetype.putOtherMetadataValue]/
- * [AuthoredArchetype.putOtherMetadataFlag].
+ * [AuthoredArchetype.putOtherMetadataFlag]. The result is a [Template] if the `artefact_type`
+ * is `template`.
  *
- * `model/definition.cdl` isn't parsed yet, so [terminology]'s own concept code stands in for the
- * definition's root node (same placeholder [CComplexObject] construction [AuthoredArchetype]'s
- * own `makeEmptyDifferential` uses).
+ * The definition is a placeholder root node made from [terminology]'s own concept code (same
+ * construction as [AuthoredArchetype]'s own `makeEmptyDifferential` uses), to be replaced by the
+ * caller with the definition parsed from `model/definition.cdl`.
  */
 fun materializeAuthoredArchetype(
     metadata: JsonObject,
@@ -116,17 +120,15 @@ fun materializeAuthoredArchetype(
     val adlVersion = requireNotNull(metadata["adl_version"]?.jsonPrimitive?.content) { "metadata.json missing 'adl_version'" }
     val rmRelease = requireNotNull(metadata["rm_release"]?.jsonPrimitive?.content) { "metadata.json missing 'rm_release'" }
     val definition = CComplexObject(archetypeId.rmClass, terminology.conceptCode)
+    val uid = metadata["uid"]?.jsonPrimitive?.content
+    val buildUid = metadata["build_uid"]?.jsonPrimitive?.content
 
-    val archetype = AuthoredArchetype.make(
-        adlVersion = adlVersion,
-        rmRelease = rmRelease,
-        archetypeId = archetypeId,
-        uid = metadata["uid"]?.jsonPrimitive?.content,
-        buildUid = metadata["build_uid"]?.jsonPrimitive?.content,
-        description = description,
-        definition = definition,
-        terminology = terminology
-    )
+    val archetype = when (metadata[ARTEFACT_TYPE_KEY]?.jsonPrimitive?.content) {
+        AmmDefinitions.ARTEFACT_TYPE_TEMPLATE ->
+            Template.make(adlVersion, rmRelease, archetypeId, uid, buildUid, description, definition, terminology)
+        else ->
+            AuthoredArchetype.make(adlVersion, rmRelease, archetypeId, uid, buildUid, description, definition, terminology)
+    }
     archetype.translations.putAll(language.toTranslations())
     archetype.annotations = annotations
     archetype.parentArchetypeId = metadata["specialise"]?.jsonPrimitive?.content
@@ -141,5 +143,24 @@ fun materializeAuthoredArchetype(
     return archetype
 }
 
+/**
+ * Builds a [TemplateOverlay] from the decoded contents of its `metadata.json`, plus the
+ * already-materialized [terminology]; as for [materializeAuthoredArchetype], the definition is a
+ * placeholder, to be replaced by the caller. An overlay has no authoring meta-data, so any other
+ * `metadata.json` items are ignored.
+ */
+fun materializeTemplateOverlay(metadata: JsonObject, terminology: ArchetypeTerminology): TemplateOverlay {
+    val archetypeId = ArchetypeHrid.makeFromString(requireNotNull(metadata["id"]?.jsonPrimitive?.content) { "metadata.json missing 'id'" })
+    return TemplateOverlay.makeAll(
+        archetypeId = archetypeId,
+        parentArchetypeId = metadata["specialise"]?.jsonPrimitive?.content,
+        definition = CComplexObject(archetypeId.rmClass, terminology.conceptCode),
+        rules = null,
+        terminology = terminology
+    )
+}
+
+private const val ARTEFACT_TYPE_KEY: String = "artefact_type"
+
 private val KNOWN_METADATA_KEYS: Set<String> =
-    setOf("id", "artefact_type", "specialise", "adl_version", "rm_release", "uid", "build_uid", "is_controlled")
+    setOf("id", ARTEFACT_TYPE_KEY, "specialise", "adl_version", "rm_release", "uid", "build_uid", "is_controlled")

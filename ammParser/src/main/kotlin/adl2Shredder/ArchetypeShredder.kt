@@ -7,13 +7,11 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * Shreds a single ADL2 archetype source file into the multi-file shredded form, under
- * `<targetParentDir>/<hridRoot>/v<majorVersion>/`.
+ * Shreds a single ADL2 archetype or template source file into the multi-file shredded form,
+ * under `<targetParentDir>/<hridRoot>/v<majorVersion>/` (see [ShreddedArchetypeWriter]).
  *
- * Only `authoredArchetype` (a plain archetype) is handled — `template`/`templateOverlay`/
- * `operationalTemplate` aren't converted anywhere else in this toolchain yet either (see
- * [aom2.AmmDefinitions]'s class doc), so they're logged and
- * skipped here too, pending a later task.
+ * `authoredArchetype` and `template` (including its `template_overlay`s) are handled;
+ * `operationalTemplate` (`.opt2`) source files aren't, so they're logged and skipped.
  *
  * Per [RepositoryShredder]'s class doc, the shredded form is meant to become the normative source
  * form, so this is deliberately tolerant: any failure (a bad header or archetype id, an archetype
@@ -44,9 +42,8 @@ object ArchetypeShredder {
 
         val adlObject = reader.resultTree
         when {
-            // TODO: expand to handle template, overlay, OPT
-            adlObject?.authoredArchetype() == null ->
-                Logger.warn { "skipping ${sourceFile.path}: not a supported archetype (bad header, or a template/overlay/operational template)" }
+            adlObject == null || adlObject.authoredArchetype() == null && adlObject.template() == null ->
+                Logger.warn { "skipping ${sourceFile.path}: not a supported artefact (bad header, or an operational template or stand-alone template overlay)" }
 
             reader.errors.hasErrors() ->
                 reader.errors.errors().forEach { err ->
@@ -59,6 +56,10 @@ object ArchetypeShredder {
             // a shredded archetype is only usable by the library if its RM is known
             !ArchetypeEnv.hasModelForArchetypeId(requireNotNull(listener.result.archetypeId)) ->
                 Logger.warn { "skipping ${sourceFile.path}: no reference model loaded for archetype id ${listener.result.archetypeId}" }
+
+            // ditto for the overlays of a template
+            listener.result.overlays.any { it -> !ArchetypeEnv.hasModelForArchetypeId(requireNotNull(it.archetypeId)) } ->
+                Logger.warn { "skipping ${sourceFile.path}: no reference model loaded for an overlay archetype id" }
 
             else -> ShreddedArchetypeWriter.write(listener.result, targetParentDir)
         }

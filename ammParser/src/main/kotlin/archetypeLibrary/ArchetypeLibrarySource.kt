@@ -16,7 +16,7 @@ package org.splashform.archetypeLibrary
  *    they exist only to support adding a single new file to an already-populated library (an
  *    incremental-editing scenario out of scope for Task03).
  */
-abstract class ArchetypeLibrarySource : Iterable<ArchLibAuthoredArchetype> {
+abstract class ArchetypeLibrarySource : Iterable<ArchLibArchetype> {
 
     abstract val fullPath: String
 
@@ -30,14 +30,14 @@ abstract class ArchetypeLibrarySource : Iterable<ArchLibAuthoredArchetype> {
     var itemTree: ArchLibArtefactTypeItem = ArchLibArtefactTypeItem(ARCHETYPE_CATEGORY)
         protected set
 
-    /** List of all archetypes found in this directory tree, keyed by physical id. */
-    protected val archPhysIdIndex: MutableMap<String, ArchLibAuthoredArchetype> = mutableMapOf()
+    /** List of all archetypes (including templates and template overlays) found in this directory tree, keyed by physical id. */
+    protected val archPhysIdIndex: MutableMap<String, ArchLibArchetype> = mutableMapOf()
 
     /** Archetype added by the last call to [putArchetypeFromFile]. */
-    var lastAddedArchetype: ArchLibAuthoredArchetype? = null
+    var lastAddedArchetype: ArchLibArchetype? = null
         protected set
 
-    fun archetypeWithId(id: String): ArchLibAuthoredArchetype {
+    fun archetypeWithId(id: String): ArchLibArchetype {
         require(hasArchetypeWithId(id))
         return archPhysIdIndex.getValue(id)
     }
@@ -48,7 +48,7 @@ abstract class ArchetypeLibrarySource : Iterable<ArchLibAuthoredArchetype> {
         itemTree = ArchLibArtefactTypeItem(ARCHETYPE_CATEGORY)
     }
 
-    override fun iterator(): Iterator<ArchLibAuthoredArchetype> = archPhysIdIndex.values.iterator()
+    override fun iterator(): Iterator<ArchLibArchetype> = archPhysIdIndex.values.iterator()
 
     abstract fun isValidPath(path: String): Boolean
     abstract fun isValidDirectory(path: String): Boolean

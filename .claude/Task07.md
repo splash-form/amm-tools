@@ -1,8 +1,26 @@
 # Objective
 
-Initial development of a Builder class for cADL2 constraint language (grammars in grammar-tools :elParser). 
+Further ADL Workbench conversion.
 
-# Detailed Requirement
+## Detailed Requirement
+
+Reports
+
+RM_FLATTENER
+
+ARCHETYPE_COMPARATOR
+
+ADL2 Templates with overlays
+
+TEMPLATE
+
+TEMPLATE_OVERLAY
+
+OPERATIONAL_TEMPLATE
+
+Serialisation
+
+RULES
 
 ## Target locations
 

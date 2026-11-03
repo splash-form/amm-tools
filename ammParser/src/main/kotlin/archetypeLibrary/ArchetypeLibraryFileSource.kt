@@ -2,6 +2,12 @@ package org.splashform.archetypeLibrary
 
 import archetypeLibrary.ArchetypeEnv
 import obsolete.ArchetypeMiniParser
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.splashform.amm2Materializer.ArchetypeMaterializer
+import org.splashform.amm2Materializer.MATERIALIZER_JSON
+import org.splashform.aom2.common.AdlMessages
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.grammarUtils.Logger
 import java.io.File
@@ -86,6 +92,39 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
 
     private val folderStack: MutableList<ArchLibItem> = mutableListOf()
 
+    /**
+     * Create descriptors for the overlays of [template], found in its shredded `overlays/`
+     * directory, and add them to the index. An overlay whose id is already in the index (e.g.
+     * as an overlay of another template) is an error, and is not added.
+     */
+    private fun putOverlays(template: ArchLibTemplate) {
+        template.materializer.overlayDirs().forEach { overlayDir ->
+            val ovlId = ArchetypeHrid.makeFromString(File(overlayDir, ArchetypeMaterializer.ID_FILE).readText().trim())
+            val existing = archPhysIdIndex[ovlId.physicalId]
+            when {
+                !ArchetypeEnv.hasModelForArchetypeId(ovlId) ->
+                    Logger.warn{"no RM model loaded for template overlay id '${ovlId.physicalId}' in ${overlayDir.path}"}
+
+                existing != null ->
+                    Logger.error{AdlMessages.message("duplicate_template_overlay_id_err_msg", ovlId.physicalId, template.id.physicalId,
+                        (existing as? ArchLibTemplateOverlay)?.template?.id?.physicalId ?: "Unknown owning template")}
+
+                else -> {
+                    val ovl = ArchLibTemplateOverlay(overlayDir.path, ovlId, template)
+                    template.addOverlay(ovl)
+                    archPhysIdIndex[ovlId.physicalId] = ovl
+                }
+            }
+        }
+    }
+
+    /** The artefact type in the `metadata.json` of the shredded artefact in [versionDir]; null if it can't be read. */
+    private fun readArtefactType(versionDir: File): String? =
+        runCatching {
+            MATERIALIZER_JSON.parseToJsonElement(File(versionDir, ArchetypeMaterializer.METADATA_FILE).readText())
+                .jsonObject[ARTEFACT_TYPE_KEY]?.jsonPrimitive?.content
+        }.getOrNull()
+
     private fun getShreddedArchetypesInFolder(path: String) {
         val dir = File(path)
         if (!dir.exists()) return
@@ -120,7 +159,10 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
                                     Logger.warn{"duplicate archetype id '$archId' at ${versionDir.path}"}
 
                                 else -> {
-                                    val ara = ArchLibAuthoredArchetype(versionDir.path, this, archId)
+                                    val ara = if (readArtefactType(versionDir) == AmmDefinitions.ARTEFACT_TYPE_TEMPLATE)
+                                        ArchLibTemplate(versionDir.path, this, archId).also { it -> putOverlays(it) }
+                                    else
+                                        ArchLibAuthoredArchetype(versionDir.path, this, archId)
                                     archPhysIdIndex[archId.physicalId] = ara
                                     if (!ara.isSpecialised)
                                         folderNode.putChild(ara)
@@ -142,4 +184,7 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
         folderStack.removeAt(folderStack.size - 1)
     }
 
+    companion object {
+        private const val ARTEFACT_TYPE_KEY: String = "artefact_type"
+    }
 }

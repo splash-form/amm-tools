@@ -5,6 +5,7 @@ import org.splashform.ammUtils.objectGraph.OgPath
 import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.MultiplicityInterval
+import org.splashform.aom2.model.archetype.Template
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
@@ -46,7 +47,11 @@ import org.splashform.bmmModel.metaModel.model.BmmModel
  *    tuples there when the target already had one (only the first then being rebuilt by
  *    `process_tuple_objects`); instead they are held pending in [pendingTuples], and rebuilt in
  *    [processTupleObjects] in place of any comparable tuple.
- *  - Templates (`TEMPLATE`, flattened into an `OPERATIONAL_TEMPLATE`) are not supported.
+ *
+ * As in the Eiffel original, the flat form of a [Template] is a [Template] (made from the flat
+ * parent), and that of a template overlay is an [AuthoredArchetype], like that of its flat
+ * parent; the expansion of a flat template into an operational template is done by
+ * [TemplateFlattener].
  */
 class ArchetypeFlattener private constructor(
     archFlatParent: AuthoredArchetype,
@@ -76,8 +81,12 @@ class ArchetypeFlattener private constructor(
     /** Archetype for which the flat form is being generated. */
     val archDiffChild: Archetype = archDiffChild
 
-    /** Generated flat archetype: logically an overlay of [archDiffChild] on [archFlatParent]. */
-    val archFlatOut: AuthoredArchetype = archFlatParent.deepCopy()
+    /**
+     * Generated flat archetype: logically an overlay of [archDiffChild] on [archFlatParent]; a
+     * [Template] if [archDiffChild] is one.
+     */
+    val archFlatOut: AuthoredArchetype =
+        if (archDiffChild is Template) Template.makeFromOther(archFlatParent) else archFlatParent.deepCopy()
 
     /** Reference model used for flattening. */
     private val refModel: BmmModel = refModel

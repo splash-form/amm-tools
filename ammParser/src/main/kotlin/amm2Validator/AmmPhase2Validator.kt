@@ -58,18 +58,15 @@ object AmmPhase2Validator {
         // reference model validation - needed for all archetypes, top-level and specialised,
         // since specialised archetypes can contain new nodes that need to be validated all the
         // way through to the RM
-        if (ctx.passed) {
+        if (ctx.passed)
             validateReferenceModel(ctx)
-        }
 
-        if (ctx.passed) {
+        if (ctx.passed)
             validateCObjectProxyReferences(ctx)
-        }
 
         // validation requiring valid specialisation ancestor
-        if (ctx.passed && ctx.isSpecialised) {
+        if (ctx.passed && ctx.isSpecialised)
             validateSpecialisedDefinition(ctx, flatParentSlotFillersIndex)
-        }
     }
 
     // ---------------- Implementation ----------------
@@ -78,9 +75,8 @@ object AmmPhase2Validator {
     private fun validateCObjectProxyReferences(ctx: AmmValidationContext) {
         val diff = ctx.archDiffChild
         diff.useNodeIndex.keys.forEach { targetPath ->
-            if (!(diff.definition.hasPath(targetPath) || ctx.isSpecialised && ctx.flatParent.definition.hasPath(targetPath))) {
+            if (!(diff.definition.hasPath(targetPath) || ctx.isSpecialised && ctx.flatParent.definition.hasPath(targetPath)))
                 ctx.addError("VUNP", targetPath)
-            }
         }
     }
 

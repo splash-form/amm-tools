@@ -6,12 +6,13 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import org.splashform.aom2.common.AmmDefinitions
 import java.io.File
 
 /**
  * Writes a [ShreddedArchetype] out as the multi-file shredded form described in Task04, under
- * `<targetParentDir>/<hridRoot>/v<majorVersion>/`.
+ * `<targetParentDir>/<hridRoot>/v<majorVersion>/`. The overlays of a template are written in the
+ * same form (Task06), under the template's own `overlays/` sub-directory, i.e. each in
+ * `<template dir>/overlays/<overlay hridRoot>/v<majorVersion>/`.
  */
 object ShreddedArchetypeWriter {
 
@@ -36,13 +37,14 @@ object ShreddedArchetypeWriter {
         archetype.componentTerminologies?.let { it ->
             writeJson(it, File(archetypeDir, "component_terminologies.json"))
         }
+        archetype.overlays.forEach { overlay -> write(overlay, File(archetypeDir, OVERLAYS_DIR)) }
     }
 
     private fun writeMetadata(archetype: ShreddedArchetype, archetypeDir: File) {
         val id = requireNotNull(archetype.archetypeId)
         val obj = buildJsonObject {
             put("id", JsonPrimitive(id.physicalId))
-            put("artefact_type", JsonPrimitive(AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE))
+            put(ARTEFACT_TYPE_KEY, JsonPrimitive(archetype.artefactType))
             archetype.specialise?.let { it -> put("specialise", JsonPrimitive(it)) }
             archetype.metadata.forEach { (key, value) -> put(key, value) }
         }
@@ -108,6 +110,11 @@ object ShreddedArchetypeWriter {
         file.parentFile.mkdirs()
         file.writeText(json.encodeToString(content))
     }
+
+    /** Sub-directory of a template's directory holding its overlays. */
+    const val OVERLAYS_DIR: String = "overlays"
+
+    const val ARTEFACT_TYPE_KEY: String = "artefact_type"
 
     private const val DETAILS_KEY: String = "details"
     private const val DOCUMENTATION_KEY: String = "documentation"

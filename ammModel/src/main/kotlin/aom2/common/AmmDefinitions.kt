@@ -62,6 +62,10 @@ object AmmDefinitions {
     /** File extension of an ADL2 differential (source) archetype file. */
     const val FILE_EXTENSION_ARCHETYPE_SOURCE: String = ".adls"
 
+    /** Separator between node id and archetype id in OPTs */
+    const val OPT_ID_SEPARATOR: Char = ':'
+
+
     // -------- Primitive type mapping --------
 
     /**
@@ -101,7 +105,7 @@ object AmmDefinitions {
     /** Artefact-type keyword for a top-level ADL2 archetype. */
     const val ARTEFACT_TYPE_ARCHETYPE: String = "archetype"
 
-    /** Artefact-type keyword for an operational template. */
+    /** Artefact-type keyword for a source template. */
     const val ARTEFACT_TYPE_TEMPLATE: String = "template"
 
     /** Artefact-type keyword for a template overlay. */
@@ -110,12 +114,7 @@ object AmmDefinitions {
     /** Artefact-type keyword for a compiled operational template. */
     const val ARTEFACT_TYPE_OPERATIONAL_TEMPLATE: String = "operational_template"
 
-    /**
-     * All recognised artefact-type keywords. Only [ARTEFACT_TYPE_ARCHETYPE] is actually produced
-     * by this toolchain so far — the template/overlay classes themselves are not yet converted —
-     * but the full enumeration is kept so artefact-count keying (see `arch_library.ArchLibItem`)
-     * doesn't need revisiting once they are.
-     */
+    /** All recognised artefact-type keywords. */
     val ARTEFACT_TYPES: List<String> = listOf(
         ARTEFACT_TYPE_ARCHETYPE,
         ARTEFACT_TYPE_TEMPLATE,
@@ -125,6 +124,11 @@ object AmmDefinitions {
 
     /** True if [artefactType] is one of [ARTEFACT_TYPES]. */
     fun validArtefactType(artefactType: String): Boolean = artefactType in ARTEFACT_TYPES
+
+    // -------- Templates --------
+
+    /** Maximum depth of nested template fillers expanded when generating an operational template. */
+    const val MAX_TEMPLATE_OVERLAY_DEPTH: Int = 8
 
     // -------- Occurrences --------
 

@@ -13,6 +13,7 @@ import org.antlr.v4.kotlinruntime.tree.TerminalNode
 import org.splashform.adl2Parser.OdinShredderListener
 import org.splashform.ammParser.generated.Adl2Parser
 import org.splashform.ammParser.generated.Adl2ParserBaseListener
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.grammarUtils.antlr.ANTLRParserErrors
 import org.splashform.elParser.cadlReader.Cadl2Reader
@@ -40,8 +41,22 @@ class Adl2ShredderListener(
 
     private val lineOffset: Int = lineOffset
 
-    /** The archetype built up while walking; only valid once [enterAuthoredArchetype] has fired. */
+    /**
+     * The artefact built up while walking: an archetype or template; only valid once
+     * [enterAuthoredArchetype] or [enterTemplate] has fired. The overlays of a template are in
+     * its [ShreddedArchetype.overlays].
+     */
     lateinit var result: ShreddedArchetype
+
+    /**
+     * Artefacts being built, innermost last: [result], and while within a `template_overlay`,
+     * the overlay being built. Each section is written to the top of the stack ([current]).
+     */
+    private val resultStack: ArrayDeque<ShreddedArchetype> = ArrayDeque()
+
+    /** Artefact to which the section currently being walked belongs. */
+    private val current: ShreddedArchetype
+        get() = resultStack.last()
 
     fun reset() {
         errorTrackers = mutableMapOf(
@@ -67,24 +82,31 @@ class Adl2ShredderListener(
     override fun exitAdlObject(ctx: Adl2Parser.AdlObjectContext) {}
 
     override fun enterAuthoredArchetype(ctx: Adl2Parser.AuthoredArchetypeContext) {
-        result = ShreddedArchetype()
+        startResult(AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE)
     }
 
     override fun exitAuthoredArchetype(ctx: Adl2Parser.AuthoredArchetypeContext) {}
 
-    /**
-     * Templates/overlays/operational templates aren't shredded yet (see [ArchetypeShredder]'s
-     * class doc) — [result] is deliberately left unset here, and [ArchetypeShredder] checks the
-     * parse tree directly (before touching [result] at all) to detect and skip these.
-     */
-    override fun enterTemplate(ctx: Adl2Parser.TemplateContext) {}
+    override fun enterTemplate(ctx: Adl2Parser.TemplateContext) {
+        startResult(AmmDefinitions.ARTEFACT_TYPE_TEMPLATE)
+    }
 
     override fun exitTemplate(ctx: Adl2Parser.TemplateContext) {}
 
-    override fun enterTemplateOverlay(ctx: Adl2Parser.TemplateOverlayContext) {}
+    /** Sections from here to [exitTemplateOverlay] belong to a new overlay of the template [result]. */
+    override fun enterTemplateOverlay(ctx: Adl2Parser.TemplateOverlayContext) {
+        resultStack.addLast(ShreddedArchetype(AmmDefinitions.ARTEFACT_TYPE_TEMPLATE_OVERLAY))
+    }
 
-    override fun exitTemplateOverlay(ctx: Adl2Parser.TemplateOverlayContext) {}
+    override fun exitTemplateOverlay(ctx: Adl2Parser.TemplateOverlayContext) {
+        result.overlays.add(resultStack.removeLast())
+    }
 
+    /**
+     * Operational templates aren't shredded (see [ArchetypeShredder]'s class doc) — [result] is
+     * deliberately left unset here, and [ArchetypeShredder] checks the parse tree directly
+     * (before touching [result] at all) to detect and skip these.
+     */
     override fun enterOperationalTemplate(ctx: Adl2Parser.OperationalTemplateContext) {}
 
     override fun exitOperationalTemplate(ctx: Adl2Parser.OperationalTemplateContext) {}
@@ -92,7 +114,7 @@ class Adl2ShredderListener(
     override fun enterHeader(ctx: Adl2Parser.HeaderContext) {
         val idText = ctx.ARCHETYPE_HRID().text
         if (ArchetypeHrid.isValidAdl2Id(idText))
-            result.archetypeId = ArchetypeHrid.makeFromString(idText)
+            current.archetypeId = ArchetypeHrid.makeFromString(idText)
         else
             archetypeErrors.addError("archetype", "ID error", "invalid archetype id '$idText'", ctx.ARCHETYPE_HRID().symbol.line + lineOffset, 0)
     }
@@ -122,13 +144,13 @@ class Adl2ShredderListener(
     override fun exitMetaDataItemValue(ctx: Adl2Parser.MetaDataItemValueContext) {}
 
     override fun enterSpecializeSection(ctx: Adl2Parser.SpecializeSectionContext) {
-        result.specialise = ctx.ARCHETYPE_REF().text
+        current.specialise = ctx.ARCHETYPE_REF().text
     }
 
     override fun exitSpecializeSection(ctx: Adl2Parser.SpecializeSectionContext) {}
 
     override fun enterLanguageSection(ctx: Adl2Parser.LanguageSectionContext) {
-        result.language = readOdinSection(ctx.odinText(),
+        current.language = readOdinSection(ctx.odinText(),
             Adl2ReaderDefinitions.LANGUAGE_SECTION_NAME, ctx.LANGUAGE_HEADER().symbol.line)
             ?.let { it -> normalizeLanguageCodes(it) }
     }
@@ -136,7 +158,7 @@ class Adl2ShredderListener(
     override fun exitLanguageSection(ctx: Adl2Parser.LanguageSectionContext) {}
 
     override fun enterDescriptionSection(ctx: Adl2Parser.DescriptionSectionContext) {
-        result.description = readOdinSection(ctx.odinText(),
+        current.description = readOdinSection(ctx.odinText(),
             Adl2ReaderDefinitions.DESCRIPTION_SECTION_NAME, ctx.DESCRIPTION_HEADER().symbol.line)
     }
 
@@ -150,7 +172,7 @@ class Adl2ShredderListener(
             Cadl2SimpleListener()
         )
         errorTrackers[Adl2ReaderDefinitions.DEFINITION_SECTION_NAME]!!.appendMessages(cadl2Reader.errors)
-        result.definitionText = linesText(ctx.cadlText().CADL_LINE())
+        current.definitionText = linesText(ctx.cadlText().CADL_LINE())
     }
 
     override fun exitDefinitionSection(ctx: Adl2Parser.DefinitionSectionContext) {}
@@ -163,34 +185,34 @@ class Adl2ShredderListener(
             ElSimpleListener()
         )
         errorTrackers[Adl2ReaderDefinitions.RULES_SECTION_NAME]!!.appendMessages(elReader.errors)
-        result.rulesText = linesText(ctx.elText().EL_LINE())
+        current.rulesText = linesText(ctx.elText().EL_LINE())
     }
 
     override fun exitRulesSection(ctx: Adl2Parser.RulesSectionContext) {}
 
     override fun enterRmOverlaySection(ctx: Adl2Parser.RmOverlaySectionContext) {
-        result.rmOverlay = readOdinSection(ctx.odinText(),
+        current.rmOverlay = readOdinSection(ctx.odinText(),
             Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME, ctx.RM_OVERLAY_HEADER().symbol.line)
     }
 
     override fun exitRmOverlaySection(ctx: Adl2Parser.RmOverlaySectionContext) {}
 
     override fun enterTerminologySection(ctx: Adl2Parser.TerminologySectionContext) {
-        result.terminology = readOdinSection(ctx.odinText(),
+        current.terminology = readOdinSection(ctx.odinText(),
             Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME, ctx.TERMINOLOGY_HEADER().symbol.line)
     }
 
     override fun exitTerminologySection(ctx: Adl2Parser.TerminologySectionContext) {}
 
     override fun enterAnnotationsSection(ctx: Adl2Parser.AnnotationsSectionContext) {
-        result.annotations = readOdinSection(ctx.odinText(),
+        current.annotations = readOdinSection(ctx.odinText(),
             Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME, ctx.ANNOTATIONS_HEADER().symbol.line)
     }
 
     override fun exitAnnotationsSection(ctx: Adl2Parser.AnnotationsSectionContext) {}
 
     override fun enterComponentTerminologiesSection(ctx: Adl2Parser.ComponentTerminologiesSectionContext) {
-        result.componentTerminologies = readOdinSection(
+        current.componentTerminologies = readOdinSection(
             ctx.odinText(),
             Adl2ReaderDefinitions.COMPONENT_TERMINOLOGIES_SECTION_NAME, ctx.COMPONENT_TERMINOLOGIES_HEADER().symbol.line
         )
@@ -200,9 +222,15 @@ class Adl2ShredderListener(
 
     // ---------------------- Implementation ----------------------
 
+    private fun startResult(artefactType: String) {
+        result = ShreddedArchetype(artefactType)
+        resultStack.clear()
+        resultStack.addLast(result)
+    }
+
     private fun captureMetaDataItem(ctx: Adl2Parser.MetaDataItemContext) {
-        ctx.metaDataValueItem()?.let { it -> result.metadata[it.ALPHANUM_ID().text] = JsonPrimitive(it.metaDataItemValue().text) }
-        ctx.metaDataFlag()?.let { it -> result.metadata[it.ALPHANUM_ID().text] = JsonPrimitive(true) }
+        ctx.metaDataValueItem()?.let { it -> current.metadata[it.ALPHANUM_ID().text] = JsonPrimitive(it.metaDataItemValue().text) }
+        ctx.metaDataFlag()?.let { it -> current.metadata[it.ALPHANUM_ID().text] = JsonPrimitive(true) }
     }
 
     private fun readOdinSection(odinTextCtx: Adl2Parser.OdinTextContext, sectionName: String, headerLine: Int): JsonElement? {

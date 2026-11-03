@@ -12,6 +12,7 @@ import org.splashform.aom2.common.AdlMessages
 import org.splashform.amm2Validator.AmmPhase1Validator
 import org.splashform.amm2Validator.AmmPhase2Validator
 import org.splashform.amm2Flattener.ArchetypeFlattener
+import org.splashform.amm2Flattener.RmFlattener
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.grammarUtils.LogLevel
@@ -39,8 +40,9 @@ import java.time.Instant
  * [validateFlat], so [flatArchetype] is available from [CompilationState.VALIDATED_SELF] on.
  *
  * Not converted, or not yet:
- *  - `flat_archetype_processed` (RM flattening of the flat form, for display), and the
- *    differential-from-flat generation used by editing (`ARCHETYPE_COMPARATOR`).
+ *  - the differential-from-flat generation used by editing (`ARCHETYPE_COMPARATOR`).
+ *  - the `rm_flattening_on` application option in [flatArchetypeProcessed] (a GUI setting);
+ *    RM flattening is done only if requested by the caller.
  *  - Detection of source changes on disk (`signal_source_edited`, `old_semantic_parent_name`) —
  *    see [org.splashform.archetypeCompiler.ArchetypeLibraryCompiler]'s class doc.
  *  - Paths/serialisation/statistics/editing feature groups (`all_paths`, `serialised_*`,
@@ -500,9 +502,9 @@ abstract class ArchLibArchetype : ArchLibItem() {
      *  - validation succeeded: [CompilationState.VALIDATED_CLOSURE] -> [CompilationState.VALIDATED]
      *  - validation failed: [CompilationState.VALIDATED_CLOSURE] -> [CompilationState.VALIDATE_FAILED]
      *
-     * Nothing to check for archetypes; templates would add phase 4 validation here.
+     * Nothing to check for archetypes; templates add phase 4 validation (see [ArchLibTemplate]).
      */
-    protected fun validateClosure() {
+    protected open fun validateClosure() {
         require(compilationState == CompilationState.VALIDATED_CLOSURE) { "compilation_state = Cs_validated_closure" }
         compilationState = CompilationState.VALIDATED
     }
@@ -524,11 +526,12 @@ abstract class ArchLibArchetype : ArchLibItem() {
      */
     private fun flatten() {
         require(compilationState.atLeast(CompilationState.VALIDATED_PHASE_2)) { "compilation_state >= Cs_validated_phase_2" }
-        val diffArch = checkNotNull(safeDifferentialArchetype as? AuthoredArchetype) { "differential archetype of ${id.physicalId} is not an authored archetype" }
+        val diffArch = checkNotNull(differentialArchetype) { "differential archetype of ${id.physicalId} not available" }
         val flattenedArch = if (isSpecialised) {
             ArchetypeFlattener.flatten(requireNotNull(specialisationParent).safeFlatArchetype, diffArch, refModel)
         } else {
-            diffArch.deepCopy().also { it ->
+            // only an authored archetype can be non-specialised (template overlays never are)
+            checkNotNull(diffArch as? AuthoredArchetype) { "non-specialised archetype ${id.physicalId} is not an authored archetype" }.deepCopy().also { it ->
                 it.setGeneratedFlat()
                 it.isValid = true
             }
@@ -539,6 +542,18 @@ abstract class ArchLibArchetype : ArchLibItem() {
 
         flatArchetype = flattenedArch
         flatSlotFillersIndexCache = null
+    }
+
+    /**
+     * A copy of [flatArchetype], post-processed as requested: if [includeRm], with RM
+     * multiplicities overlaid on it (see [RmFlattener]).
+     */
+    fun flatArchetypeProcessed(includeRm: Boolean): AuthoredArchetype {
+        require(compilationState.atLeast(CompilationState.VALIDATED_PHASE_2)) { "compilation_state >= Cs_validated_phase_2" }
+        val result = safeFlatArchetype.deepCopy()
+        if (includeRm)
+            RmFlattener.flatten(result, refModel)
+        return result
     }
 
     /**
@@ -603,7 +618,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
         errors = CompileStatusReporter(id.physicalId)
     }
 
-    protected fun clearCache() {
+    protected open fun clearCache() {
         flatArchetype = null
         slotFillersIndexCache = null
         flatSlotFillersIndexCache = null
@@ -639,5 +654,6 @@ abstract class ArchLibArchetype : ArchLibItem() {
         const val PHASE_1_CONTEXT: String = "validation phase 1"
         const val PHASE_2_CONTEXT: String = "validation phase 2"
         const val PHASE_3_CONTEXT: String = "validation phase 3"
+        const val PHASE_4_CONTEXT: String = "validation phase 4"
     }
 }

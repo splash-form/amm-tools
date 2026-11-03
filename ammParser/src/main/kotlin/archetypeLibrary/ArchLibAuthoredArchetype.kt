@@ -22,7 +22,7 @@ import java.io.File
  * path) are not converted, nor are the ADL 1.4 compile actions (`parse_legacy`) and the
  * file-management / serialisation / editing feature groups.
  */
-class ArchLibAuthoredArchetype(
+open class ArchLibAuthoredArchetype(
     path: String,
     repository: ArchetypeLibrarySource,  // TODO: REMOVE
     id: ArchetypeHrid
@@ -34,7 +34,9 @@ class ArchLibAuthoredArchetype(
         this.parentRef = readParentRef(path)
     }
 
-    override val artefactType: String = AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE
+    // a getter, so that subclass overrides are already in effect when [materializer] is created
+    override val artefactType: String
+        get() = AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE
 
     val materializer: ArchetypeMaterializer = ArchetypeMaterializer(artefactType, path)
 
@@ -67,7 +69,7 @@ class ArchLibAuthoredArchetype(
          * `metadata.json` of the shredded archetype at [path], without materialising the rest.
          * A missing or unreadable file is left for materialisation to report as a compile error.
          */
-        private fun readParentRef(path: String): String? =
+        internal fun readParentRef(path: String): String? =
             runCatching {
                 val metadata = MATERIALIZER_JSON.parseToJsonElement(File(path, ArchetypeMaterializer.METADATA_FILE).readText()).jsonObject
                 metadata[SPECIALISE_KEY]?.jsonPrimitive?.content

@@ -1,5 +1,6 @@
 package org.splashform.archetypeLibrary
 
+import org.splashform.aom2.common.AdlMessages
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.bmmModel.definitions.BasicDefinitions
@@ -191,9 +192,13 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
         archetypeRefIndex[ala.id.semanticId.lowercase()] = ala
         archetypeOpenRefIndex[ala.id.hridRoot.lowercase()] = ala
         archetypeCount++
+        if (ala is ArchLibTemplate)
+            templateCount++
     }
 
     private fun itemIndexRemove(ala: ArchLibArchetype) {
+        if (ala is ArchLibTemplate)
+            templateCount--
         itemIndex.remove(ala.qualifiedKey)
         archetypeRefIndex.remove(ala.id.semanticId.lowercase())
         archetypeOpenRefIndex.remove(ala.id.hridRoot.lowercase())
@@ -221,10 +226,13 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
             if (parentItem != null)
                 parentItem.putChild(ala)
             else {
-                Logger.warn {
-                    "no semantic parent '${ala.semanticParentKey}' found for archetype " +
-                        "'${ala.id.physicalId}'; removing from index"
-                }
+                if (ala is ArchLibTemplateOverlay)
+                    Logger.error { AdlMessages.message("VTPIOV", ala.template.id.physicalId, ala.id.physicalId) }
+                else
+                    Logger.warn {
+                        "no semantic parent '${ala.semanticParentKey}' found for archetype " +
+                            "'${ala.id.physicalId}'; removing from index"
+                    }
                 orphans.add(ala)
             }
         }

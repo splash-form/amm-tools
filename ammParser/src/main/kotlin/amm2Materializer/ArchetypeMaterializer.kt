@@ -1,11 +1,15 @@
 package org.splashform.amm2Materializer
 
 import archetypeLibrary.ArchetypeEnv
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.antlr.v4.kotlinruntime.CharStreams
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.AuthoredArchetype
+import org.splashform.aom2.model.archetype.Template
+import org.splashform.aom2.model.archetype.TemplateOverlay
+import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.common.AdlMessages
 import org.splashform.bmmModel.metaModel.model.BmmModel
@@ -16,13 +20,13 @@ import org.splashform.resource.ResourceDescriptionItem
 import java.io.File
 
 /**
- * Materializer for one Archetype.
+ * Materializer for one Archetype, Template or Template overlay.
  *
  * [path] is the path of the directory archetype_id/vN
- * [metatype] is the artefact metatype, e.g. "archetype" or "operationalTemplate"
+ * [metatype] is the artefact metatype, e.g. "archetype" or "template"
  *
  * The materializer reads the shredded form of the archetype, and converts it into a real
- * [AuthoredArchetype] object.
+ * [AuthoredArchetype] (or [Template]) object, or for a template overlay, a [TemplateOverlay].
  */
 class ArchetypeMaterializer(metatype: String, path: String) {
 
@@ -36,9 +40,10 @@ class ArchetypeMaterializer(metatype: String, path: String) {
 
     /**
      * Reads every shredded file under [archetypeDir] and assembles a real [AuthoredArchetype] —
-     * including `model/definition.cdl`, parsed via [Cadl2Reader]/[Adl2Cadl2Listener] and built
-     * into a real [CComplexObject] tree by [Cadl2BuilderVisitor]. `model/rules.el` stays
-     * unconverted for now (see [Adl2RulesBuilderVisitor]'s class doc).
+     * a [Template] if `metadata.json` says the artefact type is `template` — including
+     * `model/definition.cdl`, parsed via [Cadl2Reader]/[Adl2Cadl2Listener] and built into a real
+     * [CComplexObject] tree by [Cadl2BuilderVisitor]. `model/rules.el` stays unconverted for now
+     * (see [Adl2RulesBuilderVisitor]'s class doc).
      *
      * Nothing here throws on bad archetype content: every failure (an unreadable or malformed
      * shredded file, cADL syntax errors, errors found while building the constraint tree) is
@@ -46,7 +51,78 @@ class ArchetypeMaterializer(metatype: String, path: String) {
      * are grouped in [statusReporter] by their path relative to [archetypeDir].
      */
     fun materialize(statusReporter: CompileStatusReporter): AuthoredArchetype? {
+        val parts = readCommonParts(statusReporter, null) ?: return null
+        val languageDto = requireNotNull(parts.languageDto)
+        val description = readSection(statusReporter, "$DESCRIPTION_DIR/description.json") { _ ->
+            requireNotNull(parts.descriptionDto).toResourceDescription(languageDto.originalLanguage, parts.descriptionDetails)
+        } ?: return null
+        return readSection(statusReporter, METADATA_FILE) { _ ->
+            materializeAuthoredArchetype(parts.metadata, languageDto, description, parts.terminology, parts.annotations).also { it ->
+                it.definition = parts.definition
+                if (it is Template)
+                    it.setOverlays(overlayIds())
+            }
+        }
+    }
+
+    /**
+     * As for [materialize], for a template overlay, which has no `language.json`, `description/`
+     * or `annotations/` of its own: [originalLanguage] is that of the owning template.
+     */
+    fun materializeOverlay(statusReporter: CompileStatusReporter, originalLanguage: String): TemplateOverlay? {
+        val parts = readCommonParts(statusReporter, originalLanguage) ?: return null
+        return readSection(statusReporter, METADATA_FILE) { _ ->
+            materializeTemplateOverlay(parts.metadata, parts.terminology).also { it ->
+                it.definition = parts.definition
+            }
+        }
+    }
+
+    /** Original language from `language.json`, or null (with errors in [statusReporter]) if it can't be read. */
+    fun readOriginalLanguage(statusReporter: CompileStatusReporter): String? =
+        readSection(statusReporter, LANGUAGE_FILE) { it -> decode<LanguageDto>(it).originalLanguage }
+
+    /** Ids of the overlays of a template, from the `id` files under `overlays/`, in name order. */
+    fun overlayIds(): List<String> =
+        overlayDirs().map { it -> File(it, ID_FILE).readText().trim() }
+
+    /** Version directories (`overlays/<overlay id root>/vN`) of the overlays of a template, in name order. */
+    fun overlayDirs(): List<File> =
+        File(archetypeDir, OVERLAYS_DIR).takeIf { it -> it.isDirectory }?.listFiles()
+            ?.filter { it -> it.isDirectory }
+            ?.sortedBy { it -> it.name }
+            ?.flatMap { overlayRootDir ->
+                overlayRootDir.listFiles()?.filter { it -> it.isDirectory && File(it, ID_FILE).isFile }?.sortedBy { it -> it.name } ?: emptyList()
+            }
+            ?: emptyList()
+
+    /** Parts read by both [materialize] and [materializeOverlay]. */
+    private class CommonParts(
+        metadata: JsonObject,
+        languageDto: LanguageDto?,
+        descriptionDto: DescriptionDto?,
+        descriptionDetails: Map<String, ResourceDescriptionItem>,
+        annotations: ResourceAnnotations?,
+        definition: CComplexObject,
+        terminology: ArchetypeTerminology
+    ) {
+        val metadata: JsonObject = metadata
+        val languageDto: LanguageDto? = languageDto
+        val descriptionDto: DescriptionDto? = descriptionDto
+        val descriptionDetails: Map<String, ResourceDescriptionItem> = descriptionDetails
+        val annotations: ResourceAnnotations? = annotations
+        val definition: CComplexObject = definition
+        val terminology: ArchetypeTerminology = terminology
+    }
+
+    /**
+     * Read the parts of the shredded artefact; if [overlayOriginalLanguage] is null, it is an
+     * authored archetype or template, else a template overlay, with that original language.
+     * Null if any errors were recorded.
+     */
+    private fun readCommonParts(statusReporter: CompileStatusReporter, overlayOriginalLanguage: String?): CommonParts? {
         val initialErrorCount = statusReporter.errorCount
+        val isOverlay = overlayOriginalLanguage != null
 
         val metadata = readSection(statusReporter, METADATA_FILE) { it -> readJsonObject(it) } ?: return null
         val archetypeId = readSection(statusReporter, METADATA_FILE) { _ ->
@@ -58,40 +134,34 @@ class ArchetypeMaterializer(metatype: String, path: String) {
         }
         val bmmModel = ArchetypeEnv.modelForArchetypeId(archetypeId)
 
-        val languageDto = readSection(statusReporter, LANGUAGE_FILE) { it -> decode<LanguageDto>(it) }
-        val descriptionDir = File(archetypeDir, DESCRIPTION_DIR)
-        val descriptionDto = readSection(statusReporter, "$DESCRIPTION_DIR/description.json") { it -> decode<DescriptionDto>(it) }
-        val descriptionDetails = readDescriptionDetails(statusReporter, descriptionDir)
-        val annotations = readAnnotations(statusReporter)
+        val languageDto = if (isOverlay) null else readSection(statusReporter, LANGUAGE_FILE) { it -> decode<LanguageDto>(it) }
+        val descriptionDto = if (isOverlay) null else readSection(statusReporter, "$DESCRIPTION_DIR/description.json") { it -> decode<DescriptionDto>(it) }
+        val descriptionDetails = if (isOverlay) emptyMap() else readDescriptionDetails(statusReporter, File(archetypeDir, DESCRIPTION_DIR))
+        val annotations = if (isOverlay) null else readAnnotations(statusReporter)
         val definition = parseDefinition(statusReporter, bmmModel)
 
         val termDefinitions = readSection(statusReporter, "$TERMINOLOGY_DIR/term_definitions") { it -> readTermDefinitions(it) }
         val termBindings = readSection(statusReporter, "$TERMINOLOGY_DIR/term_bindings") { it -> readTermBindings(it) }
         val valueSets = readSection(statusReporter, "$TERMINOLOGY_DIR/value_sets.json") { it -> readValueSets(it) }
 
-        if (languageDto == null || descriptionDto == null || definition == null ||
+        val originalLanguage = overlayOriginalLanguage ?: languageDto?.originalLanguage
+        if (originalLanguage == null || !isOverlay && descriptionDto == null || definition == null ||
             termDefinitions == null || termBindings == null || valueSets == null || statusReporter.errorCount > initialErrorCount
         ) {
             return null
         }
 
-        val description = readSection(statusReporter, "$DESCRIPTION_DIR/description.json") { _ ->
-            descriptionDto.toResourceDescription(languageDto.originalLanguage, descriptionDetails)
-        } ?: return null
         val terminology = readSection(statusReporter, TERMINOLOGY_DIR) { _ ->
             materializeTerminology(
-                originalLanguage = languageDto.originalLanguage,
+                originalLanguage = originalLanguage,
                 conceptCode = definition.nodeId,
                 termDefinitions = termDefinitions,
                 termBindings = termBindings,
                 valueSets = valueSets
             )
         } ?: return null
-        return readSection(statusReporter, METADATA_FILE) { _ ->
-            materializeAuthoredArchetype(metadata, languageDto, description, terminology, annotations).also { it ->
-                it.definition = definition
-            }
-        }
+
+        return CommonParts(metadata, languageDto, descriptionDto, descriptionDetails, annotations, definition, terminology)
     }
 
     /**
@@ -196,5 +266,7 @@ class ArchetypeMaterializer(metatype: String, path: String) {
         const val DESCRIPTION_DIR: String = "description"
         const val TERMINOLOGY_DIR: String = "terminology"
         const val DEFINITION_FILE: String = "model/definition.cdl"
+        const val ID_FILE: String = "id"
+        const val OVERLAYS_DIR: String = "overlays"
     }
 }

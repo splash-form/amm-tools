@@ -4,12 +4,16 @@ import kotlinx.serialization.json.JsonElement
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 
 /**
- * In-memory holder for one archetype's content, built incrementally by [Adl2ShredderListener]
- * while walking the ADL2 parse tree, then written out by [ShreddedArchetypeWriter]. A plain
- * mutable class rather than a data class, since it's assembled piece by piece rather than
- * constructed in one go.
+ * In-memory holder for one archetype's (or template's, or template overlay's) content, built
+ * incrementally by [Adl2ShredderListener] while walking the ADL2 parse tree, then written out by
+ * [ShreddedArchetypeWriter]. A plain mutable class rather than a data class, since it's assembled
+ * piece by piece rather than constructed in one go.
+ *
+ * [artefactType] is one of the `AmmDefinitions.ARTEFACT_TYPE_*` keywords.
  */
-class ShreddedArchetype {
+class ShreddedArchetype(artefactType: String) {
+    val artefactType: String = artefactType
+
     var archetypeId: ArchetypeHrid? = null
     var specialise: String? = null
 
@@ -29,6 +33,10 @@ class ShreddedArchetype {
     var rmOverlay: JsonElement? = null
     var componentTerminologies: JsonElement? = null
 
+    /** Overlays of a template, in source order; always empty for other artefact types. */
+    val overlays: MutableList<ShreddedArchetype> = mutableListOf()
+
+    /** True if this artefact and all its [overlays] have an archetype id. */
     val isValid: Boolean
-        get() = archetypeId != null
+        get() = archetypeId != null && overlays.all { it -> it.isValid }
 }

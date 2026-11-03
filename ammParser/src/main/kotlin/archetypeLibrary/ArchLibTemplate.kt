@@ -1,0 +1,112 @@
+package org.splashform.archetypeLibrary
+
+import archetypeLibrary.ArchetypeEnv
+import org.splashform.amm2Flattener.TemplateFlattener
+import org.splashform.amm2Validator.AmmPhase4Validator
+import org.splashform.amm2Validator.AmmValidationContext
+import org.splashform.aom2.common.AmmDefinitions
+import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.model.archetype.OperationalTemplate
+import org.splashform.aom2.model.archetype.Template
+import org.splashform.archetypeCompiler.CompilationState
+import org.splashform.grammarUtils.logger.CompileStatusReporter
+
+/**
+ * Descriptor of a template in the archetype library: an authored archetype descriptor whose
+ * differential and flat forms are [Template]s, which also has the descriptors of its overlays
+ * ([overlays]), and from which an [OperationalTemplate] can be generated ([opt]). Converted from
+ * the Eiffel `ARCH_LIB_TEMPLATE`.
+ *
+ * [path] is the path of the directory template_id/vN
+ *
+ * The overlays are found and added to the library when the library is populated from the
+ * shredded file area (see [ArchetypeLibraryFileSource]), rather than when the template is parsed,
+ * as in the Eiffel original (where the overlay texts are part of the template's source file).
+ *
+ * Not converted:
+ *  - `clear_overlays` on `signal_from_scratch` (removal of the overlay descriptors from the
+ *    library, since the Eiffel original re-creates them on each parse), and the resetting of the
+ *    overlays in `validator_reset` — here the overlay descriptors have the same lifetime as the
+ *    template's, and are recompiled like any other library archetype.
+ *  - `select_archetype`/`select_flattened_archetype` (GUI), and the file-management and
+ *    serialisation features (`save_opt_as`, `differential_serialised_native`,
+ *    `opt_serialised_*`), left to the next phase, since they will be handled differently.
+ */
+class ArchLibTemplate(
+    path: String,
+    repository: ArchetypeLibrarySource,
+    id: ArchetypeHrid
+) : ArchLibAuthoredArchetype(path, repository, id) {
+
+    override val artefactType: String
+        get() = AmmDefinitions.ARTEFACT_TYPE_TEMPLATE
+
+    // ---------------- Artefacts ----------------
+
+    /** Descriptors of the overlays of this template. */
+    val overlays: MutableList<ArchLibTemplateOverlay> = mutableListOf()
+
+    /** Inheritance-flattened form of the template. */
+    val flatTemplate: Template
+        get() = checkNotNull(safeFlatArchetype as? Template) { "flat archetype of template ${id.physicalId} is not a template" }
+
+    /** The operational template generated from [flatTemplate] (cached). */
+    val opt: OperationalTemplate
+        get() {
+            require(compilationState == CompilationState.VALIDATED) { "compilation_state = Cs_validated" }
+            return operationalTemplateCache ?: templateCompiled(false).also { it -> operationalTemplateCache = it }
+        }
+
+    /** As for [opt], with RM multiplicities included (not cached). */
+    val optWithRm: OperationalTemplate
+        get() {
+            require(compilationState == CompilationState.VALIDATED) { "compilation_state = Cs_validated" }
+            return templateCompiled(true)
+        }
+
+    /**
+     * Original language of the template: from the differential template, if it has been parsed,
+     * else from its shredded `language.json`; null if that can't be read. Used for the
+     * terminologies of the overlays, which have no language of their own.
+     */
+    val originalLanguage: String?
+        get() = differentialArchetype?.originalLanguage ?: materializer.readOriginalLanguage(CompileStatusReporter(id.physicalId))
+
+    fun addOverlay(overlayDescriptor: ArchLibTemplateOverlay) {
+        overlays.add(overlayDescriptor)
+    }
+
+    // ---------------- Compilation ----------------
+
+    /**
+     * Perform phase 4 validation of the flat template, i.e. with respect to its fillers.
+     * Compilation state changes:
+     *  - validation succeeded: [CompilationState.VALIDATED_CLOSURE] -> [CompilationState.VALIDATED]
+     *  - validation failed: [CompilationState.VALIDATED_CLOSURE] -> [CompilationState.VALIDATE_FAILED]
+     */
+    override fun validateClosure() {
+        require(compilationState == CompilationState.VALIDATED_CLOSURE) { "compilation_state = Cs_validated_closure" }
+        val flatParent = specialisationParent?.safeFlatArchetype
+        val phase4Ctx = AmmValidationContext(
+            safeDifferentialArchetype, flatParent, refModel, ArchetypeEnv.libraries.currentLibrary,
+            errors, artefactType, PHASE_4_CONTEXT
+        )
+        AmmPhase4Validator.validate(phase4Ctx, flatTemplate)
+        compilationState = if (phase4Ctx.passed) CompilationState.VALIDATED else CompilationState.VALIDATE_FAILED
+    }
+
+    // ---------------- Flattening ----------------
+
+    /** Expand the flat template, by substitution of all references with their structures. */
+    private fun templateCompiled(includeRm: Boolean): OperationalTemplate {
+        val flatTpl = checkNotNull(flatArchetypeProcessed(includeRm) as? Template) { "flat archetype of template ${id.physicalId} is not a template" }
+        return TemplateFlattener.flatten(flatTpl, includeRm, ArchetypeEnv.libraries.currentLibrary)
+    }
+
+    private var operationalTemplateCache: OperationalTemplate? = null
+
+    override fun clearCache() {
+        super.clearCache()
+        operationalTemplateCache = null
+    }
+}

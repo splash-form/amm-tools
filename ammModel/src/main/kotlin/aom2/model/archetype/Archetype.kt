@@ -25,7 +25,9 @@ import kotlin.collections.iterator
  * [deepCopy]. Not converted:
  *  - `convert_to_differential_paths`/`node_set_differential_path` — comparator territory
  *    (generating a differential from a flat archetype), not compilation.
- *  - `import_definition` and `make_from_other` — editing operations.
+ *  - `import_definition` — an editing operation. `make_from_other` is [deepCopy], plus the
+ *    `makeFromOther` functions of [Template] and [OperationalTemplate], which copy into a
+ *    different archetype class.
  *  - the whole interface-tag/annotated-path/semantic-path family (`interface_tags`,
  *    `interface_descriptions`, `annotated_path`, `semantic_path`, `all_interface_tags`,
  *    `locatable_descriptions`, `*_annotated`, `rm_type_paths_annotated`) — path-to-text
@@ -147,7 +149,7 @@ open class Archetype protected constructor(
         get() = definition.nodeId
 
     /** The proximal node above [node] that is identified in the terminology. */
-    fun identifiedParentNode(node: CObject): CComplexObject? {
+    open fun identifiedParentNode(node: CObject): CComplexObject? {
         var csr: CObject = node
         var sanityCount = 0
         while (!terminology.hasCode(csr.nodeId) && sanityCount != 20) {
@@ -163,7 +165,7 @@ open class Archetype protected constructor(
     private var pathMapCache: Map<String, ArchetypeConstraint>? = null
 
     /** The full path map of the archetype, including paths created by proxy objects. */
-    val pathMap: Map<String, ArchetypeConstraint>
+    open val pathMap: Map<String, ArchetypeConstraint>
         get() = pathMapCache ?: definition.pathMap.also { pathMapCache = it }
 
     // -------- Paths --------
@@ -418,7 +420,7 @@ open class Archetype protected constructor(
     }
 
     /** Rebuild any cached state after changes to definition or rules structure. */
-    fun rebuild() {
+    open fun rebuild() {
         if (isSpecialised) {
             rollUpInheritanceStatus()
         }
@@ -442,8 +444,12 @@ open class Archetype protected constructor(
         Archetype(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(), terminology.deepCopy())
             .also { it -> copyStateTo(it) }
 
-    /** Copy the state of this archetype other than its id, definition and terminology to [target], a new archetype made by [deepCopy]. */
-    protected open fun copyStateTo(target: Archetype) {
+    /**
+     * Copy the state of this archetype other than its id, definition and terminology to [target],
+     * a new archetype made by [deepCopy], or by one of the `makeFromOther` functions of
+     * [Template]/[OperationalTemplate] (the Eiffel `make_from_other`).
+     */
+    internal open fun copyStateTo(target: Archetype) {
         target.parentArchetypeId = parentArchetypeId
         // assertions are immutable, so can be shared with the copy
         target.rules = rules?.toMutableList()
