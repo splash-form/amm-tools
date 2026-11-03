@@ -20,8 +20,8 @@ class AnnotationsTest {
     fun loadLibrary() {
         TestRepositories.registerSplash()
         val repositoryInterface = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.splashRepoPath.absolutePath)
-        ArchetypeEnv.libraries.currentLibraryName = repositoryInterface.libraryInterfaces.keys.first()
-        ArchetypeEnv.libraries.useCurrentLibrary(true)
+        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = repositoryInterface.libraryInterfaces.keys.first()
+        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
     }
 
     @Test
@@ -84,7 +84,7 @@ class AnnotationsTest {
         compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
         compiler.buildMatchingArtefacts(Regex.escape(archetypeId))
         compiler.finaliseBuild()
-        return ArchetypeEnv.libraries.currentLibrary.archetypeWithId(archetypeId)
+        return ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId(archetypeId)
     }
 
     companion object {

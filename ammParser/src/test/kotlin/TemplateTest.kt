@@ -36,8 +36,8 @@ class TemplateTest {
     fun loadLibrary() {
         TestRepositories.registerSplash()
         val repositoryInterface = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.splashRepoPath.absolutePath)
-        ArchetypeEnv.libraries.currentLibraryName = repositoryInterface.libraryInterfaces.keys.first { it -> it.endsWith(TEMPLATE_LIBRARY_SUFFIX) }
-        ArchetypeEnv.libraries.useCurrentLibrary(true)
+        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = repositoryInterface.libraryInterfaces.keys.first { it -> it.endsWith(TEMPLATE_LIBRARY_SUFFIX) }
+        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
     }
 
     // ---------------- Shredding ----------------
@@ -65,7 +65,7 @@ class TemplateTest {
 
     @Test
     fun overlaysAreRegisteredInLibrary() {
-        val library = ArchetypeEnv.libraries.currentLibrary
+        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
         val template = assertIs<ArchLibTemplate>(library.archetypeWithId(CLINICAL_INFO_ID))
         assertEquals(CLINICAL_INFO_OVERLAY_IDS, template.overlays.map { it -> it.id.physicalId })
 
@@ -112,7 +112,7 @@ class TemplateTest {
 
         // an overlay constraint (ELEMENT[id11] occurrences matches {0} in t_clinical_info_ds_sf-1, which
         // removes the node in the flat overlay) is in the OPT
-        val adverse = ArchetypeEnv.libraries.currentLibrary.archetypeWithId("openEHR-EHR-EVALUATION.adverse.v1.0.0").safeFlatArchetype
+        val adverse = ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId("openEHR-EHR-EVALUATION.adverse.v1.0.0").safeFlatArchetype
         assertTrue(adverse.hasPath("/data[id3]/items[id11]"))
         assertTrue(opt.hasPath("/content[id0.2]/data[id3]"))
         assertFalse(opt.hasPath("/content[id0.2]/data[id3]/items[id11]"))
@@ -151,7 +151,7 @@ class TemplateTest {
         compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
         compiler.buildMatchingArtefacts(Regex.escape(templateId))
         compiler.finaliseBuild()
-        val template = assertIs<ArchLibTemplate>(ArchetypeEnv.libraries.currentLibrary.archetypeWithId(templateId))
+        val template = assertIs<ArchLibTemplate>(ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId(templateId))
         assertEquals(CompilationState.VALIDATED, template.compilationState, template.errors.statuses.toString())
         return template
     }

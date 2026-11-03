@@ -1,7 +1,6 @@
 package awb
 
 import archetypeLibrary.ArchetypeEnv
-import org.splashform.adl2Shredder.RepositoryShredder
 import org.splashform.awb.AppConfig
 import org.splashform.awb.AppConfig.CURRENT_LIBRARY_NAME
 import org.splashform.awb.AppConfig.REFERENCE_MODELS
@@ -47,8 +46,9 @@ object AppShell {
         if (AppConfig.hasPath(REPOSITORY_LOCATIONS)) {
             val repos = AppConfig.getStringMap(REPOSITORY_LOCATIONS)
             repos.values.forEach { path ->
-                Logger.trace{"========= READ repository at $path ========"}
+                Logger.trace{"========= READ repository at $path ========="}
                 if (ArchetypeEnv.repositoryInterfaces.validCandidateRepository(path))
+                    // This will shred the repository files.
                     ArchetypeEnv.repositoryInterfaces.extend(path)
                 else
                     Logger.warn{"No valid repository found at $path ; check ${AppConfig.cfgFilePath} has "}
@@ -61,13 +61,11 @@ object AppShell {
                 !ArchetypeEnv.libraryInterfaces.has(AppConfig.getString(CURRENT_LIBRARY_NAME)))
             AppConfig.forgetPath(CURRENT_LIBRARY_NAME)
 
-        // Build the full hierarchy (file-system and semantic trees) for every discovered library, not just whichever
-        // one ends up current
-        // TODO: when shredding implemented, we perform this part on the shredded area
+        // Build the full hierarchy (file-system and semantic trees) of every discovered library
         if (!ArchetypeEnv.libraryInterfaces.isEmpty) {
-            if (!ArchetypeEnv.libraries.hasCurrentLibrary)
-                ArchetypeEnv.libraries.currentLibraryName = ArchetypeEnv.libraryInterfaces.keys.first()
-            ArchetypeEnv.libraries.populateAll()
+            if (!ArchetypeEnv.librariesGlobalIndex.hasCurrentLibrary)
+                ArchetypeEnv.librariesGlobalIndex.currentLibraryName = ArchetypeEnv.libraryInterfaces.keys.first()
+            ArchetypeEnv.librariesGlobalIndex.populateAll()
         }
 
         // TODO: initialise terminology

@@ -32,13 +32,13 @@ class SplashRegressionTest {
     fun loadLibrary() {
         TestRepositories.registerSplash()
         val repositoryInterface = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.splashRepoPath.absolutePath)
-        ArchetypeEnv.libraries.currentLibraryName = repositoryInterface.libraryInterfaces.keys.first()
-        ArchetypeEnv.libraries.useCurrentLibrary(true)
+        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = repositoryInterface.libraryInterfaces.keys.first()
+        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
     }
 
     @Test
     fun compilesSplashLibraryAsExpected() {
-        val library = ArchetypeEnv.libraries.currentLibrary
+        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
         val compiler = ArchetypeEnv.archetypeLibraryCompiler
         compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
         compiler.buildAll()

@@ -110,7 +110,7 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
     // ------------ Implementation ------------
 
     private val currentLibrary: ArchetypeLibrary
-        get() = ArchetypeEnv.libraries.currentLibrary
+        get() = ArchetypeEnv.librariesGlobalIndex.currentLibrary
 
     /**
      * Check [ara] for anything that would require recompilation: editing changes (including

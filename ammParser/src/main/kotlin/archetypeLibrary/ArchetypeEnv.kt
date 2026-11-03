@@ -12,7 +12,7 @@ import org.splashform.bmmModel.modelAccess.BmmModelAccess
 object ArchetypeEnv {
     val repositoryInterfaces: ArchetypeRepositories = ArchetypeRepositories()
     val libraryInterfaces: ArchetypeLibraryInterfaces = ArchetypeLibraryInterfaces()
-    val libraries: ArchetypeLibraryGlobalIndex = ArchetypeLibraryGlobalIndex()
+    val librariesGlobalIndex: ArchetypeLibraryGlobalIndex = ArchetypeLibraryGlobalIndex()
 
     val archetypeLibraryCompiler: ArchetypeLibraryCompiler by lazy { ArchetypeLibraryCompiler() }
     val archetypeLibraryExporter: ArchetypeLibraryExporter by lazy { ArchetypeLibraryExporter() }

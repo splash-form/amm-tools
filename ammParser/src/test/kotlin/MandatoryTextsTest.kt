@@ -19,8 +19,8 @@ class MandatoryTextsTest {
     @BeforeEach
     fun loadLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.libraries.currentLibraryName = CKM_LIBRARY_KEY
-        ArchetypeEnv.libraries.useCurrentLibrary(true)
+        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = CKM_LIBRARY_KEY
+        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
     }
 
     @Test
@@ -46,7 +46,7 @@ class MandatoryTextsTest {
         compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
         compiler.buildMatchingArtefacts(Regex.escape(archetypeId))
         compiler.finaliseBuild()
-        return ArchetypeEnv.libraries.currentLibrary.archetypeWithId(archetypeId)
+        return ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId(archetypeId)
     }
 
     /** Messages of [ara]'s errors (or warnings, if [isWarning]) that have [code]. */

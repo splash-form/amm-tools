@@ -26,13 +26,13 @@ class ArchetypeLibraryCompileTest {
     @BeforeEach
     fun loadLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.libraries.currentLibraryName = CKM_LIBRARY_KEY
-        ArchetypeEnv.libraries.useCurrentLibrary(true)
+        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = CKM_LIBRARY_KEY
+        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
     }
 
     @Test
     fun compilesCkmLibrary() {
-        val library = ArchetypeEnv.libraries.currentLibrary
+        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
         val compiler = ArchetypeEnv.archetypeLibraryCompiler
         compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
         compiler.buildAll()
@@ -61,7 +61,7 @@ class ArchetypeLibraryCompileTest {
 
     @Test
     fun specialisedArchetypesAreAttachedToTheirParents() {
-        val library = ArchetypeEnv.libraries.currentLibrary
+        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
         val specialised = library.archetypeWithId(SPECIALISED_ARCHETYPE_ID)
         assertTrue(specialised.isSpecialised)
         val parent = assertNotNull(specialised.specialisationParent)
@@ -70,7 +70,7 @@ class ArchetypeLibraryCompileTest {
 
     @Test
     fun compileErrorsAreRetainedPerArchetype() {
-        val library = ArchetypeEnv.libraries.currentLibrary
+        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
         val compiler = ArchetypeEnv.archetypeLibraryCompiler
         compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
         compiler.buildMatchingArtefacts(BLOOD_PRESSURE_ID_PATTERN)
@@ -86,7 +86,7 @@ class ArchetypeLibraryCompileTest {
 
     @Test
     fun tupleConstraintsAreBuilt() {
-        val library = ArchetypeEnv.libraries.currentLibrary
+        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
         val compiler = ArchetypeEnv.archetypeLibraryCompiler
         compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
         compiler.buildMatchingArtefacts(BODY_TEMPERATURE_ID_PATTERN)

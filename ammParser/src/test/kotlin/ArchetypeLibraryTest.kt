@@ -38,9 +38,9 @@ class ArchetypeLibraryTest {
         val libraryKey = repositoryInterface.libraryInterfaces.keys.first()
         assertEquals("openEHR-CKM", libraryKey)
 
-        ArchetypeEnv.libraries.currentLibraryName = libraryKey
-        ArchetypeEnv.libraries.useCurrentLibrary(false)
-        val library = ArchetypeEnv.libraries.currentLibrary
+        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = libraryKey
+        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(false)
+        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
 
         assertTrue(library.archetypeCount > 500)
         assertTrue(library.hasArchetypeWithId("openEHR-EHR-CLUSTER.exam-inspection.v0.0.1-alpha"))

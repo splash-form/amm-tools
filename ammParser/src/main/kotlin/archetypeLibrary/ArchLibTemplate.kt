@@ -88,7 +88,7 @@ class ArchLibTemplate(
         require(compilationState == CompilationState.VALIDATED_CLOSURE) { "compilation_state = Cs_validated_closure" }
         val flatParent = specialisationParent?.safeFlatArchetype
         val phase4Ctx = AmmValidationContext(
-            safeDifferentialArchetype, flatParent, refModel, ArchetypeEnv.libraries.currentLibrary,
+            safeDifferentialArchetype, flatParent, refModel, ArchetypeEnv.librariesGlobalIndex.currentLibrary,
             errors, artefactType, PHASE_4_CONTEXT
         )
         AmmPhase4Validator.validate(phase4Ctx, flatTemplate)
@@ -100,7 +100,7 @@ class ArchLibTemplate(
     /** Expand the flat template, by substitution of all references with their structures. */
     private fun templateCompiled(includeRm: Boolean): OperationalTemplate {
         val flatTpl = checkNotNull(flatArchetypeProcessed(includeRm) as? Template) { "flat archetype of template ${id.physicalId} is not a template" }
-        return TemplateFlattener.flatten(flatTpl, includeRm, ArchetypeEnv.libraries.currentLibrary)
+        return TemplateFlattener.flatten(flatTpl, includeRm, ArchetypeEnv.librariesGlobalIndex.currentLibrary)
     }
 
     private var operationalTemplateCache: OperationalTemplate? = null

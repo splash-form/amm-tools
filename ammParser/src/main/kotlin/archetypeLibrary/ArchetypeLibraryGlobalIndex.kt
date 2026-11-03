@@ -21,6 +21,11 @@ class ArchetypeLibraryGlobalIndex {
 
     val libraries: MutableMap<String, ArchetypeLibrary> = mutableMapOf()
 
+    fun useLibrary(key: String, refresh: Boolean) {
+        currentLibraryName = key
+        useCurrentLibrary(refresh)
+    }
+
     /** Application-wide archetype directory access. Requires [isCurrentLibraryValid]. */
     val currentLibrary: ArchetypeLibrary
         get() {

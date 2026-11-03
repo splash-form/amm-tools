@@ -26,8 +26,8 @@ class ArchetypeFlattenerTest {
     @BeforeEach
     fun loadLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.libraries.currentLibraryName = CKM_LIBRARY_KEY
-        ArchetypeEnv.libraries.useCurrentLibrary(true)
+        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = CKM_LIBRARY_KEY
+        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
     }
 
     @Test
@@ -95,7 +95,7 @@ class ArchetypeFlattenerTest {
         compiler.buildAll()
 
         val specialised = mutableListOf<ArchLibArchetype>()
-        ArchetypeEnv.libraries.currentLibrary.doAllArchetypes { ara ->
+        ArchetypeEnv.librariesGlobalIndex.currentLibrary.doAllArchetypes { ara ->
             if (ara.isSpecialised && ara.compilationState == CompilationState.VALIDATED) specialised.add(ara)
         }
         assertTrue(specialised.size >= MIN_VALIDATED_SPECIALISED, "only ${specialised.size} specialised archetypes validated")
@@ -114,7 +114,7 @@ class ArchetypeFlattenerTest {
         compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
         compiler.buildMatchingArtefacts(Regex.escape(archetypeId))
         compiler.finaliseBuild()
-        return ArchetypeEnv.libraries.currentLibrary.archetypeWithId(archetypeId)
+        return ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId(archetypeId)
     }
 
     /** Paths of the object nodes of [archetype], other than primitive, prohibited and proxy nodes (and those under them). */

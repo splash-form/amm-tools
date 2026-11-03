@@ -99,7 +99,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     // ------------ Implementation ------------
 
     private val currentLibrary: ArchetypeLibrary
-        get() = ArchetypeEnv.libraries.currentLibrary
+        get() = ArchetypeEnv.librariesGlobalIndex.currentLibrary
 
     /**
      * Generate serialised output under [outputDir] from [ara].

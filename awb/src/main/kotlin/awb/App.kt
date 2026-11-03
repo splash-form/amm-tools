@@ -93,13 +93,9 @@ fun main(args: Array<String>) {
     parseOrFail(args)
     AppShell.initialise()
 
-    ArchetypeEnv.libraries.libraries.forEach { (key, lib) ->
-        println("\n\n================== library $key =================\n")
-        lib.doAllSemantic(::printItem)
-    }
     val compile = AwbAppSettings.compile
     if (compile != null)
-        compileCurrentLibrary(compile)
+        compileLibraries(compile)
 }
 
 /**
@@ -107,31 +103,35 @@ fun main(args: Array<String>) {
  * [archetypeIdPattern] is [AwbAppSettings.COMPILE_ALL], else those whose ids match it (with their
  * lineages and suppliers). Each archetype's errors are logged as it is compiled.
  */
-private fun compileCurrentLibrary(archetypeIdPattern: String) {
-    if (!ArchetypeEnv.libraries.hasCurrentLibrary) {
-        Logger.error { "no current archetype library to compile" }
-        return
-    }
-
+private fun compileLibraries(archetypeIdPattern: String) {
     val compiler = ArchetypeEnv.archetypeLibraryCompiler
     compiler.setConsoleUpdateAgent { msg -> Logger.debug { msg } }
-    compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
-    if (archetypeIdPattern.equals(AwbAppSettings.COMPILE_ALL, ignoreCase = true))
-        compiler.buildAll()
-    else {
-        compiler.buildMatchingArtefacts(archetypeIdPattern)
-        // a targeted build doesn't go through buildAll, so return the compiler to its initial state here
-        compiler.finaliseBuild()
-    }
 
-    val library = ArchetypeEnv.libraries.currentLibrary
-    val stateCounts = sortedMapOf<String, Int>()
-    library.doAllArchetypes { ara ->
-        stateCounts.merge(ara.compilationState.displayName, 1, Int::plus)
-    }
+    ArchetypeEnv.librariesGlobalIndex.libraries.keys.toList().forEach { key ->
+        // useLibrary(key, true) replaces the library object in the index, so get it only afterwards
+        ArchetypeEnv.librariesGlobalIndex.useLibrary(key, false)
+        val lib = ArchetypeEnv.librariesGlobalIndex.currentLibrary
 
-    println("\n================== compilation summary: ${ArchetypeEnv.libraries.currentLibraryName} ==================")
-    stateCounts.forEach { (state, count) -> println("  %-22s %5d".format(state, count)) }
+        println("\n\n================== library $key =================\n")
+        lib.doAllSemantic(::printItem)
+
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        if (archetypeIdPattern.equals(AwbAppSettings.COMPILE_ALL, ignoreCase = true))
+            compiler.buildAll()
+        else {
+            compiler.buildMatchingArtefacts(archetypeIdPattern)
+            // a targeted build doesn't go through buildAll, so return the compiler to its initial state here
+            compiler.finaliseBuild()
+        }
+
+        val stateCounts = sortedMapOf<String, Int>()
+        lib.doAllArchetypes { ara ->
+            stateCounts.merge(ara.compilationState.displayName, 1, Int::plus)
+        }
+
+        println("\n---------- compilation summary: $lib ----------")
+        stateCounts.forEach { (state, count) -> println("  %-22s %5d".format(state, count)) }
+    }
 }
 
 private fun printItem(ali: ArchLibItem) {
