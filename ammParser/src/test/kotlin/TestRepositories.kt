@@ -1,5 +1,5 @@
 import org.splashform.adl2Common.ArchetypeEnv
-import org.splashform.archetypeLibrary.ArchetypeRepositoryInterface
+import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
 import java.io.File
 
 /**

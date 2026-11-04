@@ -26,6 +26,7 @@ class ArchLibTemplateOverlay(
     init {
         require(path.isNotEmpty())
         this.id = id
+        this.sourcePath = path
         this.parentRef = ArchLibAuthoredArchetype.readParentRef(path)
     }
 

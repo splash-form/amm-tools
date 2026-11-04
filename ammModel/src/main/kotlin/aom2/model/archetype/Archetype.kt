@@ -445,9 +445,8 @@ open class Archetype protected constructor(
 
     /** Rebuild any cached state after changes to definition or rules structure. */
     open fun rebuild() {
-        if (isSpecialised) {
+        if (isSpecialised)
             rollUpInheritanceStatus()
-        }
         isDirty = false
         pathMapCache = null
 
@@ -457,8 +456,11 @@ open class Archetype protected constructor(
 
     /** Remove all term and constraint codes from the terminology that the definition doesn't use. */
     fun removeTerminologyUnusedCodes() {
-        require(isDifferential) { "is_differential" }
-        terminologyUnusedTermCodes.forEach { it -> terminology.removeDefinition(it) }
+        terminologyUnusedTermCodes.forEach { it ->
+            terminology.removeDefinition(it)
+            terminology.removeTermBindings(it)
+            terminology.removeValueSet(it)
+        }
     }
 
     // -------- Duplication --------

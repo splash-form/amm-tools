@@ -201,9 +201,8 @@ class ArchetypeTerminology private constructor(
             val endPos = result.indexOf(']', startPos)
             if (endPos < 0) break
             val code = result.substring(startPos + 1, endPos)
-            if (hasCode(code)) {
+            if (hasCode(code))
                 result = result.replace(code, termDefinition(language, code).text)
-            }
             startPos = result.indexOf(marker, endPos)
         }
         return result
@@ -268,9 +267,8 @@ class ArchetypeTerminology private constructor(
 
     fun replaceTermDefinitionItem(language: String, code: String, key: String, value: String) {
         val term = termDefinitions[language]?.get(code)
-        if (term != null && term.hasKey(key)) {
+        if (term != null && term.hasKey(key))
             term.setValue(value, key)
-        }
     }
 
     fun replaceTermBinding(binding: String, terminologyId: String, bindingKey: String) {
@@ -306,11 +304,14 @@ class ArchetypeTerminology private constructor(
     fun removeTermBindings(key: String) {
         val toRemove = mutableListOf<String>()
         for ((terminologyId, bindings) in termBindings) {
-            if (bindings.remove(key) != null && bindings.isEmpty()) {
+            if (bindings.remove(key) != null && bindings.isEmpty())
                 toRemove.add(terminologyId)
-            }
         }
         toRemove.forEach { termBindings.remove(it) }
+    }
+
+    fun removeValueSet(key: String) {
+        valueSets[key]?.let { valueSets.remove(key) }
     }
 
     /** Completely remove the term with [code] from the terminology. */
@@ -324,9 +325,8 @@ class ArchetypeTerminology private constructor(
         langsToRemove.forEach { termDefinitions.remove(it) }
         if (hasAnyTermBinding(code)) {
             termBindings.keys.toList().forEach { terminologyId ->
-                if (termBindingsForTerminology(terminologyId).containsKey(code)) {
+                if (termBindingsForTerminology(terminologyId).containsKey(code))
                     removeTermBinding(code, terminologyId)
-                }
             }
         }
     }
@@ -339,9 +339,8 @@ class ArchetypeTerminology private constructor(
 
         val transTerm = term.createTranslatedTerm(originalLanguage)
         for (lang in termDefinitions.keys.toList()) {
-            if (lang != originalLanguage) {
+            if (lang != originalLanguage)
                 termDefinitions.getValue(lang)[transTerm.code] = transTerm
-            }
         }
         updateHighestCodes(term.code)
     }
@@ -349,20 +348,18 @@ class ArchetypeTerminology private constructor(
     fun replaceDefinition(language: String, term: ArchetypeTerm, replaceTranslations: Boolean) {
         require(hasLanguage(language)) { "Language_valid" }
         require(hasCode(term.code)) { "Term_valid" }
-        if (language == originalLanguage && replaceTranslations) {
+        if (language == originalLanguage && replaceTranslations)
             putNewDefinition(term)
-        } else {
+        else
             termDefinitions.getValue(language)[term.code] = term
-        }
     }
 
     /** Add or replace terms in [terms] (keyed by language) for [code]. */
     fun putDefinitionAndTranslations(terms: Map<String, ArchetypeTerm>, code: String) {
         require(!hasCode(code)) { "Code_new" }
         require(Adl2TermCodeTools.specialisationDepthFromCode(code) <= specialisationDepth) { "Code_depth_valid" }
-        for ((lang, term) in terms) {
+        for ((lang, term) in terms)
             termDefinitions.getOrPut(lang) { mutableMapOf() }[code] = term
-        }
         updateHighestCodes(code)
     }
 
@@ -434,9 +431,8 @@ class ArchetypeTerminology private constructor(
                 bindings.forEach { (key, binding) ->
                     if (Adl2TermCodeTools.isValidCode(key)) {
                         immediateRedefinedChildCodes(key).forEach { redefCode ->
-                            if (!hasTermBinding(terminologyId, redefCode)) {
+                            if (!hasTermBinding(terminologyId, redefCode))
                                 pendingBindings[redefCode] = binding
-                            }
                         }
                     }
                 }
@@ -467,15 +463,13 @@ class ArchetypeTerminology private constructor(
                     specDepth--
                     codeInParent = Adl2TermCodeTools.codeAtLevel(childBindingKey, specDepth)
                 }
-                if (hasTermBinding(terminologyId, codeInParent)) {
+                if (hasTermBinding(terminologyId, codeInParent))
                     removeTermBinding(codeInParent, terminologyId)
-                }
             }
 
         // it must be a path - see if there is already a binding for this path
-        } else if (hasTermBinding(terminologyId, childBindingKey)) {
+        } else if (hasTermBinding(terminologyId, childBindingKey))
             removeTermBinding(childBindingKey, terminologyId)
-        }
         termBindings.getOrPut(terminologyId) { mutableMapOf() }[childBindingKey] = binding
     }
 
@@ -532,9 +526,8 @@ class ArchetypeTerminology private constructor(
         if (Adl2TermCodeTools.isRedefinedCode(code)) {
             val parentCode = Adl2TermCodeTools.specialisedCodeBase(code)
             val idx = Adl2TermCodeTools.specialisedCodeTail(code).toInt()
-            if (idx > highestRedefinedCodeIndex.getOrDefault(parentCode, 0)) {
+            if (idx > highestRedefinedCodeIndex.getOrDefault(parentCode, 0))
                 highestRedefinedCodeIndex[parentCode] = idx
-            }
         } else if (Adl2TermCodeTools.specialisationDepthFromCode(code) == specialisationDepth) {
             val idx = Adl2TermCodeTools.codeIndexAtLevel(code, specialisationDepth)
             when {

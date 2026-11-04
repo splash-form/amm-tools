@@ -31,6 +31,7 @@ class TemplateFlattener private constructor(template: Template, includeRm: Boole
          */
         fun flatten(template: Template, includeRm: Boolean, library: ArchetypeLibrary): OperationalTemplate {
             require(template.isValid && template.isFlat) { "Template_valid" }
+
             return TemplateFlattener(template, includeRm, library).also { it -> it.execute() }.opt
         }
     }
@@ -49,6 +50,7 @@ class TemplateFlattener private constructor(template: Template, includeRm: Boole
     private fun execute() {
         fillersOnCurrentPath.clear()
         overlayFillerDefinitions(opt, 0)
+        opt.removeTerminologyUnusedCodes()
         opt.rebuild()
     }
 
@@ -72,6 +74,7 @@ class TemplateFlattener private constructor(template: Template, includeRm: Boole
 
             // make a copy of the supplier archetype (or template), to be fully expanded
             val suppExpandedArch = matchedArch.deepCopy()
+            suppExpandedArch.removeTerminologyUnusedCodes()
             val suppExpandedArchId = suppExpandedArch.archetypeId.physicalId
             val suppExpandedArchRootCco = suppExpandedArch.definition
 
@@ -116,14 +119,13 @@ class TemplateFlattener private constructor(template: Template, includeRm: Boole
                     }
                 }
 
-                // always convert, to ensure archetype id replaces archetype ref in C_ARCHETYPE_ROOT
-                // even if no overlaying takes place
+                // always convert, to ensure archetype id replaces archetype ref in C_ARCHETYPE_ROOT even if no
+                // overlaying takes place
                 cArchRoot.convertToFlat(suppExpandedArch.archetypeId)
 
-                // Now decide whether to overlay the referenced supplier archetype: limit depth in
-                // case of recursive inclusion, and don't repeat descent into the same archetype on
-                // any given descent path (we could be more sophisticated and allow N uses of the
-                // same archetype on the same path, if it were needed)
+                // Now decide whether to overlay the referenced supplier archetype: limit depth in case of recursive
+                // inclusion, and don't repeat descent into the same archetype on any given descent path (we could
+                // be more sophisticated and allow N uses of the same archetype on the same path, if it were needed)
                 if (depth <= AmmDefinitions.MAX_TEMPLATE_OVERLAY_DEPTH && suppExpandedArchId !in fillersOnCurrentPath) {
                     // it is empty and needs to be replaced with the supplier structure
                     if (!cArchRoot.hasAttributes && !cArchRoot.isProhibited) {

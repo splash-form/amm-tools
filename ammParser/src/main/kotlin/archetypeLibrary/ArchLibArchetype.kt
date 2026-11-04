@@ -63,6 +63,13 @@ abstract class ArchLibArchetype : ArchLibItem() {
     var id: ArchetypeHrid = ArchetypeHrid.makeDefault()
 
     /**
+     * File system path of this artefact's shredded form, i.e. of its `<archetype id root>/vN`
+     * directory (for a template overlay, the one inside its owning template's shredded form).
+     */
+    var sourcePath: String = ""
+        protected set
+
+    /**
      * Archetype id ref of the specialisation parent, from the archetype's metadata; this won't
      * usually include full version information on its own (it is resolved to an actual parent
      * archetype in [ArchetypeLibrary.populate]).
@@ -613,7 +620,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
      * The flat form of the archetype, serialised to ADL2, with RM multiplicities included if
      * [includeRm]; [lang] as for [serialiseDifferentialAdl2].
      */
-    fun serialiseFlatAdl2(lang: String? = null, includeRm: Boolean = false): String {
+    open fun serialiseFlatAdl2(lang: String? = null, includeRm: Boolean = false): String {
         val flatArch = flatArchetypeProcessed(includeRm)
         return ArchetypeAdl2Serialiser().serialise(flatArch, lang ?: flatArch.originalLanguage)
     }

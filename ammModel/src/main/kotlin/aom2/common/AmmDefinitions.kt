@@ -62,6 +62,12 @@ object AmmDefinitions {
     /** File extension of an ADL2 differential (source) archetype file. */
     const val FILE_EXTENSION_ARCHETYPE_SOURCE: String = ".adls"
 
+    /** File extension of an ADL2 flat archetype file. */
+    const val FILE_EXTENSION_ARCHETYPE_FLAT: String = ".adl"
+
+    /** File extension of an ADL2 operational template file. */
+    const val FILE_EXTENSION_OPERATIONAL_TEMPLATE: String = ".opt2"
+
     /** Separator between node id and archetype id in OPTs */
     const val OPT_ID_SEPARATOR: Char = ':'
 

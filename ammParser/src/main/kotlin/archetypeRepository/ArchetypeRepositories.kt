@@ -1,7 +1,9 @@
-package org.splashform.archetypeLibrary
+package org.splashform.archetypeRepository
 
 import org.splashform.adl2Common.ArchetypeEnv
-import org.splashform.adl2Shredder.RepositoryShredder
+import org.splashform.archetypeCompiler.ArchetypeExportSummary
+import org.splashform.archetypeCompiler.ExportForm
+import org.splashform.archetypeCompiler.ExportSyntax
 import java.io.File
 
 /**
@@ -94,7 +96,7 @@ class ArchetypeRepositories : Iterable<ArchetypeRepositoryInterface> {
 
         // Now we shred the legacy single-file archetypes, if not already done.
         //if (!repoIf.isShredded)
-            RepositoryShredder.shred(repoIf)
+        repoIf.shred()
 
         // Populate libraries from the shredded area.
         repoIf.populateLibraries()
@@ -108,6 +110,18 @@ class ArchetypeRepositories : Iterable<ArchetypeRepositoryInterface> {
         lastRepositoryInterface = repoIf
         repositories[repositoryPath] = repoIf
     }
+
+    /**
+     * Export all valid archetypes and templates of the repository at [repoPath] to its
+     * generated-files directory (`adl2-gen`, or `adl2-gen+rm` if [includeRm]) - see
+     * [ArchetypeRepositoryInterface.export].
+     */
+    fun export(
+        repoPath: String,
+        form: ExportForm = ExportForm.FLAT,
+        syntax: ExportSyntax = ExportSyntax.ADL2,
+        includeRm: Boolean = false
+    ): ArchetypeExportSummary = item(repoPath).export(form, syntax, includeRm)
 
     /** Remove [repo] and all its libraries from the configuration (nothing on disk is touched). */
     fun remove(repo: ArchetypeRepositoryInterface) {

@@ -91,6 +91,37 @@ class ArchetypeSerialiserTest {
         }
     }
 
+    /**
+     * The flat form of a template includes the flat forms of its overlays, as template overlays;
+     * shredded and materialised again, the template and each overlay have the same definition.
+     */
+    @Test
+    fun flatTemplateWithOverlaysRoundTrips() {
+        useTemplateLibrary()
+        val template = assertIs<ArchLibTemplate>(compile(CLINICAL_INFO_ID))
+        listOf(false, true).forEach { includeRm ->
+            val adl = template.serialiseFlatAdl2(includeRm = includeRm)
+            assertTrue(adl.startsWith("template (adl_version=2.3.0; "), adl.lineSequence().first())
+            assertEquals(template.overlays.size, Regex("^template_overlay$", RegexOption.MULTILINE).findAll(adl).count())
+
+            val reporter = CompileStatusReporter(CLINICAL_INFO_ID)
+            val materializer = ArchetypeMaterializer(AmmDefinitions.ARTEFACT_TYPE_TEMPLATE, reshred(adl, CLINICAL_INFO_ID, "flat-tpl-$includeRm").path)
+            val materialised = assertNotNull(materializer.materialize(reporter), reporter.statuses.toString())
+            assertEquals(definitionText(template.flatArchetypeProcessed(includeRm)), definitionText(materialised))
+
+            val overlayDirs = materializer.overlayDirs()
+            assertEquals(template.overlays.size, overlayDirs.size)
+            template.overlays.forEach { overlay ->
+                val overlayDir = assertNotNull(overlayDirs.firstOrNull { it -> File(it, "id").readText().trim() == overlay.id.physicalId }, "overlay ${overlay.id.physicalId} not shredded")
+                val ovlReporter = CompileStatusReporter(overlay.id.physicalId)
+                val ovlMaterialised = ArchetypeMaterializer(AmmDefinitions.ARTEFACT_TYPE_TEMPLATE_OVERLAY, overlayDir.path)
+                    .materializeOverlay(ovlReporter, materialised.originalLanguage)
+                assertNotNull(ovlMaterialised, ovlReporter.statuses.toString())
+                assertEquals(definitionText(overlay.flatArchetypeProcessed(includeRm)), definitionText(ovlMaterialised), overlay.id.physicalId)
+            }
+        }
+    }
+
     // ---------------- Operational templates ----------------
 
     @Test

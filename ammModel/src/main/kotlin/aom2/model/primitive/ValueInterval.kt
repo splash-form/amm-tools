@@ -38,19 +38,17 @@ data class ValueInterval<T : Comparable<T>>(
         return lowerOk && upperOk
     }
 
+    /**
+     * The interval in cADL syntax (without the delimiting `|`), as in the Eiffel `INTERVAL.as_string`:
+     * a single value for a point interval; `>=lower` / `>lower` if there is no upper bound;
+     * `<=upper` / `<upper` if there is no lower bound; otherwise `lower..upper`, with each excluded
+     * bound marked by `>` or `<`.
+     */
     fun asString(): String = when {
         isPoint -> lower.toString()
-        else -> buildString {
-            lower?.let {
-                if (!lowerIncluded) append('>')
-                append(it)
-            }
-            append("..")
-            upper?.let {
-                if (!upperIncluded) append('<')
-                append(it)
-            }
-        }
+        upper == null -> (if (lowerIncluded) ">=" else ">") + lower
+        lower == null -> (if (upperIncluded) "<=" else "<") + upper
+        else -> (if (lowerIncluded) "" else ">") + lower + ".." + (if (upperIncluded) "" else "<") + upper
     }
 
     override fun toString(): String = asString()

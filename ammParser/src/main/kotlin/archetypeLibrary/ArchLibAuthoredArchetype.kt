@@ -31,6 +31,7 @@ open class ArchLibAuthoredArchetype(
     init {
         require(path.isNotEmpty())
         this.id = id
+        this.sourcePath = path
         this.parentRef = readParentRef(path)
     }
 

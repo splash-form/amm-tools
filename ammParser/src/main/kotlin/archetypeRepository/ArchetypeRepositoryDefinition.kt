@@ -1,4 +1,4 @@
-package org.splashform.archetypeLibrary
+package org.splashform.archetypeRepository
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString

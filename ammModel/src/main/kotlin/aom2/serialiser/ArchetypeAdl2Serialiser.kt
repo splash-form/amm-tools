@@ -51,13 +51,29 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
     override val formatItems: Map<Int, String> = NATIVE_FORMAT_ITEMS
 
     /** Serialise [archetype] to ADL2 text; [lang] is the language of any linguistic elements in the definition. */
-    fun serialise(archetype: Archetype, lang: String = archetype.originalLanguage): String {
+    fun serialise(archetype: Archetype, lang: String = archetype.originalLanguage): String =
+        serialiseArchetype(archetype, lang, false)
+
+    /**
+     * Serialise [archetype] to ADL2 text as a template overlay, i.e. with the `template_overlay`
+     * keyword, no meta-data, and only the specialise statement, definition and terminology
+     * sections, as in the source form of a template. Used for the flat forms of template overlays,
+     * which are flat copies of their parents, and therefore authored archetypes; [lang] as for
+     * [serialise].
+     */
+    fun serialiseAsOverlay(archetype: Archetype, lang: String = archetype.originalLanguage): String =
+        serialiseArchetype(archetype, lang, true)
+
+    // ---------------- Implementation ----------------
+
+    /** Serialise [archetype] to ADL2 text, as a template overlay if [asOverlay]. */
+    private fun serialiseArchetype(archetype: Archetype, lang: String, asOverlay: Boolean): String {
         val odinWriter = OdinSyntaxWriter()
 
         // serialise the languages and description
         var langSerialised = ""
         var descSerialised = ""
-        if (archetype is AuthoredArchetype) {
+        if (archetype is AuthoredArchetype && !asOverlay) {
             langSerialised = odinWriter.languageSection(archetype.originalLanguage, archetype.translations)
             descSerialised = odinWriter.descriptionSection(archetype.description)
         }
@@ -72,7 +88,7 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
         val termSerialised = odinWriter.terminologySection(archetype.terminology)
 
         // annotations
-        val annotations = (archetype as? AuthoredArchetype)?.annotations
+        val annotations = if (asOverlay) null else (archetype as? AuthoredArchetype)?.annotations
         val annSerialised = if (annotations != null && !annotations.isEmpty()) odinWriter.annotationsSection(annotations) else ""
 
         // OPT only: component_terminologies section
@@ -82,13 +98,12 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
             ""
 
         // put it all together
-        return serialiseFromParts(archetype, langSerialised, descSerialised, defSerialised, termSerialised, annSerialised, compTermsSerialised)
+        return serialiseFromParts(archetype, asOverlay, langSerialised, descSerialised, defSerialised, termSerialised, annSerialised, compTermsSerialised)
     }
-
-    // ---------------- Implementation ----------------
 
     private fun serialiseFromParts(
         archetype: Archetype,
+        asOverlay: Boolean,
         langSerialised: String,
         descSerialised: String,
         defSerialised: String,
@@ -100,7 +115,7 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
         append(formatItem(FMT_DOC_STYLES))
         append(formatItem(FMT_START_BODY))
 
-        append(archetypeIdSerialised(archetype))
+        append(archetypeIdSerialised(archetype, asOverlay))
 
         // specialise statement
         archetype.parentArchetypeId?.let { pid ->
@@ -153,10 +168,10 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
     }
 
     /** Artefact type, top-level meta-data and archetype id, followed by a blank line. */
-    private fun archetypeIdSerialised(archetype: Archetype): String = buildString {
-        val archKwStr = StringBuilder(symbol(artefactTypeSymbol(archetype)))
+    private fun archetypeIdSerialised(archetype: Archetype, asOverlay: Boolean): String = buildString {
+        val archKwStr = StringBuilder(symbol(if (asOverlay) SYM_TEMPLATE_OVERLAY else artefactTypeSymbol(archetype)))
 
-        if (archetype is AuthoredArchetype) {
+        if (archetype is AuthoredArchetype && !asOverlay) {
             val kwList = mutableListOf<String>()
 
             // adl_version

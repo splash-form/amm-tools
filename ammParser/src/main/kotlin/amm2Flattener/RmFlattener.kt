@@ -21,6 +21,11 @@ import org.splashform.bmmModel.metaModel.model.BmmModel
  * properties, so the cardinality of a container attribute is set from the property's object
  * multiplicity (`0..*`, which is what the Eiffel BMM cardinality also is, unless a schema
  * states otherwise).
+ *
+ * Another difference: attributes constraining computed properties (allowed by the validator with
+ * warning WCARMC) are left as they are, as are their child objects. In the Eiffel BMM these are
+ * properties marked `is_computed`, with their own existence; here they are BMM functions, which
+ * have no existence or multiplicity to copy.
  */
 class RmFlattener private constructor(archetype: Archetype, refModel: BmmModel) {
 
@@ -48,7 +53,7 @@ class RmFlattener private constructor(archetype: Archetype, refModel: BmmModel) 
     /** Copy existence and cardinality from the reference model to [node] if it doesn't have them set; infer occurrences. */
     private fun rmNodeFlattenEnter(node: ArchetypeConstraint) {
         when {
-            node is CAttribute && node.parent != null -> {
+            node is CAttribute && isRmProperty(node) -> {
                 val rmAttrDesc = refModel.propertyDefinition(requireNotNull(node.parent).rmTypeName, node.rmAttributeName)
                 if (node.existence == null)
                     node.existence = AmmValidationContext.toAmmInterval(rmAttrDesc.existence)
@@ -62,10 +67,16 @@ class RmFlattener private constructor(archetype: Archetype, refModel: BmmModel) 
             // here the logic is a bit trickier: there is no such thing as 'occurrences' in the
             // reference model, so it is set from the enclosing attribute cardinality if a
             // container, or set to RM existence if not a container
-            node is CObject && !(node is ArchetypeSlot && node.isClosed) ->
+            node is CObject && !(node is ArchetypeSlot && node.isClosed) && node.parent?.let { it -> isRmProperty(it) } != false ->
                 if (node.occurrences == null)
                     node.setOccurrences(node.effectiveOccurrences(::rmPropertyObjectMultiplicity))
         }
+    }
+
+    /** True if [ca] has a parent object, and is a (non-computed) property of its RM type. */
+    private fun isRmProperty(ca: CAttribute): Boolean {
+        val co = ca.parent ?: return false
+        return refModel.hasTypeClassDefinition(co.rmTypeName) && refModel.hasProperty(co.rmTypeName, ca.rmAttributeName)
     }
 
     private fun rmPropertyObjectMultiplicity(aTypeName: String, aPropPath: String) =

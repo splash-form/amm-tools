@@ -127,6 +127,23 @@ class ArchLibTemplate(
     }
 
     /**
+     * The flat form of the template, serialised to ADL2: the flat template, followed by the flat
+     * forms of its overlays, each preceded by a divider line and serialised as a template overlay
+     * (see [ArchetypeAdl2Serialiser.serialiseAsOverlay]), as for [serialiseDifferentialAdl2]. RM
+     * multiplicities are included in all of them if [includeRm].
+     */
+    override fun serialiseFlatAdl2(lang: String?, includeRm: Boolean): String = buildString {
+        val flatTpl = flatArchetypeProcessed(includeRm)
+        val tplLang = lang ?: flatTpl.originalLanguage
+        val serialiser = ArchetypeAdl2Serialiser()
+        append(serialiser.serialise(flatTpl, tplLang))
+        overlays.forEach { overlay ->
+            append(Adl2SyntaxDefinitions.SOURCE_TEMPLATE_OVERLAY_DIVIDER)
+            append(serialiser.serialiseAsOverlay(overlay.flatArchetypeProcessed(includeRm), tplLang))
+        }
+    }
+
+    /**
      * The operational template, serialised to ADL2, with RM multiplicities included if
      * [includeRm]; [lang] as for [serialiseDifferentialAdl2].
      */

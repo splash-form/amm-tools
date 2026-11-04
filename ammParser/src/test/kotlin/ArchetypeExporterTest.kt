@@ -26,12 +26,18 @@ class ArchetypeExporterTest {
     fun testBuildArgsHoldExportSettings() {
         val args = ArchetypeExporterBuildArgs(
             exportDir = "/tmp",
-            syntax = "ADL",
-            exportFlat = true,
-            exportWithRm = false,
-            optsOnly = false
+            sourceRootDir = "/tmp",
+            syntax = ExportSyntax.ADL2,
+            form = ExportForm.FLAT,
+            exportWithRm = false
         )
-        assertEquals("ADL", args.syntax)
-        assertTrue(args.exportFlat)
+        assertEquals(ExportSyntax.ADL2, args.syntax)
+        assertEquals(ExportForm.FLAT, args.form)
+    }
+
+    @Test
+    fun testExportSummariesAdd() {
+        val total = ArchetypeExportSummary(3, 1, 0) + ArchetypeExportSummary(2, 0, 1)
+        assertEquals(ArchetypeExportSummary(5, 1, 1), total)
     }
 }

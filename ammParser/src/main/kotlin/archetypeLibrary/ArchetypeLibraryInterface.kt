@@ -64,7 +64,10 @@ class ArchetypeLibraryInterface(libraryPath: String, repositoryKey: String) {
     fun createLibrary(): ArchetypeLibrary = ArchetypeLibrary(this).also { it -> it.populate() }
 
     companion object {
-        const val LIB_FILE_NAME: String = "_repo_lib.json"
+        /** Base name (without extension) of the library definition and index files. */
+        const val LIB_FILE_BASE_NAME: String = "_repo_lib"
+
+        const val LIB_FILE_NAME: String = "$LIB_FILE_BASE_NAME.json"
         private const val LIBRARY_DEFINITION_UNAVAILABLE: String = "(definition not found)"
 
         fun validLibraryPath(path: String): Boolean =
