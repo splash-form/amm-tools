@@ -8,8 +8,8 @@ import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CComplexObjectProxy
 import org.splashform.aom2.model.constraint.CIterator
 import org.splashform.aom2.model.constraint.CObject
-import org.splashform.aom2.model.constraint.CObjectVisitorIterator
-import org.splashform.aom2.model.constraint.CRollupBuilder
+import org.splashform.aom2.visitor.CObjectVisitorIterator
+import org.splashform.aom2.visitor.CRollupBuilder
 import org.splashform.aom2.model.primitive.CPrimitiveObject
 import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
@@ -199,6 +199,30 @@ open class Archetype protected constructor(
             }
         }
         return result
+    }
+
+    /**
+     * Generate a logical path in [language] from a physical path [physPath]; if [withCodes], use
+     * the annotated form of each code, i.e. "code|text|".
+     */
+    open fun annotatedPath(physPath: String, language: String, withCodes: Boolean): String {
+        require(language.isNotEmpty()) { "a_lang_valid" }
+        val ogPhysPath = OgPath(physPath)
+        val ogLogPath = OgPath(ogPhysPath)
+        for (i in 0 until ogPhysPath.count) {
+            val physItem = ogPhysPath.itemAt(i)
+            if (physItem.isAddressable) {
+                val idCode = physItem.objectId
+                ogLogPath.itemAt(i).objectId = when {
+                    Adl2TermCodeTools.isValidIdCode(idCode) && terminology.hasIdCode(idCode) -> {
+                        val text = terminology.termDefinition(language, idCode).text
+                        if (withCodes) Adl2TermCodeTools.annotatedCode(idCode, text, "") else text
+                    }
+                    else -> idCode
+                }
+            }
+        }
+        return ogLogPath.asString()
     }
 
     // -------- Status Report --------

@@ -6,6 +6,7 @@ import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.constraint.CIterator
 import org.splashform.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.serialiser.ArchetypeAdl2Serialiser
 import org.splashform.amm2Validator.AmmPhase3Validator
 import org.splashform.amm2Validator.AmmValidationContext
 import org.splashform.aom2.common.AdlMessages
@@ -45,14 +46,16 @@ import java.time.Instant
  *    RM flattening is done only if requested by the caller.
  *  - Detection of source changes on disk (`signal_source_edited`, `old_semantic_parent_name`) —
  *    see [org.splashform.archetypeCompiler.ArchetypeLibraryCompiler]'s class doc.
- *  - Paths/serialisation/statistics/editing feature groups (`all_paths`, `serialised_*`,
- *    `generate_statistics`, `flat_archetype_editable`, ...) — GUI/publishing concerns.
+ *  - Paths/statistics/editing feature groups (`all_paths`, `generate_statistics`,
+ *    `flat_archetype_editable`, ...) — GUI/publishing concerns. Of the serialisation features
+ *    (`serialised_*`), only serialisation to ADL2 is provided ([serialiseDifferentialAdl2],
+ *    [serialiseFlatAdl2]).
  *  - `group_name`'s compilation-state suffixes (UI icon keys); [groupName] is just [artefactType].
  *  - `status` (a running text log of the last operation) — subsumed by [errors].
  */
 abstract class ArchLibArchetype : ArchLibItem() {
 
-    // ---------------- Identification ----------------
+    // -------------------------------- Identification --------------------------------
 
     abstract val artefactType: String
 
@@ -102,7 +105,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
     val semanticParentId: String
         get() = if (isSpecialised) requireNotNull(specialisationParent).id.asString() else id.qualifiedRmClass
 
-    // ---------------- Relationships ----------------
+    // -------------------------------- Relationships --------------------------------
 
     /**
      * Descriptors of slot fillers or other external references, keyed by archetype id; currently
@@ -189,7 +192,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
         clientsIndex.add(anArchetypeId)
     }
 
-    // ---------------- Artifacts ----------------
+    // -------------------------------- Artifacts --------------------------------
 
     /**
      * Archetype representing the differential structure with respect to the parent archetype;
@@ -214,7 +217,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
     val safeFlatArchetype: AuthoredArchetype
         get() = requireNotNull(flatArchetype) { "flat archetype of ${id.physicalId} not available" }
 
-    // ---------------- Compilation ----------------
+    // -------------------------------- Compilation --------------------------------
 
     /** Current compilation state, obeying the state machine described in [compile]. */
     var compilationState: CompilationState = CompilationState.UNREAD
@@ -339,7 +342,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
         errors.logAll(level, header)
     }
 
-    // ---------------- Compilation (state machine actions) ----------------
+    // -------------------------------- Compilation (state machine actions) --------------------------------
 
     /**
      * Action to perform in [state], or null if no further progress can be made from it in this
@@ -517,7 +520,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
         compileFinished = true
     }
 
-    // ---------------- Flattening ----------------
+    // -------------------------------- Flattening --------------------------------
 
     /**
      * (Re)generate [flatArchetype]: for a specialised archetype, by flattening
@@ -595,7 +598,27 @@ abstract class ArchLibArchetype : ArchLibItem() {
         }
     }
 
-    // ---------------- Implementation ----------------
+    // -------------------------------- Serialisation --------------------------------
+
+    /**
+     * The differential (i.e. source) form of the archetype, serialised to ADL2; [lang] is the
+     * language of any linguistic elements in the output, by default the original language.
+     */
+    open fun serialiseDifferentialAdl2(lang: String? = null): String {
+        val diffArch = safeDifferentialArchetype
+        return ArchetypeAdl2Serialiser().serialise(diffArch, lang ?: diffArch.originalLanguage)
+    }
+
+    /**
+     * The flat form of the archetype, serialised to ADL2, with RM multiplicities included if
+     * [includeRm]; [lang] as for [serialiseDifferentialAdl2].
+     */
+    fun serialiseFlatAdl2(lang: String? = null, includeRm: Boolean = false): String {
+        val flatArch = flatArchetypeProcessed(includeRm)
+        return ArchetypeAdl2Serialiser().serialise(flatArch, lang ?: flatArch.originalLanguage)
+    }
+
+    // -------------------------------- Implementation --------------------------------
 
     private var compileFinished: Boolean = false
 

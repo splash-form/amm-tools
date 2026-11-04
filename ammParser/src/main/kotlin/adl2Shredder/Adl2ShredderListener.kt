@@ -103,11 +103,13 @@ class Adl2ShredderListener(
     }
 
     /**
-     * Operational templates aren't shredded (see [ArchetypeShredder]'s class doc) — [result] is
-     * deliberately left unset here, and [ArchetypeShredder] checks the parse tree directly
-     * (before touching [result] at all) to detect and skip these.
+     * Operational templates aren't shredded (see [ArchetypeShredder]'s class doc): [ArchetypeShredder]
+     * checks the parse tree directly to detect and skip these. The sections are still read into
+     * [result], so that the syntax of a (e.g. generated) operational template can be checked.
      */
-    override fun enterOperationalTemplate(ctx: Adl2Parser.OperationalTemplateContext) {}
+    override fun enterOperationalTemplate(ctx: Adl2Parser.OperationalTemplateContext) {
+        startResult(AmmDefinitions.ARTEFACT_TYPE_OPERATIONAL_TEMPLATE)
+    }
 
     override fun exitOperationalTemplate(ctx: Adl2Parser.OperationalTemplateContext) {}
 

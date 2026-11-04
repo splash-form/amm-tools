@@ -1,8 +1,12 @@
-package org.splashform.aom2.model.constraint
+package org.splashform.aom2.visitor
+
+import org.splashform.aom2.model.constraint.ArchetypeConstraint
+import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CComplexObject
 
 /**
- * Tree iterator for C_OBJECT structures, recursing directly over [CComplexObject.attributes] /
- * [CAttribute.children] (rather than through the object-graph representation — see [CIterator]
+ * Tree iterator for C_OBJECT structures, recursing directly over [org.splashform.aom2.model.constraint.CComplexObject.attributes] /
+ * [org.splashform.aom2.model.constraint.CAttribute.children] (rather than through the object-graph representation — see [org.splashform.aom2.model.constraint.CIterator]
  * for that style). Supplies the standard 'do all' function which performs an action on entry to
  * each node, descends, then performs an action on exit; plus variants that stop descending at a
  * 'surface' of nodes determined by a predicate.

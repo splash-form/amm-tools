@@ -1,7 +1,7 @@
 package org.splashform.aom2.model.primitive
 
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
-import org.splashform.aom2.model.constraint.CVisitor
+import org.splashform.aom2.visitor.CVisitor
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 
 /**
@@ -133,7 +133,11 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject(no
         if (assumedValue == oldCode) assumedValue = newCode
     }
 
-    fun asString(): String = "[$constraint]"
+    override fun asString(): String = buildString {
+        append('[').append(constraint)
+        assumedValue?.let { it -> append("; ").append(it) }
+        append(']')
+    }
 
     /** Output with "local::" prepended to [valueSetExpanded]. */
     fun asExpandedString(localTerminologyId: String = "local"): String = buildString {

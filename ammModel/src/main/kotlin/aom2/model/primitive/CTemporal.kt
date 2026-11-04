@@ -64,7 +64,7 @@ abstract class CTemporal protected constructor(
     /** Always true: pattern-constraint value checking is not implemented, matching the Eiffel original. */
     fun validValue(value: String): Boolean = true
 
-    fun asString(): String = buildString {
+    override fun asString(): String = buildString {
         pattern?.let { append(it) }
         assumedValue?.let {
             if (isNotEmpty()) append("; ")

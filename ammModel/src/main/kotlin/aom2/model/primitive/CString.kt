@@ -1,7 +1,7 @@
 package org.splashform.aom2.model.primitive
 
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
-import org.splashform.aom2.model.constraint.CVisitor
+import org.splashform.aom2.visitor.CVisitor
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 
 /**
@@ -107,7 +107,7 @@ class CString private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
 
     fun constraintAsString(): String = values.joinToString(", ") { if (isRegexString(it)) it else "\"$it\"" }
 
-    fun asString(): String = buildString {
+    override fun asString(): String = buildString {
         append(constraintAsString())
         assumedValue?.let { av ->
             append("; ")

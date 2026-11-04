@@ -87,7 +87,7 @@ abstract class COrdered<T : Comparable<T>> protected constructor(
         if (ivl.isPoint) ivl.asString() else "|${ivl.asString()}|"
     }
 
-    fun asString(): String = buildString {
+    override fun asString(): String = buildString {
         append(constraintAsString())
         assumedValue?.let { append("; ").append(it) }
     }

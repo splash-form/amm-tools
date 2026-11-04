@@ -18,8 +18,8 @@ class TranslationDetails(language: String) {
     /** Language of this translation. */
     val language: String = language
 
-    /** Translator name and other demographic details. */
-    val author: MutableMap<String, String> = mutableMapOf("name" to UNKNOWN_VALUE)
+    /** Translator name and other demographic details; empty until set, as in the Eiffel original. */
+    val author: MutableMap<String, String> = mutableMapOf()
 
     /** Accreditation of the translator, usually a national translators' association id. */
     var accreditation: String? = null

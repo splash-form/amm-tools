@@ -1,5 +1,12 @@
-package org.splashform.aom2.model.constraint
+package org.splashform.aom2.visitor
 
+import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.constraint.ArchetypeSlot
+import org.splashform.aom2.model.constraint.CArchetypeRoot
+import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.constraint.CComplexObjectProxy
+import org.splashform.aom2.model.constraint.CLeafObject
 import org.splashform.aom2.model.primitive.CBoolean
 import org.splashform.aom2.model.primitive.CDate
 import org.splashform.aom2.model.primitive.CDateTime
@@ -10,17 +17,58 @@ import org.splashform.aom2.model.primitive.CReal
 import org.splashform.aom2.model.primitive.CString
 import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.aom2.model.primitive.CTime
+import org.splashform.aom2.model.terminology.ArchetypeTerminology
 
 /**
  * Generic visitor for the C_xxx constraint model classes. Drives dispatch during a tree walk
- * (see [CObjectVisitorIterator]); `startXxx` methods must be implemented, `endXxx` default to
+ * (see [aom2.visitor.CObjectVisitorIterator]); `startXxx` methods must be implemented, `endXxx` default to
  * doing nothing.
  *
- * The Eiffel original's `initialise(archetype)`/`finalise` lifecycle hooks (which stash the
- * target archetype and its terminology stack) are not yet converted here, pending the
- * `Archetype`/`ArchetypeTerminology` classes; add them once needed.
+ * Visitors that need the archetype being visited (e.g. serialisers) call [initialise] before the
+ * walk, which sets [archetype], [differentialView], [archetypeSpecialisationLevel] and the
+ * [terminologies] stack; visitors that don't (e.g. [CRollupBuilder]) need not call it.
  */
 abstract class CVisitor {
+
+    // ---------------- Initialisation ----------------
+
+    /** Set up the visitor for a walk of the definition of [archetype]. */
+    open fun initialise(archetype: Archetype) {
+        archetypeBacking = archetype
+        differentialView = archetype.isDifferential
+        archetypeSpecialisationLevel = archetype.specialisationDepth
+        terminologies.clear()
+        terminologies.addLast(archetype.terminology)
+    }
+
+    // ---------------- Access ----------------
+
+    /** The archetype whose definition is being visited. Requires [initialise] to have been called. */
+    val archetype: Archetype
+        get() = checkNotNull(archetypeBacking) { "visitor not initialised" }
+
+    /** True if [archetype] is in differential form. */
+    var differentialView: Boolean = false
+        private set
+
+    /** Specialisation depth of [archetype]. */
+    var archetypeSpecialisationLevel: Int = 0
+        private set
+
+    /**
+     * Stack of terminologies, the top of which is that of the archetype whose part of the
+     * definition is being visited; in an operational template, component terminologies are
+     * pushed and popped on entry to and exit from each `use_archetype` node.
+     */
+    val terminologies: ArrayDeque<ArchetypeTerminology> = ArrayDeque()
+
+    /** The current terminology, i.e. the top of [terminologies]. */
+    val terminology: ArchetypeTerminology
+        get() = terminologies.last()
+
+    private var archetypeBacking: Archetype? = null
+
+    // ---------------- Visitor ----------------
 
     abstract fun startCComplexObject(node: CComplexObject, depth: Int)
     open fun endCComplexObject(node: CComplexObject, depth: Int) {}

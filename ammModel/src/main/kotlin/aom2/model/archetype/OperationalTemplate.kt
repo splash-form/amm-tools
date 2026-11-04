@@ -163,7 +163,7 @@ class OperationalTemplate private constructor(
      * Generate a logical path in [language] from a physical path [physPath]; if [withCodes], use
      * the annotated form of each code, i.e. "code|text|".
      */
-    fun annotatedPath(physPath: String, language: String, withCodes: Boolean): String {
+    override fun annotatedPath(physPath: String, language: String, withCodes: Boolean): String {
         var refTerminology: ArchetypeTerminology = terminology
         val ogPhysPath = OgPath(physPath)
         val ogLogPath = OgPath(ogPhysPath)

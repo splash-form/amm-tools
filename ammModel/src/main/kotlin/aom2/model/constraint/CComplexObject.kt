@@ -1,5 +1,6 @@
 package org.splashform.aom2.model.constraint
 
+import org.splashform.aom2.visitor.CVisitor
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.ammUtils.objectGraph.OgItem

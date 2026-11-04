@@ -7,8 +7,8 @@ import org.splashform.ammUtils.objectGraph.OgObjectNode
 /**
  * Generic iterator for C_xxx class structures, walking the underlying object-graph
  * representation and dispatching only to nodes whose content item is an [ArchetypeConstraint].
- * This just applies closures to constraint model nodes; to send a full [CVisitor] around, use
- * [CObjectVisitorIterator].
+ * This just applies closures to constraint model nodes; to send a full [aom2.visitor.CVisitor] around, use
+ * [aom2.visitor.CObjectVisitorIterator].
  */
 class CIterator(target: CComplexObject) {
 

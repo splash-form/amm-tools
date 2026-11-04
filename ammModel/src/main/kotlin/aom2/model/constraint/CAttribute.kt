@@ -1,5 +1,6 @@
 package org.splashform.aom2.model.constraint
 
+import org.splashform.aom2.visitor.CVisitor
 import org.splashform.aom2.model.archetype.MultiplicityInterval
 import org.splashform.aom2.model.primitive.CPrimitiveObject
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools

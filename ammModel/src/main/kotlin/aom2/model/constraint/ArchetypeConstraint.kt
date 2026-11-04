@@ -1,5 +1,6 @@
 package org.splashform.aom2.model.constraint
 
+import org.splashform.aom2.visitor.CVisitor
 import org.splashform.ammUtils.objectGraph.OgItem
 import org.splashform.ammUtils.objectGraph.OgPath
 import org.splashform.ammUtils.objectGraph.OgVisitable

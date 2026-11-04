@@ -4,10 +4,12 @@ import archetypeLibrary.ArchetypeEnv
 import org.splashform.amm2Flattener.TemplateFlattener
 import org.splashform.amm2Validator.AmmPhase4Validator
 import org.splashform.amm2Validator.AmmValidationContext
+import org.splashform.aom2.common.Adl2SyntaxDefinitions
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.archetype.Template
+import org.splashform.aom2.serialiser.ArchetypeAdl2Serialiser
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.grammarUtils.logger.CompileStatusReporter
 
@@ -28,9 +30,9 @@ import org.splashform.grammarUtils.logger.CompileStatusReporter
  *    library, since the Eiffel original re-creates them on each parse), and the resetting of the
  *    overlays in `validator_reset` — here the overlay descriptors have the same lifetime as the
  *    template's, and are recompiled like any other library archetype.
- *  - `select_archetype`/`select_flattened_archetype` (GUI), and the file-management and
- *    serialisation features (`save_opt_as`, `differential_serialised_native`,
- *    `opt_serialised_*`), left to the next phase, since they will be handled differently.
+ *  - `select_archetype`/`select_flattened_archetype` (GUI), and the file-management features
+ *    (`save_opt_as`); serialisation is to ADL2 only ([serialiseDifferentialAdl2],
+ *    [serialiseOptAdl2]).
  */
 class ArchLibTemplate(
     path: String,
@@ -41,7 +43,7 @@ class ArchLibTemplate(
     override val artefactType: String
         get() = AmmDefinitions.ARTEFACT_TYPE_TEMPLATE
 
-    // ---------------- Artefacts ----------------
+    // -------------------------------- Artefacts --------------------------------
 
     /** Descriptors of the overlays of this template. */
     val overlays: MutableList<ArchLibTemplateOverlay> = mutableListOf()
@@ -76,7 +78,7 @@ class ArchLibTemplate(
         overlays.add(overlayDescriptor)
     }
 
-    // ---------------- Compilation ----------------
+    // -------------------------------- Compilation --------------------------------
 
     /**
      * Perform phase 4 validation of the flat template, i.e. with respect to its fillers.
@@ -95,7 +97,7 @@ class ArchLibTemplate(
         compilationState = if (phase4Ctx.passed) CompilationState.VALIDATED else CompilationState.VALIDATE_FAILED
     }
 
-    // ---------------- Flattening ----------------
+    // -------------------------------- Flattening --------------------------------
 
     /** Expand the flat template, by substitution of all references with their structures. */
     private fun templateCompiled(includeRm: Boolean): OperationalTemplate {
@@ -109,4 +111,28 @@ class ArchLibTemplate(
         super.clearCache()
         operationalTemplateCache = null
     }
+
+    // -------------------------------- Serialisation --------------------------------
+
+    /**
+     * The source form of the template, serialised to ADL2: the differential template, followed
+     * by its overlays, each preceded by a divider line.
+     */
+    override fun serialiseDifferentialAdl2(lang: String?): String = buildString {
+        append(super.serialiseDifferentialAdl2(lang))
+        overlays.forEach { overlay ->
+            append(Adl2SyntaxDefinitions.SOURCE_TEMPLATE_OVERLAY_DIVIDER)
+            append(overlay.serialiseDifferentialAdl2(null))
+        }
+    }
+
+    /**
+     * The operational template, serialised to ADL2, with RM multiplicities included if
+     * [includeRm]; [lang] as for [serialiseDifferentialAdl2].
+     */
+    fun serialiseOptAdl2(lang: String? = null, includeRm: Boolean = false): String {
+        val optArch = if (includeRm) optWithRm else opt
+        return ArchetypeAdl2Serialiser().serialise(optArch, lang ?: optArch.originalLanguage)
+    }
+
 }

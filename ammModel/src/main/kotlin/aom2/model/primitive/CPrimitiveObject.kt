@@ -70,5 +70,8 @@ abstract class CPrimitiveObject protected constructor(
 
     abstract override fun deepCopy(): CPrimitiveObject
 
+    /** The constraint of this node, including any assumed value, in ADL2 syntax. */
+    abstract fun asString(): String
+
     override fun createDefaultRepresentation(): OgItem = OgObjectLeaf(initialNodeId)
 }
