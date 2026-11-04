@@ -1,6 +1,6 @@
 package org.splashform.archetypeLibrary
 
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.amm2Flattener.TemplateFlattener
 import org.splashform.amm2Validator.AmmPhase4Validator
 import org.splashform.amm2Validator.AmmValidationContext

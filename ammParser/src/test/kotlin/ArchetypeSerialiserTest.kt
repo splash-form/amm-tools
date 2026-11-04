@@ -1,4 +1,4 @@
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import org.antlr.v4.kotlinruntime.CharStreams

@@ -1,4 +1,4 @@
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.BeforeEach

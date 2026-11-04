@@ -1,6 +1,6 @@
 package org.splashform.archetypeCompiler
 
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.grammarUtils.compilerUtils.BuildManager

@@ -1,4 +1,4 @@
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.archetypeLibrary.ArchetypeRepositoryInterface
 import java.io.File
 

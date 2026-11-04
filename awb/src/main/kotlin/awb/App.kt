@@ -2,7 +2,7 @@
 
 package org.splashform.awb
 
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import awb.AppShell
 
 import kotlinx.cli.ArgParser

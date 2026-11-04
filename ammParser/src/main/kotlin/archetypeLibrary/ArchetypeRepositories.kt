@@ -1,6 +1,6 @@
 package org.splashform.archetypeLibrary
 
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.adl2Shredder.RepositoryShredder
 import java.io.File
 

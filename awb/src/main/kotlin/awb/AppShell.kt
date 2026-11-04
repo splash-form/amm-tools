@@ -1,6 +1,6 @@
 package awb
 
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.awb.AppConfig
 import org.splashform.awb.AppConfig.CURRENT_LIBRARY_NAME
 import org.splashform.awb.AppConfig.REFERENCE_MODELS

@@ -1,6 +1,6 @@
 package org.splashform.archetypeLibrary
 
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import obsolete.ArchetypeMiniParser
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

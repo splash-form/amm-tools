@@ -1,6 +1,6 @@
 package org.splashform.adl2Shredder
 
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import org.antlr.v4.kotlinruntime.CharStreams
 import org.splashform.grammarUtils.Logger
 import java.io.File

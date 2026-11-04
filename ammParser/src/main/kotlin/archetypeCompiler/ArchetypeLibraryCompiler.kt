@@ -1,6 +1,6 @@
 package org.splashform.archetypeCompiler
 
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.grammarUtils.compilerUtils.BuildManager
@@ -13,7 +13,7 @@ data class ArchetypeCompilerBuildArgs(val fromScratch: Boolean)
 /**
  * Archetype compiler interface. This object knows how to compile a system of archetypes found in
  * the current [ArchetypeLibrary]. Converted from the Eiffel `ARCHETYPE_COMPILER`. The shared
- * instance is [archetypeLibrary.ArchetypeEnv.archetypeLibraryCompiler].
+ * instance is [ArchetypeEnv.archetypeLibraryCompiler].
  *
  * Per-archetype compilation is done by each [ArchLibArchetype]'s own state machine
  * ([ArchLibArchetype.compile]); [buildArchetype] drives it, including the two-phase handshake

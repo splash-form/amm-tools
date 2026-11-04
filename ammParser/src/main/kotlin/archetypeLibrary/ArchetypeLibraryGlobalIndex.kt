@@ -1,6 +1,6 @@
 package org.splashform.archetypeLibrary
 
-import archetypeLibrary.ArchetypeEnv
+import org.splashform.adl2Common.ArchetypeEnv
 
 /**
  * Shared, process-wide access to archetype libraries — in-memory logical catalogues of
