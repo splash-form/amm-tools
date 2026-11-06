@@ -19,6 +19,9 @@ import org.splashform.amm2Validator.AmmPhase2Validator
 import org.splashform.amm2Flattener.ArchetypeFlattener
 import org.splashform.amm2Flattener.RmFlattener
 import org.splashform.archetypeCompiler.CompilationState
+import org.splashform.archetypeStatistics.ArchetypeStatisticalAnalyser
+import org.splashform.aom2.model.constraint.ArchetypeConstraint
+import org.splashform.bmmModel.definitions.BasicDefinitions
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
@@ -608,6 +611,51 @@ abstract class ArchLibArchetype : ArchLibItem() {
                 flatArch.terminology.valueSets[node.constraint]?.let { vs -> node.setValueSetTerms(vs.members) }
             }
         }
+    }
+
+    // -------------------------------- Paths --------------------------------
+
+    /**
+     * Path map of the objects of the differential (if [differentialView]) or flat archetype
+     * whose RM type conforms to the archetype parent class of the RM (e.g. `LOCATABLE`), or
+     * to `Any` if the RM has none.
+     */
+    fun locatablePathMap(differentialView: Boolean): Map<String, ArchetypeConstraint> =
+        selectArchetype(differentialView).pathMapMatchingRmType(locatableTypeMatcher())
+
+    /**
+     * Descriptions in [language] of the paths of [locatablePathMap], with the segments separated
+     * by [delimiter], keyed by path.
+     */
+    fun locatableDescriptions(differentialView: Boolean, language: String, delimiter: String): Map<String, String> =
+        selectArchetype(differentialView).locatableDescriptions(language, delimiter, locatableTypeMatcher())
+
+    /** The differential archetype if [differentialView], else the flat archetype. */
+    private fun selectArchetype(differentialView: Boolean): Archetype =
+        if (differentialView) safeDifferentialArchetype else safeFlatArchetype
+
+    /** Matcher of RM types conforming to the archetype parent class of [refModel]. */
+    private fun locatableTypeMatcher(): (String) -> Boolean {
+        val model = refModel
+        val locatableClassName = model.ammProfile?.archetypeParentClass?.takeIf { it -> it.isNotEmpty() } ?: BasicDefinitions.ANY_TYPE_NAME
+        return { rmTypeName -> model.typeConformsTo(rmTypeName, locatableClassName) }
+    }
+
+    // -------------------------------- Statistics --------------------------------
+
+    /**
+     * Statistical analyser of the last call to [generateStatistics]; null if statistics have
+     * not been generated.
+     */
+    var statisticalAnalyser: ArchetypeStatisticalAnalyser? = null
+        private set
+
+    /** Generate statistics of the differential (if [inDifferentialMode]) or flat archetype. */
+    fun generateStatistics(inDifferentialMode: Boolean) {
+        require(isValid) { "is_valid" }
+        val tgtArch = selectArchetype(inDifferentialMode)
+        val flatParent = specialisationParent?.safeFlatArchetype
+        statisticalAnalyser = ArchetypeStatisticalAnalyser(tgtArch, flatParent, refModel).also { it -> it.analyse() }
     }
 
     // -------------------------------- Serialisation --------------------------------

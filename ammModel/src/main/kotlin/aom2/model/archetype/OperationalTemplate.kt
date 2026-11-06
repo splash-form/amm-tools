@@ -211,7 +211,7 @@ class OperationalTemplate private constructor(
     }
 
     /** Generate a logical path in [language] from a physical path [physPath]. */
-    fun semanticPath(physPath: String, language: String): OgPath {
+    override fun semanticPath(physPath: String, language: String): OgPath {
         var refTerminology: ArchetypeTerminology = terminology
         val ogPhysPath = OgPath(physPath)
         val result = OgPath(ogPhysPath)

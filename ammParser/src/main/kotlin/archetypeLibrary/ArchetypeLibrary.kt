@@ -3,6 +3,9 @@ package org.splashform.archetypeLibrary
 import org.splashform.aom2.common.AdlMessages
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.constraint.ArchetypeSlot
+import org.splashform.archetypeCompiler.CompilationState
+import org.splashform.archetypeStatistics.ArchetypeStatisticalDefinitions
+import org.splashform.archetypeStatistics.ArchetypeStatisticalReport
 import org.splashform.bmmModel.definitions.BasicDefinitions
 import org.splashform.bmmModel.definitions.BmmSyntaxDefinitions
 import org.splashform.bmmModel.metaModel.metaClass.BmmClass
@@ -312,6 +315,92 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
             if (desc.name in compClosure)
                 putClassNode(desc, classNode, rmPublisher, rmPackage, compClosure)
         }
+    }
+
+    // -------- Statistical Report --------
+
+    /** True if a compile has been attempted on all archetypes, so that statistics can be built. */
+    val canBuildStatistics: Boolean
+        get() {
+            var result = true
+            doAllArchetypes { ala -> result = result && ala.compileAttempted }
+            return result
+        }
+
+    /**
+     * Aggregated statistics of the valid archetypes, keyed by the id of the RM schema they are
+     * based on (a single library can contain archetypes of multiple RMs); set by [buildStatistics].
+     */
+    val archetypeStatistics: MutableMap<String, ArchetypeStatisticalReport> = linkedMapOf()
+
+    /**
+     * Library metrics, keyed by the names in [ArchetypeStatisticalDefinitions.LIBRARY_METRIC_NAMES],
+     * plus [ArchetypeStatisticalDefinitions.TOTAL_ARCHETYPE_COUNT]; set by [buildStatistics].
+     */
+    val compilationStatistics: MutableMap<String, Int> = linkedMapOf()
+
+    /**
+     * Qualified names of the valid archetypes containing terminology bindings, keyed by
+     * terminology id; an archetype with bindings to more than one terminology appears in more
+     * than one list. Set by [buildStatistics].
+     */
+    val terminologyBindingsStatistics: MutableMap<String, MutableList<String>> = linkedMapOf()
+
+    /**
+     * Build [archetypeStatistics], [compilationStatistics] and [terminologyBindingsStatistics].
+     * Unlike the Eiffel original, these are not rebuilt on access after further compile activity.
+     */
+    fun buildStatistics() {
+        require(canBuildStatistics) { "can_build_statistics" }
+        resetStatistics()
+
+        // the slot owners of each archetype (see ArchLibArchetype.isSupplier) are only posted
+        // when the slot fillers of the slot owner are computed, which is otherwise done on demand
+        doAllArchetypes { ala ->
+            if (ala.compilationState.atLeast(CompilationState.VALIDATED_PHASE_1))
+                ala.slotFillersIndex
+        }
+        doAllArchetypes { ala -> gatherStatistics(ala) }
+        compilationStatistics[ArchetypeStatisticalDefinitions.TOTAL_ARCHETYPE_COUNT] = archetypeCount
+    }
+
+    private fun resetStatistics() {
+        terminologyBindingsStatistics.clear()
+        archetypeStatistics.clear()
+        compilationStatistics.clear()
+        ArchetypeStatisticalDefinitions.LIBRARY_METRIC_NAMES.forEach { it -> compilationStatistics[it] = 0 }
+    }
+
+    /** Update the statistics from [ala]. */
+    private fun gatherStatistics(ala: ArchLibArchetype) {
+        if (ala.isSpecialised)
+            incrementCompilationStatistic(ArchetypeStatisticalDefinitions.SPECIALISED_ARCHETYPE_COUNT)
+        if (ala.differentialHasSlots)
+            incrementCompilationStatistic(ArchetypeStatisticalDefinitions.CLIENT_ARCHETYPE_COUNT)
+        if (ala.isSupplier)
+            incrementCompilationStatistic(ArchetypeStatisticalDefinitions.SUPPLIER_ARCHETYPE_COUNT)
+
+        // RM stats
+        if (ala.isValid) {
+            incrementCompilationStatistic(ArchetypeStatisticalDefinitions.VALID_ARCHETYPE_COUNT)
+            ala.safeDifferentialArchetype.terminology.termBindings.keys.forEach { terminologyId ->
+                terminologyBindingsStatistics.getOrPut(terminologyId) { mutableListOf() }.add(ala.qualifiedName)
+            }
+
+            ala.generateStatistics(true)
+            ala.statisticalAnalyser?.let { sa ->
+                val modelId = ala.refModel.modelId
+                val existing = archetypeStatistics[modelId]
+                if (existing != null)
+                    existing.merge(sa.stats)
+                else
+                    archetypeStatistics[modelId] = sa.stats.duplicate()
+            }
+        }
+    }
+
+    private fun incrementCompilationStatistic(metricName: String) {
+        compilationStatistics[metricName] = (compilationStatistics[metricName] ?: 0) + 1
     }
 
     // -------- Traversal --------

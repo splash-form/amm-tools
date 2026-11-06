@@ -14,25 +14,24 @@ import org.splashform.archetypeLibrary.ArchetypeLibrary
  *
  * Converted from the Eiffel `TEMPLATE_FLATTENER`.
  *
- * As for [ArchetypeFlattener], each call to [flatten] uses a new instance, which holds the
+ * As for [ArchetypeFlattener], each call to [createOpt] uses a new instance, which holds the
  * working state of that one run.
  *
  * Difference from the Eiffel original: when several `use_archetype` nodes refer to the same
  * filler, the original puts the same attribute objects into each of them; here each node gets
  * its own copies, since an attribute can only have one parent.
  */
-class TemplateFlattener private constructor(template: Template, includeRm: Boolean, library: ArchetypeLibrary) {
+class OperationalTemplateBuilder private constructor(template: Template, includeRm: Boolean, library: ArchetypeLibrary) {
 
     companion object {
         /**
          * The operational template generated from [template], a valid flat template; the flat
-         * forms of its fillers come from [library], with RM multiplicities included if
-         * [includeRm].
+         * forms of its fillers come from [library], with RM multiplicities included if [includeRm].
          */
-        fun flatten(template: Template, includeRm: Boolean, library: ArchetypeLibrary): OperationalTemplate {
+        fun createOpt(template: Template, includeRm: Boolean, library: ArchetypeLibrary): OperationalTemplate {
             require(template.isValid && template.isFlat) { "Template_valid" }
 
-            return TemplateFlattener(template, includeRm, library).also { it -> it.execute() }.opt
+            return OperationalTemplateBuilder(template, includeRm, library).also { it -> it.execute() }.opt
         }
     }
 

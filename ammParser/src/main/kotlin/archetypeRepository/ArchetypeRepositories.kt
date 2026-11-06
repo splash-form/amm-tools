@@ -4,6 +4,8 @@ import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.archetypeCompiler.ArchetypeExportSummary
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
+import org.splashform.archetypeReporting.ArchetypeReportSummary
+import org.splashform.archetypeReporting.BindingTerminology
 import java.io.File
 
 /**
@@ -95,7 +97,6 @@ class ArchetypeRepositories : Iterable<ArchetypeRepositoryInterface> {
         repositories[repositoryPath] = repoIf
 
         // Now we shred the legacy single-file archetypes, if not already done.
-        //if (!repoIf.isShredded)
         repoIf.shred()
 
         // Populate libraries from the shredded area.
@@ -122,6 +123,15 @@ class ArchetypeRepositories : Iterable<ArchetypeRepositoryInterface> {
         syntax: ExportSyntax = ExportSyntax.ADL2,
         includeRm: Boolean = false
     ): ArchetypeExportSummary = item(repoPath).export(form, syntax, includeRm)
+
+    /**
+     * Generate the reports and statistics of every library of the repository at [repoPath], in
+     * its `reports` directory - see [ArchetypeRepositoryInterface.report].
+     */
+    fun report(
+        repoPath: String,
+        bindingTerminology: BindingTerminology = BindingTerminology.SNOMED_CT
+    ): ArchetypeReportSummary = item(repoPath).report(bindingTerminology)
 
     /** Remove [repo] and all its libraries from the configuration (nothing on disk is touched). */
     fun remove(repo: ArchetypeRepositoryInterface) {

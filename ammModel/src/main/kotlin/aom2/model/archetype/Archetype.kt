@@ -225,6 +225,66 @@ open class Archetype protected constructor(
         return ogLogPath.asString()
     }
 
+    /**
+     * Generate a logical path in [language] from a physical path [physPath]: each addressable
+     * segment's object id is replaced by the text of its id-code, or cleared if it has none in
+     * the terminology; non-addressable segments' object ids are cleared.
+     */
+    open fun semanticPath(physPath: String, language: String): OgPath {
+        val ogPhysPath = OgPath(physPath)
+        val result = OgPath(ogPhysPath)
+        for (i in 0 until ogPhysPath.count) {
+            val physItem = ogPhysPath.itemAt(i)
+            val resultItem = result.itemAt(i)
+            resultItem.objectId = when {
+                !physItem.isAddressable -> ""
+
+                // it's a code of a child node of a container attribute, so must be in terminology
+                Adl2TermCodeTools.isValidIdCode(physItem.objectId) ->
+                    if (terminology.hasIdCode(physItem.objectId)) terminology.termDefinition(language, physItem.objectId).text else ""
+
+                // TODO (from the Eiffel original): obsolete, since archetype ids are no longer used in the node_id of C_ARCHETYPE_ROOT
+                ArchetypeHrid.isValidAdl2Id(physItem.objectId) -> ArchetypeHrid.makeFromString(physItem.objectId).conceptId
+
+                else -> ""
+            }
+        }
+        return result
+    }
+
+    /**
+     * Table of descriptions in [language] of [paths], keyed by path: each description is formed
+     * from the [semanticPath] of the path, with the segments separated by [delimiter]; a
+     * segment is its object id if addressable, else its attribute name. Paths with an empty
+     * description (i.e. the root) are not included.
+     */
+    fun interfaceDescriptions(language: String, paths: List<String>, delimiter: String): Map<String, String> {
+        require(language.isNotEmpty()) { "a_lang_valid" }
+        val result = linkedMapOf<String, String>()
+        paths.forEach { path ->
+            val description = semanticPath(path, language)
+                .joinToString(delimiter) { it -> if (it.isAddressable) it.objectId else it.attrName }
+            if (description.isNotEmpty())
+                result[path] = description
+        }
+        return result
+    }
+
+    /** The entries of [pathMap] whose node is a [CObject] with an RM type matching [rmTypeMatcher]. */
+    fun pathMapMatchingRmType(rmTypeMatcher: (String) -> Boolean): Map<String, ArchetypeConstraint> =
+        pathMap.filterValues { it -> it is CObject && rmTypeMatcher(it.rmTypeName) }
+
+    /** Paths of [pathMap] whose node is a [CObject] with an RM type matching [rmTypeMatcher]. */
+    fun pathsMatchingRmType(rmTypeMatcher: (String) -> Boolean): List<String> =
+        pathMapMatchingRmType(rmTypeMatcher).keys.toList()
+
+    /**
+     * Descriptions in [language] of the paths to objects with an RM type matching
+     * [rmTypeMatcher] (see [interfaceDescriptions]), keyed by path.
+     */
+    fun locatableDescriptions(language: String, delimiter: String, rmTypeMatcher: (String) -> Boolean): Map<String, String> =
+        interfaceDescriptions(language, pathsMatchingRmType(rmTypeMatcher), delimiter)
+
     // -------- Status Report --------
 
     fun hasPath(path: String): Boolean = definition.hasPath(path)

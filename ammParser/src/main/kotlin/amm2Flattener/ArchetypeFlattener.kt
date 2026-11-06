@@ -51,7 +51,7 @@ import org.splashform.bmmModel.metaModel.model.BmmModel
  * As in the Eiffel original, the flat form of a [Template] is a [Template] (made from the flat
  * parent), and that of a template overlay is an [AuthoredArchetype], like that of its flat
  * parent; the expansion of a flat template into an operational template is done by
- * [TemplateFlattener].
+ * [OperationalTemplateBuilder].
  */
 class ArchetypeFlattener private constructor(
     archFlatParent: AuthoredArchetype,

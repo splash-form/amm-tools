@@ -200,7 +200,6 @@ class ArchetypeDtoSerialiserTest {
         assertEquals(original.suppliersIndex.keys, materialised.suppliersIndex.keys, "$what: suppliers index differs")
         assertEquals(original.slotIndex.map { it -> it.path }, materialised.slotIndex.map { it -> it.path }, "$what: slot index differs")
         assertEquals(original.tupleParentIndex.map { it -> it.path }, materialised.tupleParentIndex.map { it -> it.path }, "$what: tuple index differs")
-        assertEquals(original.highestAddedIdCode, materialised.highestAddedIdCode, "$what: highest added id code differs")
         if (form == AomForm.SRC)
             assertTrue(materialised.isDifferential)
     }

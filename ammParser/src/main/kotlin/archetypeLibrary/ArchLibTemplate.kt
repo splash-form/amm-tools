@@ -1,7 +1,7 @@
 package org.splashform.archetypeLibrary
 
 import org.splashform.adl2Common.ArchetypeEnv
-import org.splashform.amm2Flattener.TemplateFlattener
+import org.splashform.amm2Flattener.OperationalTemplateBuilder
 import org.splashform.amm2Validator.AmmPhase4Validator
 import org.splashform.amm2Validator.AmmValidationContext
 import org.splashform.aom2.common.Adl2SyntaxDefinitions
@@ -105,7 +105,7 @@ class ArchLibTemplate(
     /** Expand the flat template, by substitution of all references with their structures. */
     private fun templateCompiled(includeRm: Boolean): OperationalTemplate {
         val flatTpl = checkNotNull(flatArchetypeProcessed(includeRm) as? Template) { "flat archetype of template ${id.physicalId} is not a template" }
-        return TemplateFlattener.flatten(flatTpl, includeRm, ArchetypeEnv.librariesGlobalIndex.currentLibrary)
+        return OperationalTemplateBuilder.createOpt(flatTpl, includeRm, ArchetypeEnv.librariesGlobalIndex.currentLibrary)
     }
 
     private var operationalTemplateCache: OperationalTemplate? = null
@@ -172,4 +172,5 @@ class ArchLibTemplate(
     /** The overlays of this template, in [form] (differential or flat). */
     override fun overlayArchetypes(form: AomForm): List<Archetype> =
         overlays.map { it -> if (form == AomForm.SRC) it.safeDifferentialArchetype else it.safeFlatArchetype }
+
 }
