@@ -8,6 +8,7 @@ import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CObject
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
+import org.splashform.resource.ResourceDescription
 
 /**
  * Operational template: the fully expanded form of a flat [Template], in which every
@@ -27,6 +28,21 @@ class OperationalTemplate private constructor(
 ) : AuthoredArchetype(archetypeId, definition, terminology, adlVersion, rmRelease) {
 
     companion object {
+        /** Make from pieces, e.g. obtained by materialisation from a serialised form. */
+        fun make(
+            adlVersion: String,
+            rmRelease: String,
+            archetypeId: ArchetypeHrid,
+            uid: String?,
+            buildUid: String?,
+            description: ResourceDescription,
+            definition: CComplexObject,
+            terminology: ArchetypeTerminology
+        ): OperationalTemplate =
+            OperationalTemplate(archetypeId, definition, terminology, adlVersion, rmRelease).also { it ->
+                it.initialiseAuthored(uid, buildUid, description)
+            }
+
         /** An operational template made as a copy of [other], typically a flat [Template]. */
         fun makeFromOther(other: AuthoredArchetype): OperationalTemplate =
             OperationalTemplate(

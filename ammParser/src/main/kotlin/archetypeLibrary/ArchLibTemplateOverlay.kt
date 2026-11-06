@@ -52,6 +52,7 @@ class ArchLibTemplateOverlay(
      */
     override fun parse() {
         require(compilationState == CompilationState.READY_TO_PARSE) { "Initial_state" }
+
         clearCache()
         val lang = originalLanguage
         val diffArch = if (lang != null)

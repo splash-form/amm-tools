@@ -536,17 +536,15 @@ open class Archetype protected constructor(
                     val parentNodeId = Adl2TermCodeTools.specialisedCodeBase(node.nodeId)
                     val current = highestRedefinedIdCodes[parentNodeId]
                     if (current == null || current < codeIdx) highestRedefinedIdCodes[parentNodeId] = codeIdx
-                } else {
+                } else
                     highestAddedIdCode = maxOf(highestAddedIdCode, codeIdx)
-                }
             }
         }
-        highestAddedIdCode = maxOf(highestAddedIdCode, terminology.highestIdCode)
+        highestAddedIdCode = maxOf(highestAddedIdCode, terminology.highestIdCode())
         for ((parentCode, idx) in highestRedefinedIdCodes) {
-            val terminologyIdx = terminology.highestRedefinedCodeIndex[parentCode]
-            if (terminologyIdx != null && idx < terminologyIdx) {
+            val terminologyIdx = terminology.highestRedefinedCodeIndex()[parentCode]
+            if (terminologyIdx != null && idx < terminologyIdx)
                 highestRedefinedIdCodes[parentCode] = terminologyIdx
-            }
         }
     }
 }

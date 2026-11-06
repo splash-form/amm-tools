@@ -160,9 +160,10 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
 
                                 else -> {
                                     val ara = if (readArtefactType(versionDir) == AmmDefinitions.ARTEFACT_TYPE_TEMPLATE)
-                                        ArchLibTemplate(versionDir.path, this, archId).also { it -> putOverlays(it) }
+                                        ArchLibTemplate(versionDir.path, archId).also { it -> putOverlays(it) }
                                     else
-                                        ArchLibAuthoredArchetype(versionDir.path, this, archId)
+                                        ArchLibAuthoredArchetype(versionDir.path, archId)
+
                                     archPhysIdIndex[archId.physicalId] = ara
                                     if (!ara.isSpecialised)
                                         folderNode.putChild(ara)

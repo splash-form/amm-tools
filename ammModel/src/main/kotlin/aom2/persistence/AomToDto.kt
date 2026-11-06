@@ -1,0 +1,276 @@
+package org.splashform.aom2.persistence
+
+import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Assertion
+import org.splashform.aom2.model.archetype.AuthoredArchetype
+import org.splashform.aom2.model.archetype.MultiplicityInterval
+import org.splashform.aom2.model.archetype.OperationalTemplate
+import org.splashform.aom2.model.archetype.Template
+import org.splashform.aom2.model.archetype.TemplateOverlay
+import org.splashform.aom2.model.constraint.ArchetypeSlot
+import org.splashform.aom2.model.constraint.CArchetypeRoot
+import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.constraint.CComplexObjectProxy
+import org.splashform.aom2.model.constraint.CObject
+import org.splashform.aom2.model.constraint.Cardinality
+import org.splashform.aom2.model.constraint.ConstraintRef
+import org.splashform.aom2.model.primitive.CBoolean
+import org.splashform.aom2.model.primitive.CDate
+import org.splashform.aom2.model.primitive.CDateTime
+import org.splashform.aom2.model.primitive.CDuration
+import org.splashform.aom2.model.primitive.CInteger
+import org.splashform.aom2.model.primitive.CPrimitiveObject
+import org.splashform.aom2.model.primitive.CReal
+import org.splashform.aom2.model.primitive.CString
+import org.splashform.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.model.primitive.CTime
+import org.splashform.aom2.model.primitive.ValueInterval
+import org.splashform.aom2.model.terminology.ArchetypeTerminology
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
+import org.splashform.resource.ResourceAnnotations
+import org.splashform.resource.ResourceDescription
+import org.splashform.resource.TranslationDetails
+
+/**
+ * Conversion of AOM2 model objects to their DTOs ([AomDtos]): a plain recursive walk, copying
+ * only primary state.
+ */
+object AomToDto {
+
+    // ---------------- Archetypes ----------------
+
+    /** The DTO of [archetype]; plain [Archetype]s (neither authored nor overlays) aren't supported. */
+    fun archetype(archetype: Archetype): ArchetypeDto = when (archetype) {
+        is OperationalTemplate -> OperationalTemplateDto(
+            archetypeId = archetype.archetypeId.physicalId,
+            parentArchetypeId = archetype.parentArchetypeId,
+            isGenerated = archetype.isGenerated,
+            adlVersion = archetype.adlVersion,
+            rmRelease = archetype.rmRelease,
+            uid = archetype.uid,
+            buildUid = archetype.buildUid,
+            isControlled = archetype.isControlled,
+            otherMetadata = archetype.otherMetadata.toMap(),
+            description = description(archetype.description),
+            translations = translations(archetype.translations),
+            definition = complexObject(archetype.definition),
+            rules = rules(archetype.rules),
+            terminology = terminology(archetype.terminology),
+            annotations = annotations(archetype.annotations),
+            componentTerminologies = archetype.componentTerminologies.mapValues { (_, compTerminology) -> terminology(compTerminology) }
+        )
+
+        is Template -> TemplateDto(
+            archetypeId = archetype.archetypeId.physicalId,
+            parentArchetypeId = archetype.parentArchetypeId,
+            isGenerated = archetype.isGenerated,
+            adlVersion = archetype.adlVersion,
+            rmRelease = archetype.rmRelease,
+            uid = archetype.uid,
+            buildUid = archetype.buildUid,
+            isControlled = archetype.isControlled,
+            otherMetadata = archetype.otherMetadata.toMap(),
+            description = description(archetype.description),
+            translations = translations(archetype.translations),
+            definition = complexObject(archetype.definition),
+            rules = rules(archetype.rules),
+            terminology = terminology(archetype.terminology),
+            annotations = annotations(archetype.annotations),
+            overlayIds = archetype.overlays.toList()
+        )
+
+        is AuthoredArchetype -> AuthoredArchetypeDto(
+            archetypeId = archetype.archetypeId.physicalId,
+            parentArchetypeId = archetype.parentArchetypeId,
+            isGenerated = archetype.isGenerated,
+            adlVersion = archetype.adlVersion,
+            rmRelease = archetype.rmRelease,
+            uid = archetype.uid,
+            buildUid = archetype.buildUid,
+            isControlled = archetype.isControlled,
+            otherMetadata = archetype.otherMetadata.toMap(),
+            description = description(archetype.description),
+            translations = translations(archetype.translations),
+            definition = complexObject(archetype.definition),
+            rules = rules(archetype.rules),
+            terminology = terminology(archetype.terminology),
+            annotations = annotations(archetype.annotations)
+        )
+
+        is TemplateOverlay -> TemplateOverlayDto(
+            archetypeId = archetype.archetypeId.physicalId,
+            parentArchetypeId = archetype.parentArchetypeId,
+            isGenerated = archetype.isGenerated,
+            definition = complexObject(archetype.definition),
+            rules = rules(archetype.rules),
+            terminology = terminology(archetype.terminology)
+        )
+
+        else -> throw IllegalArgumentException("unsupported archetype class ${archetype::class.simpleName} for ${archetype.archetypeId.physicalId}")
+    }
+
+    private fun rules(rules: List<Assertion>?): List<AssertionDto>? = rules?.map { it -> assertion(it) }
+
+    private fun assertion(assertion: Assertion): AssertionDto = AssertionDto(assertion.sourceText, assertion.tag)
+
+    // ---------------- Resource ----------------
+
+    private fun description(desc: ResourceDescription): ResourceDescriptionDto = ResourceDescriptionDto(
+        originalLanguage = desc.originalLanguage,
+        lifecycleState = desc.lifecycleState,
+        originalAuthor = desc.originalAuthor.toMap(),
+        originalNamespace = desc.originalNamespace.ifEmpty { null },
+        originalPublisher = desc.originalPublisher.ifEmpty { null },
+        otherContributors = desc.otherContributors.toList(),
+        custodianNamespace = desc.custodianNamespace.ifEmpty { null },
+        custodianOrganisation = desc.custodianOrganisation.ifEmpty { null },
+        copyright = desc.copyright.ifEmpty { null },
+        licence = desc.licence.ifEmpty { null },
+        ipAcknowledgements = desc.ipAcknowledgements.toMap(),
+        references = desc.references.toMap(),
+        resourcePackageUri = desc.resourcePackageUri,
+        conversionDetails = desc.conversionDetails.toMap(),
+        otherDetails = desc.otherDetails.toMap(),
+        details = desc.details.mapValues { (_, item) ->
+            ResourceDescriptionItemDto(
+                language = item.language,
+                purpose = item.purpose,
+                use = item.use.ifEmpty { null },
+                misuse = item.misuse.ifEmpty { null },
+                keywords = item.keywords.toList(),
+                originalResourceUri = item.originalResourceUri.toMap(),
+                otherDetails = item.otherDetails.toMap()
+            )
+        }
+    )
+
+    private fun translations(translations: Map<String, TranslationDetails>): Map<String, TranslationDetailsDto> =
+        translations.mapValues { (_, trans) -> TranslationDetailsDto(trans.language, trans.author.toMap(), trans.accreditation, trans.otherDetails.toMap()) }
+
+    private fun annotations(annotations: ResourceAnnotations?): Map<String, Map<String, Map<String, String>>>? =
+        annotations?.documentation?.mapValues { (_, pathTable) -> pathTable.mapValues { (_, items) -> items.toMap() } }
+
+    // ---------------- Terminology ----------------
+
+    fun terminology(terminology: ArchetypeTerminology): TerminologyDto = TerminologyDto(
+        originalLanguage = terminology.originalLanguage,
+        conceptCode = terminology.conceptCode,
+        termDefinitions = terminology.termDefinitions.mapValues { (_, terms) ->
+            terms.mapValues { (_, term) -> ArchetypeTermDto(term.text, term.description) }
+        },
+        termBindings = terminology.termBindings.mapValues { (_, bindings) -> bindings.toMap() },
+        valueSets = terminology.valueSets.mapValues { (_, vs) -> ValueSetDto(vs.id, vs.members.toList()) }
+    )
+
+    // ---------------- Constraint model ----------------
+
+    fun complexObject(cco: CComplexObject): CComplexObjectDto = CComplexObjectDto(
+        rmTypeName = cco.rmTypeName,
+        nodeId = cco.nodeId,
+        occurrences = multiplicity(cco.occurrences),
+        siblingOrder = cco.siblingOrder?.let { it -> SiblingOrderDto(it.siblingNodeId, it.isBefore) },
+        isDeprecated = cco.isDeprecated,
+        attributes = cco.attributes.map { it -> attribute(it) },
+        attributeTuples = tuples(cco)
+    )
+
+    private fun attribute(ca: CAttribute): CAttributeDto = CAttributeDto(
+        rmAttributeName = ca.rmAttributeName,
+        isMultiple = ca.isMultiple,
+        existence = multiplicity(ca.existence),
+        cardinality = ca.cardinality?.let { it -> cardinality(it) },
+        differentialPath = ca.differentialPath,
+        children = ca.children.map { it -> cObject(it) }
+    )
+
+    private fun tuples(cco: CComplexObject): List<List<String>> =
+        cco.attributeTuples.map { tuple -> tuple.members.map { it -> it.rmAttributeName } }
+
+    private fun cObject(co: CObject): CObjectDto {
+        val occ = multiplicity(co.occurrences)
+        val sibOrder = co.siblingOrder?.let { it -> SiblingOrderDto(it.siblingNodeId, it.isBefore) }
+        return when (co) {
+            is CArchetypeRoot -> CArchetypeRootDto(
+                co.rmTypeName, co.nodeId, occ, sibOrder, co.isDeprecated,
+                co.attributes.map { it -> attribute(it) }, tuples(co), co.archetypeRef
+            )
+
+            is CComplexObjectProxy -> CComplexObjectProxyDto(
+                co.rmTypeName, co.nodeId, occ, sibOrder, co.isDeprecated,
+                co.targetPath
+            )
+
+            is CComplexObject -> complexObject(co)
+
+            is ArchetypeSlot -> ArchetypeSlotDto(
+                co.rmTypeName, co.nodeId, occ, sibOrder, co.isDeprecated,
+                co.includes.map { it -> assertion(it) }, co.excludes.map { it -> assertion(it) }, co.isClosed
+            )
+
+            is ConstraintRef -> ConstraintRefDto(
+                co.rmTypeName, co.nodeId, occ, sibOrder, co.isDeprecated,
+                co.target, co.externalReference?.let { it -> ExternalReferenceDto(it.value, it.syntax) }
+            )
+
+            is CPrimitiveObject -> primitiveObject(co, occ, sibOrder)
+
+            else -> throw IllegalArgumentException("unsupported constraint class ${co::class.simpleName} at ${co.path}")
+        }
+    }
+
+    private fun primitiveObject(
+        cpo: CPrimitiveObject,
+        occ: MultiplicityDto?,
+        sibOrder: SiblingOrderDto?
+    ): CPrimitiveObjectDto {
+        val nodeId = cpo.nodeId.takeIf { it -> it != Adl2TermCodeTools.PRIMITIVE_NODE_ID }
+        return when (cpo) {
+            is CBoolean -> CBooleanDto(
+                nodeId, occ, sibOrder, cpo.isDeprecated,
+                cpo.allowedValues.toList(), cpo.assumedValue
+            )
+
+            is CInteger -> CIntegerDto(
+                nodeId, occ, sibOrder, cpo.isDeprecated,
+                cpo.intervals.map { it -> interval(it) { v -> v } }, cpo.assumedValue
+            )
+
+            is CReal -> CRealDto(
+                nodeId, occ, sibOrder, cpo.isDeprecated,
+                cpo.intervals.map { it -> interval(it) { v -> v.toString() } }, cpo.assumedValue?.toString()
+            )
+
+            is CString -> CStringDto(
+                nodeId, occ, sibOrder, cpo.isDeprecated,
+                cpo.values.toList(), cpo.assumedValue
+            )
+
+            is CDate -> CDateDto(nodeId, occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+
+            is CTime -> CTimeDto(nodeId, occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+
+            is CDateTime -> CDateTimeDto(nodeId, occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+
+            is CDuration -> CDurationDto(nodeId, occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+
+            is CTerminologyCode -> CTerminologyCodeDto(
+                nodeId, occ, sibOrder, cpo.isDeprecated,
+                cpo.constraint.ifEmpty { null }, cpo.constraintStatus?.name?.lowercase(), cpo.valueSetTerms.toList(), cpo.assumedValue
+            )
+
+            else -> throw IllegalArgumentException("unsupported primitive constraint class ${cpo::class.simpleName} at ${cpo.path}")
+        }
+    }
+
+    // ---------------- Values ----------------
+
+    private fun multiplicity(mi: MultiplicityInterval?): MultiplicityDto? =
+        mi?.let { it -> MultiplicityDto(it.lower, if (it.upperUnbounded) null else it.upper) }
+
+    private fun cardinality(card: Cardinality): CardinalityDto =
+        CardinalityDto(checkNotNull(multiplicity(card.interval)), card.isOrdered, card.isUnique)
+
+    private fun <T : Comparable<T>, V> interval(ivl: ValueInterval<T>, conv: (T) -> V): IntervalDto<V> =
+        IntervalDto(ivl.lower?.let { it -> conv(it) }, ivl.upper?.let { it -> conv(it) }, ivl.lowerIncluded, ivl.upperIncluded)
+}

@@ -36,9 +36,8 @@ object AmmPostParseProcessor {
             ?.firstOrNull { it -> it.key.equals(TERMINOLOGY_CODE_TYPE_NAME, ignoreCase = true) }?.value
             ?: return
         CIterator(target.definition).doAllOnEntry { node, _ ->
-            if (node is CTerminologyCode) {
+            if (node is CTerminologyCode)
                 node.rmTypeName = mapping.targetClassName
-            }
         }
     }
 

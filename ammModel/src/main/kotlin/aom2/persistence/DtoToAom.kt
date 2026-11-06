@@ -1,0 +1,288 @@
+package org.splashform.aom2.persistence
+
+import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.model.archetype.Assertion
+import org.splashform.aom2.model.archetype.AuthoredArchetype
+import org.splashform.aom2.model.archetype.MultiplicityInterval
+import org.splashform.aom2.model.archetype.OperationalTemplate
+import org.splashform.aom2.model.archetype.Template
+import org.splashform.aom2.model.archetype.TemplateOverlay
+import org.splashform.aom2.model.constraint.ArchetypeSlot
+import org.splashform.aom2.model.constraint.CArchetypeRoot
+import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CAttributeTuple
+import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.constraint.CComplexObjectProxy
+import org.splashform.aom2.model.constraint.CObject
+import org.splashform.aom2.model.constraint.Cardinality
+import org.splashform.aom2.model.constraint.ConstraintRef
+import org.splashform.aom2.model.constraint.SiblingOrder
+import org.splashform.aom2.model.primitive.CBoolean
+import org.splashform.aom2.model.primitive.CDate
+import org.splashform.aom2.model.primitive.CDateTime
+import org.splashform.aom2.model.primitive.CDuration
+import org.splashform.aom2.model.primitive.CInteger
+import org.splashform.aom2.model.primitive.CPrimitiveObject
+import org.splashform.aom2.model.primitive.CReal
+import org.splashform.aom2.model.primitive.CString
+import org.splashform.aom2.model.primitive.CTemporal
+import org.splashform.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.model.primitive.CTime
+import org.splashform.aom2.model.primitive.ConstraintStatus
+import org.splashform.aom2.model.primitive.ValueInterval
+import org.splashform.aom2.model.terminology.ArchetypeTerm
+import org.splashform.aom2.model.terminology.ArchetypeTerminology
+import org.splashform.aom2.model.terminology.ValueSet
+import org.splashform.resource.ResourceAnnotations
+import org.splashform.resource.ResourceDescription
+import org.splashform.resource.ResourceDescriptionItem
+import org.splashform.resource.TranslationDetails
+import java.math.BigDecimal
+
+/**
+ * Conversion of DTOs ([AomDtos]) to AOM2 model objects, using only the normal construction API
+ * (constructors, factories, `putAttribute`, `putChild`, `putMember` etc.), in the same way as
+ * the `deepCopy` functions of the model, so that all derived structures (object-graph
+ * representation, paths, parent links) are built in the normal way.
+ */
+object DtoToAom {
+
+    // ---------------- Archetypes ----------------
+
+    /**
+     * The archetype of [dto], in differential form if [isDifferential], else in flat form; it
+     * is marked as valid, since only valid archetypes are serialised.
+     */
+    fun archetype(dto: ArchetypeDto, isDifferential: Boolean): Archetype {
+        val archetypeId = ArchetypeHrid.makeFromString(dto.archetypeId)
+        val definition = complexObject(dto.definition)
+        val terminology = terminology(dto.terminology)
+        val rules = dto.rules?.map { it -> assertion(it) }
+        val result: Archetype = when (dto) {
+            is AuthoredArchetypeDto ->
+                AuthoredArchetype.make(dto.adlVersion, dto.rmRelease, archetypeId,
+                    dto.uid, dto.buildUid, description(dto.description),
+                    definition, terminology
+                ).also { it -> setAuthoredParts(it, dto) }
+
+            is TemplateDto ->
+                Template.make(dto.adlVersion, dto.rmRelease, archetypeId, dto.uid,
+                    dto.buildUid, description(dto.description), definition, terminology
+                ).also { it ->
+                        setAuthoredParts(it, dto)
+                        it.setOverlays(dto.overlayIds)
+                    }
+
+            is OperationalTemplateDto ->
+                OperationalTemplate.make(dto.adlVersion, dto.rmRelease, archetypeId,
+                    dto.uid, dto.buildUid, description(dto.description), definition, terminology
+                ).also { opt ->
+                        setAuthoredParts(opt, dto)
+                        dto.componentTerminologies.forEach { (archId, termDto) ->
+                            opt.componentTerminologies[archId] = terminology(termDto).also { it -> it.isDifferential = false }
+                        }
+                    }
+
+            is TemplateOverlayDto ->
+                TemplateOverlay.makeAll(archetypeId, dto.parentArchetypeId, definition, rules, terminology)
+        }
+        result.parentArchetypeId = dto.parentArchetypeId
+        result.rules = rules?.toMutableList()
+        if (isDifferential)
+            result.setDifferential()
+        else
+            result.setFlat()
+
+        result.isGenerated = dto.isGenerated
+        result.isValid = true
+        return result
+    }
+
+    private fun setAuthoredParts(archetype: AuthoredArchetype, dto: AuthoredArchetypeParts) {
+        archetype.isControlled = dto.isControlled
+        archetype.setOtherMetadata(dto.otherMetadata)
+        dto.translations.forEach { (lang, trans) -> archetype.translations[lang] = translationDetails(trans) }
+        archetype.annotations = dto.annotations?.let { it -> annotations(it) }
+    }
+
+    private fun assertion(dto: AssertionDto): Assertion = Assertion(dto.sourceText, dto.tag)
+
+    // ---------------- Resource ----------------
+
+    private fun description(dto: ResourceDescriptionDto): ResourceDescription =
+        ResourceDescription(originalLanguage = dto.originalLanguage).also { desc ->
+            desc.originalAuthor.clear()
+            desc.originalAuthor.putAll(dto.originalAuthor)
+            desc.setLifecycleState(dto.lifecycleState)
+            dto.originalNamespace?.let { it -> desc.setOriginalNamespace(it) }
+            dto.originalPublisher?.let { it -> desc.setOriginalPublisher(it) }
+            desc.otherContributors.addAll(dto.otherContributors)
+            dto.custodianNamespace?.let { it -> desc.setCustodianNamespace(it) }
+            dto.custodianOrganisation?.let { it -> desc.setCustodianOrganisation(it) }
+            dto.copyright?.let { it -> desc.setCopyright(it) }
+            dto.licence?.let { it -> desc.setLicence(it) }
+            desc.ipAcknowledgements.putAll(dto.ipAcknowledgements)
+            desc.references.putAll(dto.references)
+            dto.resourcePackageUri?.let { it -> desc.setResourcePackageUri(it) }
+            desc.conversionDetails.putAll(dto.conversionDetails)
+            desc.otherDetails.putAll(dto.otherDetails)
+            dto.details.forEach { (lang, itemDto) -> desc.details[lang] = descriptionItem(itemDto) }
+        }
+
+    private fun descriptionItem(dto: ResourceDescriptionItemDto): ResourceDescriptionItem =
+        ResourceDescriptionItem(dto.language, dto.purpose).also { item ->
+            dto.use?.let { it -> item.setUse(it) }
+            dto.misuse?.let { it -> item.setMisuse(it) }
+            item.keywords.addAll(dto.keywords)
+            item.originalResourceUri.putAll(dto.originalResourceUri)
+            item.otherDetails.putAll(dto.otherDetails)
+        }
+
+    private fun translationDetails(dto: TranslationDetailsDto): TranslationDetails =
+        TranslationDetails(dto.language).also { trans ->
+            trans.author.putAll(dto.author)
+            dto.accreditation?.let { it -> trans.setAccreditation(it) }
+            trans.otherDetails.putAll(dto.otherDetails)
+        }
+
+    private fun annotations(documentation: Map<String, Map<String, Map<String, String>>>): ResourceAnnotations =
+        ResourceAnnotations().also { annots ->
+            documentation.forEach { (lang, pathTable) -> annots.addAnnotationTable(pathTable, lang) }
+        }
+
+    // ---------------- Terminology ----------------
+
+    /** The terminology of [dto], in differential form; flat-form setting is done by the owning archetype. */
+    fun terminology(dto: TerminologyDto): ArchetypeTerminology =
+        ArchetypeTerminology.makeDifferential(dto.originalLanguage, dto.conceptCode).also { terminology ->
+            dto.termDefinitions.forEach { (lang, terms) ->
+                terminology.termDefinitions[lang] = terms.mapValuesTo(linkedMapOf()) { (code, term) -> ArchetypeTerm.makeAll(code, term.text, term.description) }
+            }
+            dto.termBindings.forEach { (terminologyId, bindings) -> terminology.termBindings[terminologyId] = LinkedHashMap(bindings) }
+            dto.valueSets.forEach { (code, vs) -> terminology.valueSets[code] = ValueSet(vs.id, vs.members) }
+        }
+
+    // ---------------- Constraint model ----------------
+
+    fun complexObject(dto: CComplexObjectDto): CComplexObject =
+        CComplexObject(dto.rmTypeName, dto.nodeId).also { cco ->
+            setObjectParts(cco, dto)
+            putAttributes(cco, dto.attributes, dto.attributeTuples)
+        }
+
+    private fun putAttributes(cco: CComplexObject, attributes: List<CAttributeDto>, tuples: List<List<String>>) {
+        attributes.forEach { it -> cco.putAttribute(attribute(it)) }
+        tuples.forEach { attrNames ->
+            cco.putAttributeTuple(CAttributeTuple().also { tuple ->
+                attrNames.forEach { it -> tuple.putMember(cco.attributeWithName(it)) }
+                tuple.rebuild()
+            })
+        }
+    }
+
+    private fun attribute(dto: CAttributeDto): CAttribute =
+        CAttribute(dto.rmAttributeName, dto.isMultiple, multiplicity(dto.existence), dto.cardinality?.let { it -> cardinality(it) }).also { ca ->
+            dto.differentialPath?.let { it -> ca.setDifferentialPath(it) }
+            dto.children.forEach { it -> ca.putChild(cObject(it)) }
+        }
+
+    private fun cObject(dto: CObjectDto): CObject = when (dto) {
+        is CComplexObjectDto -> complexObject(dto)
+
+        is CArchetypeRootDto ->
+            CArchetypeRoot(dto.rmTypeName, dto.nodeId, dto.archetypeRef).also { car ->
+                setObjectParts(car, dto)
+                putAttributes(car, dto.attributes, dto.attributeTuples)
+            }
+
+        is CComplexObjectProxyDto ->
+            CComplexObjectProxy(dto.rmTypeName, dto.nodeId, dto.targetPath).also { it -> setObjectParts(it, dto) }
+
+        is ArchetypeSlotDto ->
+            ArchetypeSlot(dto.rmTypeName, dto.nodeId).also { slot ->
+                setObjectParts(slot, dto)
+                slot.setIncludes(dto.includes.map { it -> assertion(it) })
+                slot.setExcludes(dto.excludes.map { it -> assertion(it) })
+                slot.isClosed = dto.isClosed
+            }
+
+        is ConstraintRefDto ->
+            ConstraintRef(dto.target).also { cr ->
+                dto.rmTypeName?.let { it -> cr.rmTypeName = it }
+                setObjectParts(cr, dto)
+                dto.externalReference?.let { it -> cr.setExternalReferenceFromString(it.value, it.syntax) }
+            }
+
+        is CPrimitiveObjectDto -> primitiveObject(dto).also { it -> setObjectParts(it, dto) }
+    }
+
+    private fun primitiveObject(dto: CPrimitiveObjectDto): CPrimitiveObject {
+        val nodeId = dto.nodeId
+        return when (dto) {
+            is CBooleanDto ->
+                (if (nodeId == null) CBoolean() else CBoolean.makeIdentifiedDefault(nodeId)).also { cb ->
+                    cb.allowedValues.addAll(dto.constraint)
+                    dto.assumedValue?.let { it -> cb.setAssumedValue(it) }
+                }
+
+            is CIntegerDto ->
+                (if (nodeId == null) CInteger() else CInteger.makeIdentifiedDefault(nodeId)).also { ci ->
+                    dto.constraint.forEach { it -> ci.addInterval(interval(it) { v -> v }) }
+                    dto.assumedValue?.let { it -> ci.setAssumedValue(it) }
+                }
+
+            is CRealDto ->
+                (if (nodeId == null) CReal() else CReal.makeIdentifiedDefault(nodeId)).also { cr ->
+                    dto.constraint.forEach { it -> cr.addInterval(interval(it) { v -> BigDecimal(v) }) }
+                    dto.assumedValue?.let { it -> cr.setAssumedValue(BigDecimal(it)) }
+                }
+
+            is CStringDto ->
+                (if (nodeId == null) CString() else CString.makeIdentifiedDefault(nodeId)).also { cs ->
+                    dto.constraint.forEach { it -> cs.addString(it) }
+                    dto.assumedValue?.let { it -> cs.setAssumedValue(it) }
+                }
+
+            is CDateDto -> temporal(if (nodeId == null) CDate() else CDate.makeIdentifiedDefault(nodeId), dto)
+
+            is CTimeDto -> temporal(if (nodeId == null) CTime() else CTime.makeIdentifiedDefault(nodeId), dto)
+
+            is CDateTimeDto -> temporal(if (nodeId == null) CDateTime() else CDateTime.makeIdentifiedDefault(nodeId), dto)
+
+            is CDurationDto -> temporal(if (nodeId == null) CDuration() else CDuration.makeIdentifiedDefault(nodeId), dto)
+
+            is CTerminologyCodeDto ->
+                (if (nodeId == null) CTerminologyCode() else CTerminologyCode.makeIdentifiedDefault(nodeId)).also { ctc ->
+                    dto.constraint?.let { it -> ctc.constraint = it }
+                    ctc.constraintStatus = dto.constraintStatus?.let { it -> ConstraintStatus.valueOf(it.uppercase()) }
+                    ctc.setValueSetTerms(dto.valueSetTerms)
+                    ctc.assumedValue = dto.assumedValue
+                }
+        }
+    }
+
+    private fun <T : CTemporal> temporal(ct: T, dto: CTemporalDto): T = ct.also { it ->
+        dto.pattern?.let { pattern -> it.setPattern(pattern) }
+        it.assumedValue = dto.assumedValue
+    }
+
+    /** Set the state common to all object nodes, on [co], which is not yet attached to a parent. */
+    private fun setObjectParts(co: CObject, dto: CObjectDto) {
+        dto.occurrences?.let { it -> co.setOccurrences(checkNotNull(multiplicity(it))) }
+        co.siblingOrder = dto.siblingOrder?.let { it -> SiblingOrder(it.siblingNodeId, it.isBefore) }
+        co.isDeprecated = dto.isDeprecated
+    }
+
+    // ---------------- Values ----------------
+
+    private fun multiplicity(dto: MultiplicityDto?): MultiplicityInterval? = dto?.let { it ->
+        if (it.upper == null) MultiplicityInterval.makeUpperUnbounded(it.lower) else MultiplicityInterval(it.lower, it.upper)
+    }
+
+    private fun cardinality(dto: CardinalityDto): Cardinality =
+        Cardinality(checkNotNull(multiplicity(dto.interval)), dto.isOrdered, dto.isUnique)
+
+    private fun <V, T : Comparable<T>> interval(dto: IntervalDto<V>, conv: (V) -> T): ValueInterval<T> =
+        ValueInterval(dto.lower?.let { it -> conv(it) }, dto.upper?.let { it -> conv(it) }, dto.lowerIncluded, dto.upperIncluded)
+}

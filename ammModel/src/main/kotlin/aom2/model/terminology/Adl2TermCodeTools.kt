@@ -196,6 +196,7 @@ object Adl2TermCodeTools {
     fun codeIndexAtLevel(code: String, depth: Int): Int {
         require(isValidCode(code)) { "Valid_code_string" }
         require(depth in 0..specialisationDepthFromCode(code)) { "Depth_valid" }
+
         val codeNumPart = code.substring(leaderLength(code))
 
         var lpos = 0

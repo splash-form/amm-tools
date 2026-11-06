@@ -9,6 +9,10 @@ import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.archetype.Template
+import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.persistence.AomForm
+import org.splashform.aom2.persistence.AomFormat
+import org.splashform.aom2.persistence.ArchetypeDtoSerialiser
 import org.splashform.aom2.serialiser.ArchetypeAdl2Serialiser
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.grammarUtils.logger.CompileStatusReporter
@@ -36,9 +40,8 @@ import org.splashform.grammarUtils.logger.CompileStatusReporter
  */
 class ArchLibTemplate(
     path: String,
-    repository: ArchetypeLibrarySource,
     id: ArchetypeHrid
-) : ArchLibAuthoredArchetype(path, repository, id) {
+) : ArchLibAuthoredArchetype(path, id) {
 
     override val artefactType: String
         get() = AmmDefinitions.ARTEFACT_TYPE_TEMPLATE
@@ -86,7 +89,7 @@ class ArchLibTemplate(
      *  - validation succeeded: [CompilationState.VALIDATED_CLOSURE] -> [CompilationState.VALIDATED]
      *  - validation failed: [CompilationState.VALIDATED_CLOSURE] -> [CompilationState.VALIDATE_FAILED]
      */
-    override fun validateClosure() {
+    override fun validateComplete() {
         require(compilationState == CompilationState.VALIDATED_CLOSURE) { "compilation_state = Cs_validated_closure" }
         val flatParent = specialisationParent?.safeFlatArchetype
         val phase4Ctx = AmmValidationContext(
@@ -152,4 +155,21 @@ class ArchLibTemplate(
         return ArchetypeAdl2Serialiser().serialise(optArch, lang ?: optArch.originalLanguage)
     }
 
+    /**
+     * As for [ArchLibArchetype.serialiseDto], plus the OPT form: the operational template, with
+     * RM multiplicities included if [includeRm], since an OPT is an output artefact for external
+     * users.
+     */
+    override fun serialiseDto(form: AomForm, format: AomFormat, includeRm: Boolean): ByteArray =
+        if (form == AomForm.OPT) {
+            val optArch = if (includeRm) optWithRm else opt
+            ArchetypeDtoSerialiser.serialise(
+                optArch, form, format, rmIncluded = includeRm, rmId = refModel.modelId, source = dtoSourceInfo(optArch)
+            )
+        } else
+            super.serialiseDto(form, format, includeRm)
+
+    /** The overlays of this template, in [form] (differential or flat). */
+    override fun overlayArchetypes(form: AomForm): List<Archetype> =
+        overlays.map { it -> if (form == AomForm.SRC) it.safeDifferentialArchetype else it.safeFlatArchetype }
 }

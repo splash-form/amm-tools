@@ -2,6 +2,9 @@ package org.splashform.archetypeCompiler
 
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.aom2.common.AmmDefinitions
+import org.splashform.aom2.persistence.AomForm
+import org.splashform.aom2.persistence.AomFormat
+import org.splashform.aom2.persistence.ArchetypeDtoSerialiser
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibAuthoredArchetype
 import org.splashform.archetypeLibrary.ArchLibTemplate
@@ -10,9 +13,13 @@ import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.compilerUtils.BuildManager
 import java.io.File
 
-/** Syntaxes archetypes can be exported in. */
+/**
+ * Syntaxes archetypes can be exported in: ADL2, or the JSON form of [ArchetypeDtoSerialiser],
+ * for fast materialisation.
+ */
 enum class ExportSyntax {
-    ADL2
+    ADL2,
+    JSON
 }
 
 /**
@@ -35,7 +42,7 @@ enum class ExportForm {
  * [sourceRootDir] is the root of the shredded form the library was read from (the repository's
  * `adl2-shredded` directory): each archetype is written under [exportDir] in the directory that
  * mirrors the one its shredded form is in, relative to [sourceRootDir]. [exportWithRm] applies
- * to the flat forms only.
+ * to the flat forms in ADL2, and to the OPTs only in JSON (see [ArchetypeDtoSerialiser]).
  */
 data class ArchetypeExporterBuildArgs(
     val exportDir: String,
@@ -65,7 +72,7 @@ data class ArchetypeExportSummary(
  * Only valid archetypes and templates are exported; template overlays are not exported on their
  * own, since a template's differential form includes its overlays, and its flat and operational
  * forms have them applied. Files are named from the archetype id, with the extension of the form
- * (`.adls`, `.adl`, `.opt2`).
+ * (ADL2: `.adls`, `.adl`, `.opt2`; JSON: `.src.json`, `.flat.json`, `.opt.json`).
  *
  * As in the Eiffel original (`rescue`/`retry`), an exception in the export of an archetype is
  * caught, logged and counted in [summary], and the export goes on with the next archetype.
@@ -156,6 +163,13 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
 
     /** Write the files of the form being exported for [ara]. */
     private fun exportArchetype(ara: ArchLibAuthoredArchetype) {
+        when (syntax) {
+            ExportSyntax.ADL2 -> exportArchetypeAdl2(ara)
+            ExportSyntax.JSON -> exportArchetypeDto(ara, AomFormat.JSON)
+        }
+    }
+
+    private fun exportArchetypeAdl2(ara: ArchLibAuthoredArchetype) {
         when (form) {
             ExportForm.DIFFERENTIAL ->
                 writeFile(ara, AmmDefinitions.FILE_EXTENSION_ARCHETYPE_SOURCE, ara.serialiseDifferentialAdl2())
@@ -172,11 +186,38 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
         }
     }
 
+    /** Export in [format]; the source and flat forms never include the RM, only the OPTs can. */
+    private fun exportArchetypeDto(ara: ArchLibAuthoredArchetype, format: AomFormat) {
+        when (form) {
+            ExportForm.DIFFERENTIAL ->
+                writeDtoFile(ara, AomForm.SRC, format, false)
+
+            ExportForm.FLAT -> {
+                writeDtoFile(ara, AomForm.FLAT, format, false)
+                if (ara is ArchLibTemplate)
+                    writeDtoFile(ara, AomForm.OPT, format, exportWithRm)
+            }
+
+            ExportForm.OPTS_ONLY ->
+                if (ara is ArchLibTemplate)
+                    writeDtoFile(ara, AomForm.OPT, format, exportWithRm)
+        }
+    }
+
+    private fun writeDtoFile(ara: ArchLibArchetype, dtoForm: AomForm, format: AomFormat, includeRm: Boolean) {
+        writeFile(ara, dtoForm.fileSuffix + format.fileExtension, ara.serialiseDto(dtoForm, format, includeRm))
+    }
+
     /** Write [text] to the file for [ara] with [extension], in the directory mirroring its source location. */
     private fun writeFile(ara: ArchLibArchetype, extension: String, text: String) {
+        writeFile(ara, extension, text.toByteArray(Charsets.UTF_8))
+    }
+
+    /** Write [content] to the file for [ara] with [extension], in the directory mirroring its source location. */
+    private fun writeFile(ara: ArchLibArchetype, extension: String, content: ByteArray) {
         val targetDir = File(outputDir, mirroredRelativeDir(ara))
         targetDir.mkdirs()
-        File(targetDir, ara.id.asFilename() + extension).writeText(text)
+        File(targetDir, ara.id.asFilename() + extension).writeBytes(content)
         summary = summary.copy(filesWritten = summary.filesWritten + 1)
     }
 

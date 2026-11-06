@@ -7,6 +7,10 @@ import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.constraint.CIterator
 import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.aom2.serialiser.ArchetypeAdl2Serialiser
+import org.splashform.aom2.persistence.AomForm
+import org.splashform.aom2.persistence.AomFormat
+import org.splashform.aom2.persistence.ArchetypeDtoSerialiser
+import org.splashform.aom2.persistence.SourceInfoDto
 import org.splashform.amm2Validator.AmmPhase3Validator
 import org.splashform.amm2Validator.AmmValidationContext
 import org.splashform.aom2.common.AdlMessages
@@ -277,7 +281,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
      *    (specialised only) -> [parse] -> [evaluateSuppliers] -> [validate] -> [validateFlat];
      *  - then wait for [signalSuppliersCompiled] to be called (by the library compiler, once all
      *    suppliers have been compiled);
-     *  - second phase, from [CompilationState.VALIDATED_CLOSURE]: [validateClosure].
+     *  - second phase, from [CompilationState.VALIDATED_CLOSURE]: [validateComplete].
      *
      * Any exception thrown by an action is caught, recorded as an error, and puts the archetype
      * in the [CompilationState.INVALID] state (the Eiffel original's `rescue`/`retry`).
@@ -322,9 +326,9 @@ abstract class ArchLibArchetype : ArchLibItem() {
     fun signalSuppliersCompiled() {
         require(compilationState.atLeast(CompilationState.VALIDATED_SELF)) { "compilation_state >= Cs_validated_self" }
         val failedSupplier = suppliersIndex.values.firstOrNull { it -> !it.compilationState.atLeast(CompilationState.VALIDATED_SELF) }
-        if (failedSupplier == null) {
+        if (failedSupplier == null)
             compilationState = CompilationState.VALIDATED_CLOSURE
-        } else {
+        else {
             compilationState = CompilationState.SUPPLIERS_INVALID
             addError("compile_e2", failedSupplier.id.physicalId)
             errors.mergeFrom(failedSupplier.errors)
@@ -357,19 +361,19 @@ abstract class ArchLibArchetype : ArchLibItem() {
      */
     protected open fun compileAction(state: CompilationState): (() -> Unit)? = when (state) {
         // first phase up till validated flat
-        CompilationState.UNREAD -> ::initialise
-        CompilationState.LINEAGE_KNOWN -> ::evaluateLineage
-        CompilationState.READY_TO_PARSE -> ::parse
-        CompilationState.PARSED -> ::evaluateSuppliers
-        CompilationState.READY_TO_VALIDATE -> ::validate
-        CompilationState.VALIDATED_PHASE_2 -> ::validateFlat
-        CompilationState.VALIDATED_SELF -> ::endCompilePhase
+        CompilationState.UNREAD             -> ::initialise
+        CompilationState.LINEAGE_KNOWN      -> ::evaluateLineage
+        CompilationState.READY_TO_PARSE     -> ::parse
+        CompilationState.PARSED             -> ::evaluateSuppliers
+        CompilationState.READY_TO_VALIDATE  -> ::validate
+        CompilationState.VALIDATED_PHASE_2  -> ::validateFlat
+        CompilationState.VALIDATED_SELF     -> ::endCompilePhase
 
         // wait for signalSuppliersCompiled to be called
 
         // second phase to completion
-        CompilationState.VALIDATED_CLOSURE -> ::validateClosure
-        CompilationState.VALIDATED -> ::endCompilePhase
+        CompilationState.VALIDATED_CLOSURE  -> ::validateComplete
+        CompilationState.VALIDATED          -> ::endCompilePhase
         else -> null
     }
 
@@ -379,13 +383,13 @@ abstract class ArchLibArchetype : ArchLibItem() {
     /** Set compilation state at creation, or if editing occurs. */
     protected fun initialise() {
         require(compilationState == CompilationState.UNREAD) { "compilation_state = Cs_unread" }
+
         reset()
-        if (hasSource) {
+        if (hasSource)
             compilationState = if (isSpecialised) CompilationState.LINEAGE_KNOWN else CompilationState.READY_TO_PARSE
-        } else if (differentialArchetype != null) {
+        else if (differentialArchetype != null)
             // newly created in memory
             compilationState = CompilationState.VALIDATED
-        }
     }
 
     /**
@@ -395,6 +399,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
      */
     protected fun evaluateLineage() {
         require(compilationState == CompilationState.LINEAGE_KNOWN && isSpecialised) { "Initial_state" }
+
         if (specialisationParent?.isValid == true) {
             compilationState = CompilationState.READY_TO_PARSE
         } else {
@@ -514,7 +519,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
      *
      * Nothing to check for archetypes; templates add phase 4 validation (see [ArchLibTemplate]).
      */
-    protected open fun validateClosure() {
+    protected open fun validateComplete() {
         require(compilationState == CompilationState.VALIDATED_CLOSURE) { "compilation_state = Cs_validated_closure" }
         compilationState = CompilationState.VALIDATED
     }
@@ -624,6 +629,33 @@ abstract class ArchLibArchetype : ArchLibItem() {
         val flatArch = flatArchetypeProcessed(includeRm)
         return ArchetypeAdl2Serialiser().serialise(flatArch, lang ?: flatArch.originalLanguage)
     }
+
+    /**
+     * The archetype in [form], serialised in [format] by [ArchetypeDtoSerialiser], for fast
+     * materialisation: the source form is the differential archetype, the flat form the flat
+     * archetype, in each case with the overlays of a template in the same form. The OPT form is
+     * only available for templates (see [ArchLibTemplate]), and only it can include RM
+     * multiplicities ([includeRm]); in the other forms, RM overlaying is done after
+     * materialisation if needed.
+     */
+    open fun serialiseDto(form: AomForm, format: AomFormat, includeRm: Boolean = false): ByteArray {
+        require(!includeRm) { "RM multiplicities can only be included in the OPT form" }
+        val archetype = when (form) {
+            AomForm.SRC -> safeDifferentialArchetype
+            AomForm.FLAT -> safeFlatArchetype
+            AomForm.OPT -> throw IllegalArgumentException("OPT form not available for ${id.physicalId}, which is not a template")
+        }
+        return ArchetypeDtoSerialiser.serialise(
+            archetype, form, format, overlayArchetypes(form), rmId = refModel.modelId, source = dtoSourceInfo(archetype)
+        )
+    }
+
+    /** The overlays to be serialised with this archetype in [form]: none, except for a template. */
+    protected open fun overlayArchetypes(form: AomForm): List<Archetype> = emptyList()
+
+    /** Source information for the serialised form of [archetype]. */
+    protected fun dtoSourceInfo(archetype: Archetype): SourceInfoDto? =
+        (archetype as? AuthoredArchetype)?.buildUid?.let { it -> SourceInfoDto(buildUid = it) }
 
     // -------------------------------- Implementation --------------------------------
 

@@ -24,9 +24,8 @@ import java.io.File
  */
 open class ArchLibAuthoredArchetype(
     path: String,
-    repository: ArchetypeLibrarySource,  // TODO: REMOVE
     id: ArchetypeHrid
-    ) : ArchLibArchetype() {
+) : ArchLibArchetype() {
 
     init {
         require(path.isNotEmpty())
@@ -51,6 +50,7 @@ open class ArchLibAuthoredArchetype(
      */
     override fun parse() {
         require(compilationState == CompilationState.READY_TO_PARSE) { "Initial_state" }
+
         clearCache()
         val diffArch = materializer.materialize(errors)
         if (diffArch != null) {

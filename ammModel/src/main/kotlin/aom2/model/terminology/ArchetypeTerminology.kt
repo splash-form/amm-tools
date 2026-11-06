@@ -137,9 +137,6 @@ class ArchetypeTerminology private constructor(
     fun termBindingForConceptCode(terminology: String): String =
         if (hasTermBinding(terminology, conceptCode)) termBinding(terminology, conceptCode) else ""
 
-    var lastNewDefinitionCode: String = ""
-        private set
-
     // -------- Status Report --------
 
     fun hasLanguage(language: String): Boolean = termDefinitions.containsKey(language)
@@ -231,32 +228,32 @@ class ArchetypeTerminology private constructor(
 
     /** Add a new id-code term definition, assumed to be in the original language. */
     fun createAddedIdDefinition(text: String, description: String) {
-        val newTerm = ArchetypeTerm.makeAll(Adl2TermCodeTools.newAddedIdCodeAtLevel(specialisationDepth, highestIdCode), text, description)
+        val newTerm = ArchetypeTerm.makeAll(Adl2TermCodeTools.newAddedIdCodeAtLevel(specialisationDepth,
+            highestIdCode()), text, description)
         putNewDefinition(newTerm)
-        lastNewDefinitionCode = newTerm.code
     }
 
     /** Add a new value-code term definition, assumed to be in the original language. */
     fun createAddedValueDefinition(text: String, description: String) {
-        val newTerm = ArchetypeTerm.makeAll(Adl2TermCodeTools.newAddedValueCodeAtLevel(specialisationDepth, highestValueCode), text, description)
+        val newTerm = ArchetypeTerm.makeAll(Adl2TermCodeTools.newAddedValueCodeAtLevel(specialisationDepth,
+            highestValueCode()), text, description)
         putNewDefinition(newTerm)
-        lastNewDefinitionCode = newTerm.code
     }
 
     /** Add a new value-set-code (constraint) term definition, assumed to be in the original language. */
     fun createAddedConstraintDefinition(text: String, description: String) {
-        val newTerm = ArchetypeTerm.makeAll(Adl2TermCodeTools.newAddedValueSetCodeAtLevel(specialisationDepth, highestValueSetCode), text, description)
+        val newTerm = ArchetypeTerm.makeAll(Adl2TermCodeTools.newAddedValueSetCodeAtLevel(specialisationDepth,
+            highestValueSetCode()), text, description)
         putNewDefinition(newTerm)
-        lastNewDefinitionCode = newTerm.code
     }
 
     /** Add a new constraint definition as a child of [parentCode]. */
     fun createRefinedDefinition(parentCode: String, text: String, description: String) {
         require(Adl2TermCodeTools.specialisationDepthFromCode(parentCode) < specialisationDepth) { "Term_valid" }
-        val highCode = highestRedefinedCodeIndex.getOrDefault(parentCode, 0)
-        val newTerm = ArchetypeTerm.makeAll(Adl2TermCodeTools.newRefinedCodeAtLevel(parentCode, specialisationDepth, highCode), text, description)
+        val highCode = highestRedefinedCodeIndex().getOrDefault(parentCode, 0)
+        val newTerm = ArchetypeTerm.makeAll(Adl2TermCodeTools.newRefinedCodeAtLevel(parentCode, specialisationDepth,
+            highCode), text, description)
         putNewDefinition(newTerm)
-        lastNewDefinitionCode = newTerm.code
     }
 
     fun putTermBinding(binding: String, terminologyId: String, bindingKey: String) {
@@ -285,7 +282,6 @@ class ArchetypeTerminology private constructor(
             val newTerm = ArchetypeTerm.makeAll(newCode, term.text, term.description)
             defsForLang[newCode] = newTerm
         }
-        updateHighestCodes(newCode)
     }
 
     fun putValueSet(valueSet: ValueSet) {
@@ -335,6 +331,7 @@ class ArchetypeTerminology private constructor(
     internal fun putNewDefinition(term: ArchetypeTerm) {
         require(!hasCode(term.code) && Adl2TermCodeTools.specialisationDepthFromCode(term.code) <= specialisationDepth) { "Term_valid" }
         require(!hasTermDefinition(originalLanguage, term.code)) { "Definition_is_new" }
+
         termDefinitions.getOrPut(originalLanguage) { mutableMapOf() }[term.code] = term
 
         val transTerm = term.createTranslatedTerm(originalLanguage)
@@ -342,12 +339,12 @@ class ArchetypeTerminology private constructor(
             if (lang != originalLanguage)
                 termDefinitions.getValue(lang)[transTerm.code] = transTerm
         }
-        updateHighestCodes(term.code)
     }
 
     fun replaceDefinition(language: String, term: ArchetypeTerm, replaceTranslations: Boolean) {
         require(hasLanguage(language)) { "Language_valid" }
         require(hasCode(term.code)) { "Term_valid" }
+
         if (language == originalLanguage && replaceTranslations)
             putNewDefinition(term)
         else
@@ -360,7 +357,6 @@ class ArchetypeTerminology private constructor(
         require(Adl2TermCodeTools.specialisationDepthFromCode(code) <= specialisationDepth) { "Code_depth_valid" }
         for ((lang, term) in terms)
             termDefinitions.getOrPut(lang) { mutableMapOf() }[code] = term
-        updateHighestCodes(code)
     }
 
     // -------- Duplication --------
@@ -372,11 +368,6 @@ class ArchetypeTerminology private constructor(
         }
         termBindings.forEach { (terminologyId, bindings) -> copy.termBindings[terminologyId] = bindings.toMutableMap() }
         valueSets.forEach { (code, valueSet) -> copy.valueSets[code] = valueSet.deepCopy() }
-        copy.lastNewDefinitionCode = lastNewDefinitionCode
-        copy.highestRedefinedCodeIndex.putAll(highestRedefinedCodeIndex)
-        copy.highestIdCode = highestIdCode
-        copy.highestValueCode = highestValueCode
-        copy.highestValueSetCode = highestValueSetCode
     }
 
     // -------- Flattening --------
@@ -402,7 +393,6 @@ class ArchetypeTerminology private constructor(
             other.termDefinitionsForCode(code).forEach { (lang, term) ->
                 termDefinitions.getOrPut(lang) { mutableMapOf() }[code] = term.deepCopy()
             }
-            updateHighestCodes(code)
         }
 
         // terminology bindings; these are sparse and don't work like term definition translations
@@ -413,7 +403,6 @@ class ArchetypeTerminology private constructor(
 
         // value sets: here we have to account for replacement of value sets in parent by child
         other.valueSets.values.forEach { valueSet -> mergeSpecialisedValueSet(valueSet.deepCopy()) }
-
         replicateBindings()
     }
 
@@ -504,38 +493,35 @@ class ArchetypeTerminology private constructor(
         }
     }
 
-    // -------- Highest codes --------
+    // ------------------------ Highest codes ------------------------
 
-    /** Highest current child code index, keyed by parent code, for specialised codes at this level. */
-    val highestRedefinedCodeIndex: MutableMap<String, Int> = mutableMapOf()
-
-    /** Highest added id code at this terminology's level; 0 if none so far. */
-    var highestIdCode: Int = 0
-        private set
-
-    /** Highest added value code at this terminology's level; 0 if none so far. */
-    var highestValueCode: Int = 0
-        private set
-
-    /** Highest added value-set code at this terminology's level; 0 if none so far. */
-    var highestValueSetCode: Int = 0
-        private set
-
-    private fun updateHighestCodes(code: String) {
-        require(Adl2TermCodeTools.isValidCode(code)) { "Code_valid" }
-        if (Adl2TermCodeTools.isRedefinedCode(code)) {
-            val parentCode = Adl2TermCodeTools.specialisedCodeBase(code)
-            val idx = Adl2TermCodeTools.specialisedCodeTail(code).toInt()
-            if (idx > highestRedefinedCodeIndex.getOrDefault(parentCode, 0))
-                highestRedefinedCodeIndex[parentCode] = idx
-        } else if (Adl2TermCodeTools.specialisationDepthFromCode(code) == specialisationDepth) {
-            val idx = Adl2TermCodeTools.codeIndexAtLevel(code, specialisationDepth)
-            when {
-                Adl2TermCodeTools.isIdCode(code) -> highestIdCode = maxOf(highestIdCode, idx)
-                Adl2TermCodeTools.isValueCode(code) -> highestValueCode = maxOf(highestValueCode, idx)
-                Adl2TermCodeTools.isValueSetCode(code) -> highestValueSetCode = maxOf(highestValueSetCode, idx)
+    /** Highest current child code index, keyed by parent code, for redefined codes at this level. */
+    fun highestRedefinedCodeIndex(): MutableMap<String, Int> {
+        val result = mutableMapOf<String, Int>()
+        termCodes.forEach { code ->
+            if (Adl2TermCodeTools.isRedefinedCode(code)) {
+                val parentCode = Adl2TermCodeTools.specialisedCodeBase(code)
+                val idx = Adl2TermCodeTools.specialisedCodeTail(code).toInt()
+                if (idx > result.getOrDefault(parentCode, 0))
+                    result[parentCode] = idx
             }
         }
+        return result
+    }
+
+    fun highestIdCode(): Int = highestCode(idCodes)
+
+    fun highestValueCode(): Int = highestCode(valueCodes)
+
+    fun highestValueSetCode(): Int = highestCode(valueSetCodes)
+
+    private fun highestCode(codes: Set<String>): Int {
+        var result = 0
+        codes.filter{code -> !Adl2TermCodeTools.isRedefinedCode(code) &&
+                Adl2TermCodeTools.specialisationDepthFromCode(code) == specialisationDepth}.forEach{ code ->
+            result = maxOf(Adl2TermCodeTools.codeIndexAtLevel(code, specialisationDepth), result)
+        }
+        return result
     }
 
     private fun indexTermDefinitions(): Map<String, ArchetypeTerm> {

@@ -61,8 +61,8 @@ class ArchetypeTerminologyTest {
     @Test
     fun `highest codes are tracked as definitions are added`() {
         val terminology = buildSampleTerminology()
-        assertEquals(6, terminology.highestIdCode)
-        assertEquals(10, terminology.highestValueCode)
+        assertEquals(6, terminology.highestIdCode())
+        assertEquals(10, terminology.highestValueCode())
     }
 
     @Test
