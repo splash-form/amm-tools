@@ -41,7 +41,7 @@ object Adl2TermCodeTools {
     private val anyCodeRegex = Regex("^($ID_CODE_LEADER|$VALUE_CODE_LEADER|$VALUE_SET_CODE_LEADER)$CODE_REGEX_PATTERN$")
     private val qualifiedCodeStringRegex = Regex("^$QUALIFIED_CODE_STRING_REGEX_PATTERN$")
 
-    // -------- Comparison --------
+    // -------------------------------- Comparison --------------------------------
 
     /** Is [code] any kind of ADL archetype local code? */
     fun isAdlCode(code: String): Boolean = isIdCode(code) || isValueCode(code) || isValueSetCode(code)
@@ -89,7 +89,7 @@ object Adl2TermCodeTools {
     fun isTerminologyUri(string: String): Boolean =
         string.startsWith("http://") && string.contains(URI_CODE_EXTRACTOR_SEARCH_PATTERN)
 
-    // -------- Access --------
+    // -------------------------------- Access --------------------------------
 
     /** Infer the number of levels of specialisation from [code]. */
     fun specialisationDepthFromCode(code: String): Int {
@@ -148,6 +148,7 @@ object Adl2TermCodeTools {
     fun codeAtLevel(code: String, level: Int): String {
         require(level >= 0) { "Level_valid" }
         require(codeExistsAtLevel(code, level)) { "Code_valid" }
+
         if (specialisationDepthFromCode(code) < level) return code
 
         var i = specialisationDepthFromCode(code)
@@ -156,6 +157,8 @@ object Adl2TermCodeTools {
             idx = code.lastIndexOf(SPECIALISATION_SEPARATOR, idx - 1)
             i--
         }
+
+        // if there are trailing '.0's, get rid of them
         while (idx >= 2 && code.substring(idx - 2, idx) == ZERO_FILLER) {
             idx -= 2
         }
@@ -226,7 +229,7 @@ object Adl2TermCodeTools {
         return (s.toIntOrNull() ?: 0) > 0
     }
 
-    // -------- Factory --------
+    // -------------------------------- Factory --------------------------------
 
     /** Make a new id code for use as the root concept code of an archetype, e.g. level 0 -> id1, level 1 -> id1.1. */
     fun newRootIdCodeAtLevel(atLevel: Int): String {
@@ -270,13 +273,44 @@ object Adl2TermCodeTools {
         return if (slashIdx >= 0) uri.substring(startIdx, slashIdx) else uri.substring(startIdx)
     }
 
-    // -------- Conversion --------
+    // -------------------------------- Conversion --------------------------------
 
     /** Create an annotated term of the form 'code separator|term text|', as commonly used in SNOMED CT. */
     fun annotatedCode(code: String, text: String, separator: String): String =
         "$code$separator$ANNOTATED_CODE_TEXT_DELIMITER$text$ANNOTATED_CODE_TEXT_DELIMITER"
 
-    // -------- Implementation --------
+
+    // ------------------------ ADL 1.4 legacy code conversion ------------------------
+
+    private const val ADL14_ID_CODE_LEVEL0_LENGTH = 6
+
+    // ADL1.4 id codes are of the form at0000, at0234 etc.
+    fun isAdl14IdCode(code: String): Boolean = code.startsWith(VALUE_CODE_LEADER) && (
+            codeAtLevel(code, 0).length == ADL14_ID_CODE_LEVEL0_LENGTH ||
+            specialisationDepthFromCode(code) > 0 && code.substring(VALUE_CODE_LEADER.length, code.indexOf(SPECIALISATION_SEPARATOR) - 1) == "${VALUE_CODE_LEADER}0"
+            )
+
+    /**
+     * convert ADL1.4 legacy id codes to proper ADL2 codes:
+     *   at0000     -> id1
+     *   at0000.1   -> id1.1
+     *   at0.2.1    -> id0.2.1
+     *   at9000     -> id9000
+     */
+    fun adl14IdCodeToAdl2IdCode(code: String): String {
+        if (codeAtLevel(code, 0).length == ADL14_ID_CODE_LEVEL0_LENGTH) {
+            var i: Int = ID_CODE_LEADER.length
+            while (i < ADL14_ID_CODE_LEVEL0_LENGTH && code[i] == '0') {
+                i++
+            }
+            val codeVal = code.substring(i, ADL14_ID_CODE_LEVEL0_LENGTH - 1).toInt() + 1
+            return "$ID_CODE_LEADER" + codeVal.toString() +
+                    if (code.length > ADL14_ID_CODE_LEVEL0_LENGTH) code.substring(ADL14_ID_CODE_LEVEL0_LENGTH) else ""
+        } else
+            return code.replace(VALUE_CODE_LEADER, ID_CODE_LEADER)
+    }
+
+    // -------------------------------- Implementation --------------------------------
 
     private fun leaderLength(code: String): Int = when {
         isIdCode(code) -> ID_CODE_LEADER.length
