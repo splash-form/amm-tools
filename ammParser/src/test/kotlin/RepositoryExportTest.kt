@@ -49,7 +49,7 @@ class RepositoryExportTest {
         assertTrue(files.count { it -> it.name.endsWith(AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT) } > validTemplateCount())
 
         assertMirrorsAdl2(genDir, files)
-        assertLibraryFilesCopied(genDir)
+        assertNoLibraryFiles(genDir)
 
         // the template is in the directory corresponding to its source file, under its id-based name
         val templateDir = File(genDir, TEMPLATE_SOURCE_DIR)
@@ -74,7 +74,7 @@ class RepositoryExportTest {
         val files = generatedFiles(genRmDir)
         assertEquals(summary.filesWritten, files.size)
         assertMirrorsAdl2(genRmDir, files)
-        assertLibraryFilesCopied(genRmDir)
+        assertNoLibraryFiles(genRmDir)
 
         // RM multiplicities are included: there are more existence constraints than in the source
         val optRm = File(File(genRmDir, TEMPLATE_SOURCE_DIR), CLINICAL_INFO_ID + AmmDefinitions.FILE_EXTENSION_OPERATIONAL_TEMPLATE).readText()
@@ -91,10 +91,10 @@ class RepositoryExportTest {
         return summary
     }
 
-    /** All generated artefact files under [dir] (i.e. excluding the copied library files). */
+    /** All generated artefact files under [dir]. */
     private fun generatedFiles(dir: File): List<File> =
         dir.walkTopDown()
-            .filter { it -> it.isFile && it.nameWithoutExtension != ArchetypeLibraryInterface.LIB_FILE_BASE_NAME }
+            .filter { it -> it.isFile }
             .toList()
 
     /** Every generated file is in a directory that also exists in `adl2`. */
@@ -105,11 +105,10 @@ class RepositoryExportTest {
         }
     }
 
-    /** Every library definition file in `adl2` has a copy at the same relative location in [genDir]. */
-    private fun assertLibraryFilesCopied(genDir: File) {
-        val libFiles = adl2Dir.walkTopDown().filter { it -> it.isFile && it.nameWithoutExtension == ArchetypeLibraryInterface.LIB_FILE_BASE_NAME }.toList()
-        assertTrue(libFiles.isNotEmpty())
-        libFiles.forEach { it -> assertTrue(File(genDir, it.relativeTo(adl2Dir).path).isFile, "library file $it not copied") }
+    /** No library definition files (`_repo_lib.*`) are copied into [genDir]: they are only used in the shredded area. */
+    private fun assertNoLibraryFiles(genDir: File) {
+        val libFiles = genDir.walkTopDown().filter { it -> it.isFile && it.nameWithoutExtension == ArchetypeLibraryInterface.LIB_FILE_BASE_NAME }.toList()
+        assertTrue(libFiles.isEmpty(), "library files copied: $libFiles")
     }
 
     /** Number of valid templates in all libraries of the repository. */

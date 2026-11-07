@@ -130,18 +130,20 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
 
     /**
      * Export all valid archetypes and templates of all libraries of this repository in [form]
-     * and [syntax], to the generated-files directory for [syntax] and [includeRm] (see [repositoryGeneratedDir]),
-     * whose directory structure mirrors that of the `adl2` directory. Each library is compiled
+     * and [syntax], to the directory [outputDirName] under the repository root if given, else to the
+     * generated-files directory for [syntax] and [includeRm] (see [repositoryGeneratedDir]), whose
+     * directory structure mirrors that of the `adl2` directory. Each library is compiled
      * first (only the archetypes not already compiled are compiled).
      *
      * The generated-files directory is deleted and regenerated, so that no files remain from
-     * earlier exports (e.g. of since renamed archetypes); the library definition files are copied
-     * into it, so that it has the structure of a repository's library area.
+     * earlier exports (e.g. of since renamed archetypes). The library definition files
+     * (`_repo_lib.*`) are not copied into it: they are only used in the shredded area.
      *
      * The current library is restored afterwards.
      */
-    fun export(form: ExportForm, syntax: ExportSyntax, includeRm: Boolean): ArchetypeExportSummary {
-        val outputDir = repositoryGeneratedDir(rootPath, includeRm && form != ExportForm.DIFFERENTIAL, syntax)
+    fun export(form: ExportForm, syntax: ExportSyntax, includeRm: Boolean, outputDirName: String? = null): ArchetypeExportSummary {
+        val outputDir = outputDirName?.let { it -> File(rootPath, it) }
+            ?: repositoryGeneratedDir(rootPath, includeRm && form != ExportForm.DIFFERENTIAL, syntax)
         outputDir.deleteRecursively()
         outputDir.mkdirs()
 
@@ -152,9 +154,7 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
         var summary = ArchetypeExportSummary()
 
         try {
-            libraryInterfaces.forEach { (key, libIf) ->
-                copyLibraryFiles(File(libIf.libraryPath), outputDir)
-
+            libraryInterfaces.forEach { (key, _) ->
                 globalIndex.useLibrary(key, false)
                 compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = false))
                 compiler.buildAll()
@@ -207,15 +207,6 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
             globalIndex.currentLibraryName = previousLibraryName
         }
         return summary
-    }
-
-    /** Copy the library definition files in [libraryDir] to the corresponding directory under [outputDir]. */
-    private fun copyLibraryFiles(libraryDir: File, outputDir: File) {
-        val targetDir = File(outputDir, libraryDir.canonicalFile.relativeTo(repositoryShreddedDir.canonicalFile).path)
-        targetDir.mkdirs()
-        libraryDir.listFiles()
-            ?.filter { it -> it.isFile && it.nameWithoutExtension == ArchetypeLibraryInterface.LIB_FILE_BASE_NAME }
-            ?.forEach { it -> it.copyTo(File(targetDir, it.name), overwrite = true) }
     }
 
     /**
@@ -321,6 +312,17 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
         const val GENERATED_JSON_FILES_DIR: String = "json-gen"
         const val GENERATED_JSON_FILES_WITH_RM_DIR: String = "json-gen+rm"
         const val REPORTS_DIR: String = "reports"
+
+        /** Differential form ADL2, for round-trip checks. */
+        const val GENERATED_DIFF_FILES_DIR: String = "adl2-gen-diff"
+        /** Differential form JSON, without RM multiplicities, e.g. for use as a persistent tool cache. */
+        const val GENERATED_DIFF_JSON_FILES_DIR: String = "json-gen-diff"
+        /** Flat form JSON (with OPTs of templates), without RM multiplicities, for use in operational systems. */
+        const val GENERATED_FLAT_JSON_FILES_DIR: String = "json-gen-flat"
+        /** Operational templates only, in ADL2. */
+        const val GENERATED_OPT_FILES_DIR: String = "adl2-opt"
+        /** Operational templates only, in JSON. */
+        const val GENERATED_OPT_JSON_FILES_DIR: String = "json-opt"
 
         /** Header line of an ADL2 source file: an artefact type keyword, then any `(...)` meta-data. */
         private val ADL_HEADER_REGEX: Regex = Regex(

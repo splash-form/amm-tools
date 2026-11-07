@@ -43,7 +43,7 @@ object ArchetypeShredder {
         val adlObject = reader.resultTree
         when {
             adlObject == null || adlObject.authoredArchetype() == null && adlObject.template() == null ->
-                Logger.warn { "skipping ${sourceFile.path}: not a supported artefact (bad header, or an operational template or stand-alone template overlay)" }
+                Logger.warn { "skipping ${sourceFile.path}: not a supported artefact (bad header?)" }
 
             reader.errors.hasErrors() ->
                 reader.errors.errors().forEach { err ->

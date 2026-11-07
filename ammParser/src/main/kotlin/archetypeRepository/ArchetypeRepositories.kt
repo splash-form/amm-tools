@@ -114,15 +114,16 @@ class ArchetypeRepositories : Iterable<ArchetypeRepositoryInterface> {
 
     /**
      * Export all valid archetypes and templates of the repository at [repoPath] to its
-     * generated-files directory (`adl2-gen`, or `adl2-gen+rm` if [includeRm]) - see
-     * [ArchetypeRepositoryInterface.export].
+     * directory [outputDirName] if given, else to its generated-files directory (`adl2-gen`, or
+     * `adl2-gen+rm` if [includeRm]) - see [ArchetypeRepositoryInterface.export].
      */
     fun export(
         repoPath: String,
         form: ExportForm = ExportForm.FLAT,
         syntax: ExportSyntax = ExportSyntax.ADL2,
-        includeRm: Boolean = false
-    ): ArchetypeExportSummary = item(repoPath).export(form, syntax, includeRm)
+        includeRm: Boolean = false,
+        outputDirName: String? = null
+    ): ArchetypeExportSummary = item(repoPath).export(form, syntax, includeRm, outputDirName)
 
     /**
      * Generate the reports and statistics of every library of the repository at [repoPath], in

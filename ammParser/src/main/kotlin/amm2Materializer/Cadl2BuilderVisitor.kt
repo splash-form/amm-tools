@@ -72,6 +72,12 @@ class Cadl2BuilderVisitor(
     private val objectStack: ArrayDeque<CObject> = ArrayDeque()
     private val attributeStack: ArrayDeque<CAttribute?> = ArrayDeque()
 
+    /**
+     * This flag is set if expanded archetype root(s) are found - only possible in OPTs.
+     * Not that it can still be an OPT and have no expanded archetype roots.
+     */
+    private var expandedCarsFound: Boolean = false
+
     /** The [CComplexObject] whose `cAttributes` are currently being visited, innermost last. */
     private val enclosingObjectStack: ArrayDeque<CComplexObject> = ArrayDeque()
 
@@ -80,31 +86,67 @@ class Cadl2BuilderVisitor(
         result = if (complexCtx != null) {
             visitCComplexObject(complexCtx)
             objectStack.removeLast() as CComplexObject
-        } else {
+        } else
             buildBareObjectType(requireNotNull(ctx.cObjectType()) { "cRootObject matched neither cComplexObject nor cObjectType" })
-        }
     }
 
     override fun visitCComplexObject(ctx: Cadl2Parser.CComplexObjectContext) {
         val info = readObjectType(ctx.cObjectType())
-        val complexObject = CComplexObject(info.rmTypeName, info.nodeId)
-        info.occurrences?.let { complexObject.setOccurrences(it) }
+        val cco = CComplexObject(info.rmTypeName, info.nodeId)
+        info.occurrences?.let { cco.setOccurrences(it) }
 
         // attributes and attribute tuples may be interleaved, and are processed in source order,
         // so that duplicate detection (VCATU) sees every attribute defined before the current one
-        enclosingObjectStack.addLast(complexObject)
+        enclosingObjectStack.addLast(cco)
         ctx.cAttributes().children.orEmpty().forEach { child ->
             when (child) {
                 is Cadl2Parser.CAttributeContext -> {
                     visitCAttribute(child)
                     // a null entry is a rejected (already reported) attribute, e.g. a duplicate
-                    attributeStack.removeLast()?.let { it -> complexObject.putAttribute(it) }
+                    attributeStack.removeLast()?.let { it -> cco.putAttribute(it) }
                 }
                 is Cadl2Parser.CAttributeTupleContext -> visitCAttributeTuple(child)
             }
         }
         enclosingObjectStack.removeLast()
-        objectStack.addLast(complexObject)
+        objectStack.addLast(cco)
+    }
+
+    override fun visitCArchetypeRoot(ctx: Cadl2Parser.CArchetypeRootContext) {
+        val archRef = requireNotNull(ctx.ARCHETYPE_REF() ?: ctx.ARCHETYPE_ID_ROOT()) {
+            "cArchetypeRoot matched neither ARCHETYPE_ID_ROOT nor ARCHETYPE_REF"
+        }.text
+        val car = CArchetypeRoot(ctx.rmTypeId().text, ctx.ID_CODE().text, archRef)
+        ctx.cOccurrences()?.let { car.setOccurrences(MultiplicityInterval.makeFromString(it.multiplicity().text)) }
+        objectStack.addLast(car)
+    }
+
+    /**
+     * CArchetypeRootFilled only occurs in an OPT
+     */
+    override fun visitCArchetypeRootFilled(ctx: Cadl2Parser.CArchetypeRootFilledContext) {
+        // handle the root part, from the source archetype
+        visitCArchetypeRoot(ctx.cArchetypeRoot())
+
+        // Get the object off the stack for the moment
+        val car = objectStack.removeLast() as CArchetypeRoot
+
+        // process attribute children as for CComplexObject
+        enclosingObjectStack.addLast(car)
+        ctx.cAttributes().children.orEmpty().forEach { child ->
+            when (child) {
+                is Cadl2Parser.CAttributeContext -> {
+                    visitCAttribute(child)
+                    // a null entry is a rejected (already reported) attribute, e.g. a duplicate
+                    attributeStack.removeLast()?.let { it -> car.putAttribute(it) }
+                }
+                is Cadl2Parser.CAttributeTupleContext -> visitCAttributeTuple(child)
+            }
+        }
+        enclosingObjectStack.removeLast()
+        objectStack.addLast(car)
+
+        expandedCarsFound = true
     }
 
     override fun visitCAttribute(ctx: Cadl2Parser.CAttributeContext) {
@@ -124,11 +166,11 @@ class Cadl2BuilderVisitor(
         }
 
         val rmAttrIdCtx = ctx.rmAttributeId()
-        val attribute = if (rmAttrIdCtx != null) {
+        val attribute = if (rmAttrIdCtx != null)
             buildNamedAttribute(rmAttrIdCtx.text, ctx, existence, explicitCardinality)
-        } else {
+        else
             buildDifferentialPathAttribute(ctx.adlPath()!!.text, ctx, existence, explicitCardinality)
-        }
+
         attribute?.let { attr -> children.forEach { attr.putChild(it) } }
         attributeStack.addLast(attribute)
     }
@@ -231,22 +273,18 @@ class Cadl2BuilderVisitor(
     override fun visitCRegularObject(ctx: Cadl2Parser.CRegularObjectContext) {
         when {
             ctx.cComplexObject() != null -> visitCComplexObject(ctx.cComplexObject()!!)
+
+            // cArchetypeRootFilled contains a cArchetypeRoot, so we visit it first
+            ctx.cArchetypeRootFilled() != null -> visitCArchetypeRootFilled(ctx.cArchetypeRootFilled()!!)
             ctx.cArchetypeRoot() != null -> visitCArchetypeRoot(ctx.cArchetypeRoot()!!)
+
             ctx.cComplexObjectProxy() != null -> visitCComplexObjectProxy(ctx.cComplexObjectProxy()!!)
             ctx.archetypeSlot() != null -> visitArchetypeSlot(ctx.archetypeSlot()!!)
             ctx.cRegularPrimitiveObject() != null -> visitCRegularPrimitiveObject(ctx.cRegularPrimitiveObject()!!)
             ctx.cObjectType() != null -> objectStack.addLast(buildBareObjectType(ctx.cObjectType()!!))
+
             else -> unexpectedTree(ctx, "cRegularObject matched no known alternative")
         }
-    }
-
-    override fun visitCArchetypeRoot(ctx: Cadl2Parser.CArchetypeRootContext) {
-        val archetypeRef = requireNotNull(ctx.FULLY_QUALIFIED_RM_ENTITY() ?: ctx.ARCHETYPE_REF()) {
-            "cArchetypeRoot matched neither FULLY_QUALIFIED_RM_ENTITY nor ARCHETYPE_REF"
-        }.text
-        val root = CArchetypeRoot(ctx.rmTypeId().text, ctx.ID_CODE().text, archetypeRef)
-        ctx.cOccurrences()?.let { root.setOccurrences(MultiplicityInterval.makeFromString(it.multiplicity().text)) }
-        objectStack.addLast(root)
     }
 
     override fun visitCComplexObjectProxy(ctx: Cadl2Parser.CComplexObjectProxyContext) {

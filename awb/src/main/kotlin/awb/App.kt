@@ -10,7 +10,10 @@ import kotlinx.cli.ArgType
 import kotlinx.cli.default
 import kotlinx.cli.required
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ExportForm
+import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeLibrary.ArchLibItem
+import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.logger.CompilerOptions
@@ -94,8 +97,45 @@ fun main(args: Array<String>) {
     AppShell.initialise()
 
     val compile = AwbAppSettings.compile
-    if (compile != null)
+    if (compile != null) {
         compileLibraries(compile)
+        generateRepositoryOutputs()
+    }
+}
+
+/**
+ * Exports, in the [ExportForm], [ExportSyntax] and output directory (under the repository root)
+ * of each, generated after the compile. None include RM multiplicities.
+ */
+private val REPOSITORY_EXPORTS: List<Triple<ExportForm, ExportSyntax, String>> = listOf(
+    // differential ADL2 (.adls), for round-trip checks
+    Triple(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, ArchetypeRepositoryInterface.GENERATED_DIFF_FILES_DIR),
+    // differential JSON, e.g. for use as a persistent tool cache
+    Triple(ExportForm.DIFFERENTIAL, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_DIFF_JSON_FILES_DIR),
+    // flat JSON, for use in operational systems
+    Triple(ExportForm.FLAT, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_FLAT_JSON_FILES_DIR),
+    // operational templates only, in both syntaxes
+    Triple(ExportForm.OPTS_ONLY, ExportSyntax.ADL2, ArchetypeRepositoryInterface.GENERATED_OPT_FILES_DIR),
+    Triple(ExportForm.OPTS_ONLY, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_OPT_JSON_FILES_DIR)
+)
+
+/**
+ * For each repository, after the compile: run the [REPOSITORY_EXPORTS], then generate all the
+ * reports and statistics into `reports/`. Each export and report step only compiles archetypes
+ * not already compiled.
+ */
+private fun generateRepositoryOutputs() {
+    ArchetypeEnv.repositoryInterfaces.forEach { repo ->
+        println("\n\n================== repository ${repo.rootPath} =================\n")
+        REPOSITORY_EXPORTS.forEach { (form, syntax, dirName) ->
+            val summary = repo.export(form, syntax, includeRm = false, outputDirName = dirName)
+            println("  export %-12s %-4s -> %-14s files: %5d  invalid skipped: %5d  failed: %5d".format(
+                form, syntax, dirName, summary.filesWritten, summary.invalidSkipped, summary.failed))
+        }
+        val reportSummary = repo.report()
+        println("  reports -> %-29s files: %5d  archetypes: %5d  failed: %5d".format(
+            ArchetypeRepositoryInterface.REPORTS_DIR, reportSummary.filesWritten, reportSummary.archetypesProcessed, reportSummary.failed))
+    }
 }
 
 /**

@@ -156,30 +156,32 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
 
         if (dependencyDepth <= MAX_DEPENDENCY_DEPTH) {
             if (!isInterrupted) {
-                // only report archetypes that are actually (re)compiled in this run
+                // only compile (and report) archetypes not yet compiled, or out of date: compiling
+                // an already compiled archetype updates its compile timestamp, which would make
+                // its already compiled children and clients out of date on the next build
                 val needsCompile = !ara.isInTerminalCompilationState || ara.isOutOfDate
-                if (needsCompile)
+                if (needsCompile) {
                     callConsoleUpdateAgent("Compiling ${ara.artefactType.uppercase()} ${ara.qualifiedName}")
 
-                ara.checkCompilationCurrency()
+                    ara.checkCompilationCurrency()
 
-                // first phase: compile self
-                ara.compile()
-                // (the Eiffel original's `id_changed`/`move_archetype` step is part of the
-                // not-yet-converted editing workflow - see ArchetypeLibrary's class doc)
+                    // first phase: compile self
+                    ara.compile()
+                    // (the Eiffel original's `id_changed`/`move_archetype` step is part of the
+                    // not-yet-converted editing workflow - see ArchetypeLibrary's class doc)
 
-                if (ara.compilationState == CompilationState.VALIDATED_SELF) {
-                    ara.suppliersIndex.values.forEach { supplier ->
-                        if (supplier !in runList)
-                            buildLineage(supplier, dependencyDepth + 1)
+                    if (ara.compilationState == CompilationState.VALIDATED_SELF) {
+                        ara.suppliersIndex.values.forEach { supplier ->
+                            if (supplier !in runList)
+                                buildLineage(supplier, dependencyDepth + 1)
+                        }
+                        ara.signalSuppliersCompiled()
+                        if (ara.compilationState == CompilationState.VALIDATED_CLOSURE)
+                            ara.compile()
                     }
-                    ara.signalSuppliersCompiled()
-                    if (ara.compilationState == CompilationState.VALIDATED_CLOSURE)
-                        ara.compile()
-                }
 
-                if (needsCompile)
                     ara.logErrors(CompilerOptions.reportingLevel)
+                }
 
                 callArchetypeVisualUpdateAgent(ara)
                 updateProgress()

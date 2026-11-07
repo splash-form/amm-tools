@@ -61,6 +61,9 @@ class ArchetypeHrid private constructor(
             VS_BUILD to VS_BUILD
         )
 
+        /** Version statuses in order of maturity, for [compareVersionTo]. */
+        private val VERSION_STATUS_ORDER: List<String> = listOf("alpha", "beta", "rc", VS_RELEASED, VS_BUILD)
+
         fun make(
             rmPublisher: String,
             rmPackage: String,
@@ -295,6 +298,21 @@ class ArchetypeHrid private constructor(
 
     /** Form of [asString] legal on most file systems. */
     fun asFilename(): String = physicalId.replace(NAMESPACE_SEPARATOR, "__")
+
+    /**
+     * Compare the version of this id with that of [other]: negative, zero or positive as this
+     * version is older than, the same as, or newer than [other]'s. Release versions are compared
+     * numerically, then by version status (alpha < beta < rc < released < build), then by build
+     * count, e.g. 1.0.3 < 1.0.4-alpha < 1.0.4-rc.2 < 1.0.4.
+     */
+    fun compareVersionTo(other: ArchetypeHrid): Int =
+        compareValuesBy(this, other,
+            { it -> it.majorVersion.toIntOrNull() ?: 0 },
+            { it -> it.minorVersion.toIntOrNull() ?: 0 },
+            { it -> it.patchVersion.toIntOrNull() ?: 0 },
+            { it -> VERSION_STATUS_ORDER.indexOf(it.versionStatus) },
+            { it -> it.buildCount.toIntOrNull() ?: 0 }
+        )
 
     fun setConceptId(conceptId: String) {
         require(isValidConceptId(conceptId)) { "valid_concept_id" }

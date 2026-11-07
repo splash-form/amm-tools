@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import org.splashform.aom2.model.archetype.ArchetypeHrid
 import java.io.File
 
 /**
@@ -16,15 +17,22 @@ import java.io.File
  */
 object ShreddedArchetypeWriter {
 
+    /** Name of the file in the shredded directory of an archetype containing its full id. */
+    const val ID_FILE_NAME: String = "id"
+
     private val json = Json { prettyPrint = true }
+
+    /** Shredded directory of the archetype with [id] under [targetParentDir]. */
+    fun archetypeDir(targetParentDir: File, id: ArchetypeHrid): File =
+        File(File(targetParentDir, id.hridRoot), "v${id.majorVersion}")
 
     fun write(archetype: ShreddedArchetype, targetParentDir: File) {
         val id = requireNotNull(archetype.archetypeId)
-        val archetypeDir = File(File(targetParentDir, id.hridRoot), "v${id.majorVersion}")
+        val archetypeDir = archetypeDir(targetParentDir, id)
         archetypeDir.mkdirs()
 
         // Write the full id to a file called 'id', for easy access in later processing.
-        File(archetypeDir, "id").writeText(id.physicalId)
+        File(archetypeDir, ID_FILE_NAME).writeText(id.physicalId)
 
         // Write out the full contents of the archetype in shredded form
         writeMetadata(archetype, archetypeDir)
