@@ -66,6 +66,11 @@ class Adl14CodeConverterTest {
         assertEquals("ac4", valueSet.getValue("id").jsonPrimitive.content)
         assertEquals(listOf("at5", "at0.1"), valueSet.getValue("members").jsonArray.map { it -> it.jsonPrimitive.content })
         assertTrue(converter.takeErrors().isEmpty())
+
+        // every conversion is recorded, from the new code to the original one
+        mapOf("id1" to "at0000", "id11" to "at0010", "at10" to "at0010", "id9003" to "at9003", "ac9001" to "ac9001",
+            "ac4" to "ac0004", "id21.1" to "at0020.1", "at5" to "at0005", "at0.1" to "at0.1", "id40" to "at0039"
+        ).forEach { (code, original) -> assertEquals(original, converter.codeMap[code], code) }
     }
 
     @Test

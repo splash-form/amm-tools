@@ -115,6 +115,12 @@ object AppConfig {
     const val COMPILER_TYPE_MARKING =       "/compiler/type_marking"
     const val COMPILER_EXPORT_TPLS_AS_OPTS = "/compiler/export_tpls_as_opts"
 
+    /**
+     * Boolean: if true, generated outputs have ADL 2 coding, even from libraries whose `idCoding`
+     * is `adl14` (as for the `--adl2-coding` option).
+     */
+    const val EXPORT_ADL2_CODING = "/export/adl2_coding"
+
     const val FILE_SYSTEM_AOM_PROFILE_USER_DIRECTORY    = "/file_system/aom_profile_user_directory"
     const val FILE_SYSTEM_TERMINOLOGY_DIRECTORY         = "/file_system/terminology_directory"
     const val FILE_SYSTEM_EXPORT_DIRECTORY              = "/file_system/export_directory"

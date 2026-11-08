@@ -3,6 +3,7 @@ package org.splashform.adl2Shredder
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -19,6 +20,12 @@ object ShreddedArchetypeWriter {
 
     /** Name of the file in the shredded directory of an archetype containing its full id. */
     const val ID_FILE_NAME: String = "id"
+
+    /**
+     * Path, in the shredded directory of an ADL 1.4-coded archetype, of the file of its code map
+     * ([ShreddedArchetype.adl14CodeMap]): a JSON object from each ADL 2 code to its ADL 1.4 code.
+     */
+    const val ADL14_CODES_FILE_PATH: String = "model/adl14_codes.json"
 
     private val json = Json { prettyPrint = true }
 
@@ -64,6 +71,9 @@ object ShreddedArchetypeWriter {
         modelDir.mkdirs()
         File(modelDir, "definition.cdl").writeText(archetype.definitionText)
         archetype.rulesText?.let { it -> File(modelDir, "rules.el").writeText(it) }
+        archetype.adl14CodeMap?.let { it ->
+            writeJson(JsonObject(it.mapValues { (_, code) -> JsonPrimitive(code) }), File(archetypeDir, ADL14_CODES_FILE_PATH))
+        }
     }
 
     /** `description.json` holds everything except `details`, which is split one file per language. */

@@ -37,12 +37,19 @@ class Adl2ShredderListener(
     keepAntlrErrors: Boolean,
     archetypeErrors: ANTLRParserErrors,
     lineOffset: Int,
+    convertAdl14Codes: Boolean = false,
     lineageResolver: Adl14LineageResolver? = null
 ) : Adl2ParserBaseListener() {
 
     val archetypeErrors: ANTLRParserErrors = archetypeErrors
 
     private val lineOffset: Int = lineOffset
+
+    /**
+     * True if ADL 1.4-coded artefacts are converted to ADL 2 coding, i.e. they are in a library
+     * whose `idCoding` is `adl14`; otherwise an ADL 1.4-coded artefact is an error.
+     */
+    private val convertAdl14Codes: Boolean = convertAdl14Codes
 
     /**
      * Finds the node id codes of the specialisation parents of an ADL 1.4-coded archetype, for
@@ -182,19 +189,31 @@ class Adl2ShredderListener(
     override fun exitDescriptionSection(ctx: Adl2Parser.DescriptionSectionContext) {}
 
     /**
-     * If the definition is ADL 1.4-coded (Task10), its codes, and those of the following sections,
-     * are converted to ADL 2 codes, before its syntax is checked.
+     * If the definition is ADL 1.4-coded (Task10), and [convertAdl14Codes], its codes, and those of
+     * the following sections, are converted to ADL 2 codes, before its syntax is checked; the
+     * conversions are recorded in [ShreddedArchetype.adl14CodeMap] (Task10).
      */
     override fun enterDefinitionSection(ctx: Adl2Parser.DefinitionSectionContext) {
         val headerLine = ctx.DEFINITION_HEADER().symbol.line
         val sourceText = linesText(ctx.cadlText().CADL_LINE())
-        val definitionText = if (Adl14CodeConverter.isAdl14Coded(sourceText)) {
-            val lineageIdCodes = current.specialise?.let { it -> lineageResolver?.lineageIdCodes(it) } ?: emptySet()
-            val converter = Adl14CodeConverter(sourceText, lineageIdCodes)
-            codeConverters[current] = converter
-            converter.convertDefinition().also { it -> reportConversionErrors(converter, headerLine) }
-        } else
-            sourceText
+        val isAdl14Coded = Adl14CodeConverter.isAdl14Coded(sourceText)
+        val definitionText = when {
+            isAdl14Coded && convertAdl14Codes -> {
+                val lineageIdCodes = current.specialise?.let { it -> lineageResolver?.lineageIdCodes(it) } ?: emptySet()
+                val converter = Adl14CodeConverter(sourceText, lineageIdCodes)
+                codeConverters[current] = converter
+                current.adl14CodeMap = converter.codeMap
+                converter.convertDefinition().also { it -> reportConversionErrors(converter, headerLine) }
+            }
+
+            isAdl14Coded -> {
+                archetypeErrors.addError("archetype", "ADL 1.4 coding",
+                    "archetype is ADL 1.4-coded, but its library's idCoding is not adl14", headerLine + lineOffset, 0)
+                sourceText
+            }
+
+            else -> sourceText
+        }
 
         cadl2Reader.read(
             CharStreams.fromString(definitionText),
@@ -210,7 +229,8 @@ class Adl2ShredderListener(
 
     override fun enterRulesSection(ctx: Adl2Parser.RulesSectionContext) {
         val sourceText = linesText(ctx.elText().EL_LINE())
-        val rulesText = codeConverters[current]?.convertRules(sourceText) ?: sourceText
+        val converter = codeConverters[current]
+        val rulesText = converter?.convertRules(sourceText)?.also { it -> reportConversionErrors(converter, ctx.RULES_HEADER().symbol.line) } ?: sourceText
         elReader.read(
             CharStreams.fromString(rulesText),
             Adl2ReaderDefinitions.RULES_SECTION_NAME,
@@ -243,9 +263,13 @@ class Adl2ShredderListener(
     override fun exitTerminologySection(ctx: Adl2Parser.TerminologySectionContext) {}
 
     override fun enterAnnotationsSection(ctx: Adl2Parser.AnnotationsSectionContext) {
-        val annotations = readOdinSection(ctx.odinText(),
-            Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME, ctx.ANNOTATIONS_HEADER().symbol.line)
-        current.annotations = annotations?.let { it -> codeConverters[current]?.convertAnnotations(it) ?: it }
+        val headerLine = ctx.ANNOTATIONS_HEADER().symbol.line
+        val annotations = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME, headerLine)
+        val converter = codeConverters[current]
+        current.annotations = if (annotations != null && converter != null)
+            converter.convertAnnotations(annotations).also { it -> reportConversionErrors(converter, headerLine) }
+        else
+            annotations
     }
 
     override fun exitAnnotationsSection(ctx: Adl2Parser.AnnotationsSectionContext) {}

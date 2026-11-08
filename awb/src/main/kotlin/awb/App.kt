@@ -13,6 +13,7 @@ import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeLibrary.ArchLibItem
+import org.splashform.archetypeLibrary.IdCoding
 import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
@@ -25,6 +26,10 @@ object AwbAppSettings {
 
     // if set, compile the current library: COMPILE_ALL, or a regex matching archetype ids
     var compile: String? = null
+
+    // if set, generate outputs with ADL 2 coding even from ADL 1.4-coded libraries; also set by
+    // AppConfig.EXPORT_ADL2_CODING
+    var adl2Coding: Boolean = false
 
     const val COMPILE_ALL: String = "all"
 }
@@ -65,12 +70,20 @@ fun parseArgs(args: Array<String>) {
         shortName = "k",
         description = "compile the current library: '${AwbAppSettings.COMPILE_ALL}', or a regex matching archetype ids"
     )
+
+    val adl2Coding by parser.option(
+        type = ArgType.Boolean,
+        fullName = "adl2-coding",
+        shortName = "a",
+        description = "generate outputs with ADL 2 codes, even from ADL 1.4-coded libraries"
+    ).default(false)
     parser.parse(args)
 
     // set the global config
     AwbAppSettings.cfgFileDir = cfgFileDir
     AwbAppSettings.logging = logging
     AwbAppSettings.compile = compile
+    AwbAppSettings.adl2Coding = adl2Coding
 
     CompilerOptions.reportingLevel = LogLevel.entries.firstOrNull { it ->
         it.name.equals(compilerReporting, ignoreCase = true)
@@ -82,7 +95,7 @@ fun parseOrFail(args: Array<String>) {
         parseArgs(args)
     } catch (e: Exception) {
         val usage = "Usage:\n  $PROGRAM_NAME -c|--cfg <cfg file location> [--logging <debug | trace | info | warn | error>] " +
-            "[-k|--compile <${AwbAppSettings.COMPILE_ALL} | archetype id regex>]"
+            "[-k|--compile <${AwbAppSettings.COMPILE_ALL} | archetype id regex>] [-a|--adl2-coding]"
         System.err.println("Error: ${e.message}")
         System.err.println()
         System.err.println(usage)
@@ -104,19 +117,28 @@ fun main(args: Array<String>) {
 }
 
 /**
- * Exports, in the [ExportForm], [ExportSyntax] and output directory (under the repository root)
- * of each, generated after the compile. None include RM multiplicities.
+ * An export generated after the compile, in [form] and [syntax], to the directory [dirName] under
+ * the repository root, without RM multiplicities. If [adl2CodingOnly], it always has ADL 2 coding;
+ * otherwise each library's own coding, unless ADL 2 coding is forced ([AwbAppSettings.adl2Coding]).
  */
-private val REPOSITORY_EXPORTS: List<Triple<ExportForm, ExportSyntax, String>> = listOf(
+private data class RepositoryExport(
+    val form: ExportForm,
+    val syntax: ExportSyntax,
+    val dirName: String,
+    val adl2CodingOnly: Boolean = false
+)
+
+private val REPOSITORY_EXPORTS: List<RepositoryExport> = listOf(
     // differential ADL2 (.adls), for round-trip checks
-    Triple(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, ArchetypeRepositoryInterface.GENERATED_DIFF_FILES_DIR),
-    // differential JSON, e.g. for use as a persistent tool cache
-    Triple(ExportForm.DIFFERENTIAL, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_DIFF_JSON_FILES_DIR),
+    RepositoryExport(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, ArchetypeRepositoryInterface.GENERATED_DIFF_FILES_DIR),
+    // differential JSON, e.g. for use as a persistent tool cache, which must match the compiler's
+    // (ADL 2-coded) archetypes
+    RepositoryExport(ExportForm.DIFFERENTIAL, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_DIFF_JSON_FILES_DIR, adl2CodingOnly = true),
     // flat JSON, for use in operational systems
-    Triple(ExportForm.FLAT, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_FLAT_JSON_FILES_DIR),
+    RepositoryExport(ExportForm.FLAT, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_FLAT_JSON_FILES_DIR),
     // operational templates only, in both syntaxes
-    Triple(ExportForm.OPTS_ONLY, ExportSyntax.ADL2, ArchetypeRepositoryInterface.GENERATED_OPT_FILES_DIR),
-    Triple(ExportForm.OPTS_ONLY, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_OPT_JSON_FILES_DIR)
+    RepositoryExport(ExportForm.OPTS_ONLY, ExportSyntax.ADL2, ArchetypeRepositoryInterface.GENERATED_OPT_FILES_DIR),
+    RepositoryExport(ExportForm.OPTS_ONLY, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_OPT_JSON_FILES_DIR)
 )
 
 /**
@@ -125,10 +147,12 @@ private val REPOSITORY_EXPORTS: List<Triple<ExportForm, ExportSyntax, String>> =
  * not already compiled.
  */
 private fun generateRepositoryOutputs() {
+    val adl2Coding = AwbAppSettings.adl2Coding || AppConfig.getBooleanOrDefault(AppConfig.EXPORT_ADL2_CODING, false)
     ArchetypeEnv.repositoryInterfaces.forEach { repo ->
         println("\n\n================== repository ${repo.rootPath} =================\n")
-        REPOSITORY_EXPORTS.forEach { (form, syntax, dirName) ->
-            val summary = repo.export(form, syntax, includeRm = false, outputDirName = dirName)
+        REPOSITORY_EXPORTS.forEach { (form, syntax, dirName, adl2CodingOnly) ->
+            val idCoding = if (adl2Coding || adl2CodingOnly) IdCoding.ADL2 else null
+            val summary = repo.export(form, syntax, includeRm = false, outputDirName = dirName, idCoding = idCoding)
             println("  export %-12s %-4s -> %-14s files: %5d  invalid skipped: %5d  failed: %5d".format(
                 form, syntax, dirName, summary.filesWritten, summary.invalidSkipped, summary.failed))
         }

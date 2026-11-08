@@ -1,5 +1,6 @@
 package org.splashform.archetypeCompiler
 
+import org.splashform.adl14Coding.Adl14CodeRestorer
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.persistence.AomForm
@@ -43,13 +44,17 @@ enum class ExportForm {
  * `adl2-shredded` directory): each archetype is written under [exportDir] in the directory that
  * mirrors the one its shredded form is in, relative to [sourceRootDir]. [exportWithRm] applies
  * to the flat forms in ADL2, and to the OPTs only in JSON (see [ArchetypeDtoSerialiser]).
+ *
+ * If [restoreAdl14Codes], the ADL 1.4 codes of the archetypes that were ADL 1.4-coded in their
+ * source are restored in the output (see [Adl14CodeRestorer]).
  */
 data class ArchetypeExporterBuildArgs(
     val exportDir: String,
     val sourceRootDir: String,
     val syntax: ExportSyntax,
     val form: ExportForm,
-    val exportWithRm: Boolean
+    val exportWithRm: Boolean,
+    val restoreAdl14Codes: Boolean = false
 )
 
 /** Counts of the outcomes of an export run. */
@@ -96,6 +101,10 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     /** True if exporting flat forms with the RM included. */
     private var exportWithRm: Boolean = false
 
+    /** Restorer of ADL 1.4 codes, if they are restored in this export (applied to the serialised output). */
+    var adl14CodeRestorer: Adl14CodeRestorer? = null
+        private set
+
     /** Outcomes of the export since the last build setup. */
     var summary: ArchetypeExportSummary = ArchetypeExportSummary()
         private set
@@ -115,6 +124,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
         syntax = exportArgs.syntax
         form = exportArgs.form
         exportWithRm = exportArgs.exportWithRm
+        adl14CodeRestorer = if (exportArgs.restoreAdl14Codes) Adl14CodeRestorer(currentLibrary) else null
         summary = ArchetypeExportSummary()
 
         artefactCount = currentLibrary.archetypeCount
@@ -205,12 +215,16 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     }
 
     private fun writeDtoFile(ara: ArchLibArchetype, dtoForm: AomForm, format: AomFormat, includeRm: Boolean) {
-        writeFile(ara, dtoForm.fileSuffix + format.fileExtension, ara.serialiseDto(dtoForm, format, includeRm))
+        val content = ara.serialiseDto(dtoForm, format, includeRm)
+        writeFile(ara, dtoForm.fileSuffix + format.fileExtension, adl14CodeRestorer?.restoreJson(content, ara) ?: content)
     }
 
-    /** Write [text] to the file for [ara] with [extension], in the directory mirroring its source location. */
+    /**
+     * Write [text], ADL2, to the file for [ara] with [extension], in the directory mirroring its
+     * source location, with the ADL 1.4 codes restored if requested.
+     */
     private fun writeFile(ara: ArchLibArchetype, extension: String, text: String) {
-        writeFile(ara, extension, text.toByteArray(Charsets.UTF_8))
+        writeFile(ara, extension, (adl14CodeRestorer?.restoreAdl(text, ara) ?: text).toByteArray(Charsets.UTF_8))
     }
 
     /** Write [content] to the file for [ara] with [extension], in the directory mirroring its source location. */

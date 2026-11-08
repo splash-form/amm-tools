@@ -24,6 +24,10 @@ import org.splashform.aom2.model.terminology.Adl2TermCodeTools
  *
  * Code-like text in comments and strings isn't converted. Conversions that would map two codes to
  * the same new code are reported in [errors], and the duplicates are dropped.
+ *
+ * Every conversion made is recorded in [codeMap], from which the ADL 1.4 codes are restored in
+ * generated outputs (Task10): they can't be computed from the ADL 2 codes, since e.g. both
+ * `ac0002` and `ac2` convert to `ac2`.
  */
 class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
 
@@ -100,6 +104,13 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
         .filter { it -> it.kind == CodeTokenKind.VALUE && it.code.startsWith(Adl2TermCodeTools.VALUE_CODE_LEADER) }
         .map { it -> it.code }.toMutableSet()
 
+    /**
+     * The codes converted so far, from the ADL 2 code to the ADL 1.4 code it was converted from,
+     * including those left unchanged, e.g. `{"id11": "at0010", "at10": "at0010", "ac2": "ac2"}`.
+     */
+    val codeMap: Map<String, String>
+        get() = restoredCodes
+
     /** Errors found in conversion since the last [takeErrors]. */
     private val errors: MutableList<String> = mutableListOf()
 
@@ -109,10 +120,7 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
     // ---------------- Conversion ----------------
 
     /** Converted [definitionText]. */
-    fun convertDefinition(): String {
-        checkUnique(nodeIdCodes, "node id", Adl2TermCodeTools::adl14IdCodeToAdl2IdCode)
-        return convertText(definitionText)
-    }
+    fun convertDefinition(): String = convertText(definitionText)
 
     /** Converted rules (EL) text: codes in paths are node ids. */
     fun convertRules(rulesText: String): String = convertText(rulesText)
@@ -146,7 +154,7 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
         val obj = annotations as? JsonObject ?: return annotations
         return JsonObject(obj.mapValues { (key, value) ->
             if (key == DOCUMENTATION_KEY)
-                mapEachGroup(value) { group -> JsonObject(group.mapKeys { (path, _) -> convertPathCodes(path) }) }
+                mapEachGroup(value) { group -> JsonObject(group.mapKeys { (path, _) -> convertPaths(path) }) }
             else
                 value
         })
@@ -170,11 +178,11 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
             append(text, last, m.range.first)
             append(when (token.kind) {
                 CodeTokenKind.NODE_ID ->
-                    "[" + Adl2TermCodeTools.adl14IdCodeToAdl2IdCode(token.code)
+                    "[" + convertIdCode(token.code)
                 CodeTokenKind.ORDER_MARKER ->
-                    m.value.replace(token.code, Adl2TermCodeTools.adl14IdCodeToAdl2IdCode(token.code))
+                    m.value.replace(token.code, convertIdCode(token.code))
                 CodeTokenKind.VALUE ->
-                    Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode(token.code)
+                    convertValueCode(token.code)
                 CodeTokenKind.OTHER -> m.value
             })
             last = m.range.last + 1
@@ -207,17 +215,17 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
 
     /** The converted key(s) for the term definitions or term bindings key [key]. */
     private fun newKeys(key: String): List<String> = when {
-        key.startsWith(PATH_LEADER) -> listOf(convertPathCodes(key))
+        key.startsWith(PATH_LEADER) -> listOf(convertPaths(key))
 
         Adl2TermCodeTools.isAdl14IdCode(key) -> buildList {
             val isIdCode = isUsedAsIdCode(key)
             if (isIdCode)
-                add(Adl2TermCodeTools.adl14IdCodeToAdl2IdCode(key))
+                add(convertIdCode(key))
             if (!isIdCode || key in valueCodes)
-                add(Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode(key))
+                add(convertValueCode(key))
         }
 
-        Adl2TermCodeTools.isAdl14ValueCode(key) -> listOf(Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode(key))
+        Adl2TermCodeTools.isAdl14ValueCode(key) -> listOf(convertValueCode(key))
 
         else -> listOf(key)
     }
@@ -233,8 +241,6 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
     /** Value sets with their keys, ids and members converted. */
     private fun convertValueSets(valueSets: JsonElement): JsonElement {
         val obj = valueSets as? JsonObject ?: return valueSets
-        checkUnique(obj.keys.filter { it -> Adl2TermCodeTools.isAdl14ValueCode(it) }.toSet(), "value set",
-            Adl2TermCodeTools::adl14ValueCodeToAdl2ValueCode)
         return JsonObject(obj.entries.associate { (key, vs) ->
             convertValueCode(key) to ((vs as? JsonObject)?.let { it -> convertValueSet(it) } ?: vs)
         })
@@ -250,14 +256,30 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
         }
     })
 
-    /** [code] converted as a value or value set code, if it is one. */
+    /** [code] converted as a value or value set code, if it is one; recorded in [codeMap]. */
     private fun convertValueCode(code: String): String =
-        if (Adl2TermCodeTools.isAdl14ValueCode(code)) Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode(code) else code
+        if (Adl2TermCodeTools.isAdl14ValueCode(code)) recorded(code, Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode(code)) else code
 
-    /** Report an error for each group of [codes] that [convert] maps to the same code. */
-    private fun checkUnique(codes: Set<String>, kind: String, convert: (String) -> String) {
-        codes.groupBy { it -> convert(it) }.filterValues { it -> it.size > 1 }.forEach { (newCode, oldCodes) ->
-            errors.add("$kind codes ${oldCodes.joinToString()} all convert to $newCode")
-        }
+    /** The at-code [code] converted as a node id; recorded in [codeMap]. */
+    private fun convertIdCode(code: String): String = recorded(code, Adl2TermCodeTools.adl14IdCodeToAdl2IdCode(code))
+
+    /** As for [convertPathCodes], with the conversions recorded in [codeMap]. */
+    private fun convertPaths(path: String): String =
+        PATH_CODE_REGEX.replace(path) { it -> "[" + convertIdCode(it.groupValues[1]) + "]" }
+
+    private val restoredCodes: MutableMap<String, String> = linkedMapOf()
+
+    /** New codes for which a collision has been reported. */
+    private val reportedCollisions: MutableSet<String> = mutableSetOf()
+
+    /**
+     * Record the conversion of [code] to [newCode] in [codeMap], and return [newCode]; a new code
+     * converted from two codes is an error, since the original code can't then be restored.
+     */
+    private fun recorded(code: String, newCode: String): String {
+        val previous = restoredCodes.putIfAbsent(newCode, code)
+        if (previous != null && previous != code && reportedCollisions.add(newCode))
+            errors.add("codes $previous and $code both convert to $newCode")
+        return newCode
     }
 }

@@ -159,3 +159,45 @@ specialised; no templates, `rules` or `annotations` sections).
 - **Stale shredded forms:** `shred()` only re-shreds a source newer than its shredded form, so
   existing shredded forms of ADL 1.4-coded sources made before this conversion existed must be
   deleted to be regenerated (as the test repositories are, before each test run).
+
+## Extension: ADL 1.4 codes in generated outputs
+
+For an ADL 1.4-coded repository, the generated outputs (differential, flat and OPT, in ADL and
+JSON) have the ADL 1.4 codes restored by default; ADL 2 coding can be requested instead.
+
+### Decisions
+
+- `_repo_lib.json` has an `idCoding` field (`adl2`, the default, or `adl14`):
+  `ArchetypeLibraryDefinition.idCoding` (`IdCoding`).
+- **Shredding:** archetypes are converted only in a library whose `idCoding` is `adl14` (the
+  library definition file in a source file's directory or the nearest one above it). An
+  archetype with an `at`-coded root in any other library is an error, and isn't shredded.
+- **Recording the codes:** the ADL 1.4 codes can't be computed from the ADL 2 ones (155 CKM-adl2
+  sources already have unpadded codes such as `ac2` and `at17`, so both `ac0002` and `ac2` become
+  `ac2`; and `id1000` could come from `at0999` or `at1000`). So the converter records every
+  conversion (`Adl14CodeConverter.codeMap`), which the shredder writes to
+  `model/adl14_codes.json`, from ADL 2 code to ADL 1.4 code, e.g.
+  `{"id11": "at0010", "at10": "at0010", "ac2": "ac2"}`. Two codes converting to the same new code
+  is an error.
+- **Restoring:** `Adl14CodeRestorer` (package `adl14Coding`) works on the serialised output, since
+  the archetype model only allows ADL 2 codes (`Object_id_valid`, `specialisationDepthFromCode`,
+  etc.). The exporter applies it to the ADL 2 text, section by section, and to the JSON tree. It
+  uses the archetype's own code map, then its parents' code maps (for flat forms), and in an
+  OPT, the code map of each included archetype below its root and in its component terminology.
+  An id code and a value code that restore to the same ADL 1.4 code become one terminology entry.
+  Codes with no ADL 1.4 code are left as they are, and reported (`unrestoredCodes`, and a warning).
+- **Switch:** `ArchetypeRepositoryInterface.export(..., idCoding)`: `null` uses each library's
+  `idCoding`, and a value overrides it. In awb, `-a`/`--adl2-coding` or `"export": {"adl2_coding": true}`
+  in `awb.cfg.json` forces ADL 2 coding. `json-gen-diff` (the tool cache) is always ADL 2-coded.
+
+### Implementation notes
+
+- **Results on CKM-adl2:** the 1559 differential ADL 2 exports have exactly the codes of their
+  source definitions; the flat JSON forms have only ADL 1.4 node ids (primitive objects' node ids,
+  `id9999` etc., are generated on materialisation and never serialised); no codes are unrestored. With ADL 2 coding forced, the outputs are as before.
+- **Templates:** CKM-adl2 has no templates, so OPT restoration is tested with a hand-written OPT
+  (ADL and JSON) including a CKM-adl2 archetype.
+- **Case-insensitive archetype ids:** CKM-adl2 has `OBSERVATION.Ferriman_Gallwey_score` and
+  `OBSERVATION.ferriman_gallwey_score` (same version). The library index ignores case, so one
+  shadows the other in lookups. The restorer resolves the archetype being exported, and a
+  template's overlays, from the exporter; only parents and included archetypes go through the index.

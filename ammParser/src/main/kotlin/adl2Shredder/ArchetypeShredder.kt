@@ -27,22 +27,22 @@ object ArchetypeShredder {
 
     /**
      * Shred [sourceFile] into [targetParentDir]. If the archetype is ADL 1.4-coded, its codes are
-     * converted (see [Adl14CodeConverter]), using [lineageResolver], if given, to find the node ids
-     * of its specialisation parents.
+     * converted (see [Adl14CodeConverter]) if [convertAdl14Codes], using [lineageResolver], if given,
+     * to find the node ids of its specialisation parents; else it isn't shredded.
      */
-    fun shred(sourceFile: File, targetParentDir: File, lineageResolver: Adl14LineageResolver? = null) {
+    fun shred(sourceFile: File, targetParentDir: File, convertAdl14Codes: Boolean = false, lineageResolver: Adl14LineageResolver? = null) {
         try {
-            shredOrThrow(sourceFile, targetParentDir, lineageResolver)
+            shredOrThrow(sourceFile, targetParentDir, convertAdl14Codes, lineageResolver)
         } catch (e: Exception) {
             Logger.warn { "skipping ${sourceFile.path}: ${e.message}" }
         }
     }
 
-    private fun shredOrThrow(sourceFile: File, targetParentDir: File, lineageResolver: Adl14LineageResolver?) {
+    private fun shredOrThrow(sourceFile: File, targetParentDir: File, convertAdl14Codes: Boolean, lineageResolver: Adl14LineageResolver?) {
         val text = String(Files.readAllBytes(sourceFile.toPath()), Charsets.UTF_8).removePrefix("﻿")
 
         val reader = Adl2Shredder(false, false)
-        val listener = Adl2ShredderListener(false, false, reader.errors, 0, lineageResolver)
+        val listener = Adl2ShredderListener(false, false, reader.errors, 0, convertAdl14Codes, lineageResolver)
         reader.read(CharStreams.fromString(text, sourceFile.path), ARTEFACT_TAG, 0, listener)
 
         val adlObject = reader.resultTree

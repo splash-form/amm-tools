@@ -33,6 +33,12 @@ class ShreddedArchetype(artefactType: String) {
     var rmOverlay: JsonElement? = null
     var componentTerminologies: JsonElement? = null
 
+    /**
+     * For an ADL 1.4-coded artefact converted to ADL 2 coding, its codes, from the ADL 2 code to
+     * the ADL 1.4 code (see [Adl14CodeConverter.codeMap]); else null.
+     */
+    var adl14CodeMap: Map<String, String>? = null
+
     /** Overlays of a template, in source order; always empty for other artefact types. */
     val overlays: MutableList<ShreddedArchetype> = mutableListOf()
 

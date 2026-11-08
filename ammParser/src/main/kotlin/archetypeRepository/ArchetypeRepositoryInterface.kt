@@ -11,7 +11,9 @@ import org.splashform.archetypeCompiler.ArchetypeExportSummary
 import org.splashform.archetypeCompiler.ArchetypeExporterBuildArgs
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
+import org.splashform.archetypeLibrary.ArchetypeLibraryDefinition
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
+import org.splashform.archetypeLibrary.IdCoding
 import org.splashform.archetypeReporting.ArchetypeReportSummary
 import org.splashform.archetypeReporting.ArchetypeReporterBuildArgs
 import org.splashform.archetypeReporting.BindingTerminology
@@ -140,9 +142,14 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
      * earlier exports (e.g. of since renamed archetypes). The library definition files
      * (`_repo_lib.*`) are not copied into it: they are only used in the shredded area.
      *
+     * The output of each library has the coding [idCoding] if given, else the library's own
+     * `idCoding` (see [IdCoding]): with ADL 1.4 coding, the ADL 1.4 codes of the archetypes that
+     * were ADL 1.4-coded in their source are restored.
+     *
      * The current library is restored afterwards.
      */
-    fun export(form: ExportForm, syntax: ExportSyntax, includeRm: Boolean, outputDirName: String? = null): ArchetypeExportSummary {
+    fun export(form: ExportForm, syntax: ExportSyntax, includeRm: Boolean, outputDirName: String? = null,
+               idCoding: IdCoding? = null): ArchetypeExportSummary {
         val outputDir = outputDirName?.let { it -> File(rootPath, it) }
             ?: repositoryGeneratedDir(rootPath, includeRm && form != ExportForm.DIFFERENTIAL, syntax)
         outputDir.deleteRecursively()
@@ -155,13 +162,14 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
         var summary = ArchetypeExportSummary()
 
         try {
-            libraryInterfaces.forEach { (key, _) ->
+            libraryInterfaces.forEach { (key, libraryInterface) ->
                 globalIndex.useLibrary(key, false)
                 compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = false))
                 compiler.buildAll()
 
+                val outputIdCoding = idCoding ?: libraryInterface.libraryDefinition?.idCoding ?: IdCoding.ADL2
                 exporter.setupBuild(ArchetypeExporterBuildArgs(outputDir.path,
-                    repositoryShreddedDir.path, syntax, form, includeRm))
+                    repositoryShreddedDir.path, syntax, form, includeRm, outputIdCoding == IdCoding.ADL14))
                 check(exporter.executionState == BuildManager.ExecutionState.IS_SETUP) { "could not set up export to $outputDir" }
                 exporter.buildAll()
                 summary += exporter.summary
@@ -215,6 +223,9 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
      * form under `adl2-shredded/`, mirroring the rest of the directory structure as-is (non-archetype
      * files, e.g. `_repo_lib.json`, are copied verbatim).
      *
+     * The archetypes of a library whose `idCoding` is `adl14` (see [IdCoding]) are converted from
+     * ADL 1.4 coding when shredded; an ADL 1.4-coded archetype in any other library isn't shredded.
+     *
      * Shredding is incremental: an archetype is only re-shredded if its source file has changed
      * since it was last shredded, or a newer version of it with the same major version has been
      * added. Shredded archetypes whose source file has been removed are not deleted.
@@ -260,7 +271,10 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
         })
 
         // a source file whose archetype id can't be determined is always shredded
-        unidentifiedSources.forEach { it -> ArchetypeShredder.shred(it.file, it.targetParentDir, lineageResolver) }
+        val idCodings = LibraryIdCodings(srcDir)
+        unidentifiedSources.forEach { it ->
+            ArchetypeShredder.shred(it.file, it.targetParentDir, idCodings.isAdl14(it.file), lineageResolver)
+        }
 
         // otherwise, it is only shredded if its target directory doesn't exist yet, is older than
         // the source file, or contains another version of the archetype; the target is cleared
@@ -270,11 +284,36 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
             val shreddedId = File(target, ShreddedArchetypeWriter.ID_FILE_NAME).takeIf { it -> it.isFile }?.readText()?.trim()
             if (!target.exists() || source.file.lastModified() > target.lastModified() || shreddedId != source.id?.physicalId) {
                 target.deleteRecursively()
-                ArchetypeShredder.shred(source.file, source.targetParentDir, lineageResolver)
+                ArchetypeShredder.shred(source.file, source.targetParentDir, idCodings.isAdl14(source.file), lineageResolver)
                 // rewriting files in subdirectories of the target doesn't update its date, so
                 // set it explicitly
                 if (target.exists())
                     target.setLastModified(System.currentTimeMillis())
+            }
+        }
+    }
+
+    /**
+     * The [IdCoding] of the library of each source file under [srcDir]: that of the library
+     * definition file in the file's directory or the nearest one above it, up to [srcDir]
+     * (cached per directory).
+     */
+    private class LibraryIdCodings(srcDir: File) {
+        val srcDir: File = srcDir.canonicalFile
+
+        private val dirCodings: MutableMap<File, IdCoding> = mutableMapOf()
+
+        /** True if [sourceFile] is in a library whose `idCoding` is `adl14`. */
+        fun isAdl14(sourceFile: File): Boolean = idCoding(sourceFile.canonicalFile.parentFile) == IdCoding.ADL14
+
+        private fun idCoding(dir: File?): IdCoding = when {
+            dir == null || !dir.startsWith(srcDir) -> IdCoding.ADL2
+            else -> dirCodings.getOrPut(dir) {
+                val libFile = File(dir, ArchetypeLibraryInterface.LIB_FILE_NAME)
+                if (libFile.isFile)
+                    runCatching { ArchetypeLibraryDefinition.readFrom(libFile).idCoding }.getOrDefault(IdCoding.ADL2)
+                else
+                    idCoding(dir.parentFile)
             }
         }
     }
