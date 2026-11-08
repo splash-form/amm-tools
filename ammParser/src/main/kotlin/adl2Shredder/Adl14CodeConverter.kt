@@ -1,0 +1,263 @@
+package org.splashform.adl2Shredder
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
+
+/**
+ * Converts the codes of an archetype in ADL 2 syntax with ADL 1.4 legacy coding (e.g. a root node
+ * `CLUSTER[at0000]`) to ADL 2 codes, while it is shredded (Task10):
+ *
+ *  - **node id codes**, i.e. the at-codes in brackets after a class name in the definition, and all
+ *    codes in paths (which are always node ids, of this archetype or a parent), and in the
+ *    `after`/`before` sibling order markers, are converted to id-codes by
+ *    [Adl2TermCodeTools.adl14IdCodeToAdl2IdCode];
+ *  - all other at-codes (value codes) and ac-codes (value set codes) are converted by
+ *    [Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode];
+ *  - the codes keying the term definitions and term bindings are converted according to their use:
+ *    as node id codes if used as node ids in [definitionText], or in the specialisation parents
+ *    ([lineageIdCodes]), directly or via the code they specialise (e.g. `at0004.1`, if a parent has
+ *    the node `[at0004]`); else as value codes. A code used both ways is given an entry for each.
+ *
+ * Code-like text in comments and strings isn't converted. Conversions that would map two codes to
+ * the same new code are reported in [errors], and the duplicates are dropped.
+ */
+class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
+
+    companion object {
+        /** True if [definitionText] is ADL 1.4-coded, i.e. its root node has an at-code. */
+        fun isAdl14Coded(definitionText: String): Boolean =
+            ROOT_CODE_TOKEN_REGEX.findAll(definitionText).firstOrNull { it -> it.groupValues[1].isNotEmpty() }
+                ?.groupValues?.get(1)?.startsWith(Adl2TermCodeTools.VALUE_CODE_LEADER) == true
+
+        /** The at-codes used as node ids (including in paths and order markers) in the cADL text [text]. */
+        fun nodeIdCodes(text: String): Set<String> =
+            codeTokens(text).filter { it -> it.kind == CodeTokenKind.NODE_ID || it.kind == CodeTokenKind.ORDER_MARKER }
+                .map { it -> it.code }.toSet()
+
+        /** Convert the codes in the paths in [path], e.g. `/items[at0001]/value` -> `/items[id2]/value`. */
+        fun convertPathCodes(path: String): String =
+            PATH_CODE_REGEX.replace(path) { it -> "[" + Adl2TermCodeTools.adl14IdCodeToAdl2IdCode(it.groupValues[1]) + "]" }
+
+        private const val CODE_PATTERN: String = """[0-9]+(?:\.[0-9]+)*"""
+
+        /**
+         * Matches, in order of the alternatives: a comment; a string; a node id after a class name
+         * (or a generic type's `>`) or in a path; an `after`/`before` order marker; any other code.
+         */
+        private val TEXT_TOKEN_REGEX: Regex = Regex(
+            """--[^\n]*""" +
+            """|"(?:[^"\\]|\\.)*"""" +
+            """|(?<=[A-Za-z0-9_>])\[(at$CODE_PATTERN)(?=[\],])""" +
+            """|\b(?:after|before)\s*\[(at$CODE_PATTERN)\]""" +
+            """|(?<![A-Za-z0-9_])((?:at|ac)$CODE_PATTERN)(?![A-Za-z0-9_])"""
+        )
+
+        /** Matches a comment, a string, or a node id code (at- or id-code) after a class name: the first is the root's. */
+        private val ROOT_CODE_TOKEN_REGEX: Regex = Regex(
+            """--[^\n]*""" +
+            """|"(?:[^"\\]|\\.)*"""" +
+            """|(?<=[A-Za-z0-9_>])\[((?:id|at)$CODE_PATTERN)(?=[\],])"""
+        )
+
+        private val PATH_CODE_REGEX: Regex = Regex("""\[(at$CODE_PATTERN)\]""")
+
+        private const val TERM_DEFINITIONS_KEY: String = "term_definitions"
+        private const val TERM_BINDINGS_KEY: String = "term_bindings"
+        private const val VALUE_SETS_KEY: String = "value_sets"
+        private const val VALUE_SET_ID_KEY: String = "id"
+        private const val VALUE_SET_MEMBERS_KEY: String = "members"
+        private const val DOCUMENTATION_KEY: String = "documentation"
+        private const val PATH_LEADER: String = "/"
+
+        /** The code tokens in [text], in order, with comments and strings as [CodeTokenKind.OTHER]. */
+        private fun codeTokens(text: String): Sequence<CodeToken> =
+            TEXT_TOKEN_REGEX.findAll(text).map { m ->
+                when {
+                    m.groupValues[1].isNotEmpty() -> CodeToken(m, CodeTokenKind.NODE_ID, m.groupValues[1])
+                    m.groupValues[2].isNotEmpty() -> CodeToken(m, CodeTokenKind.ORDER_MARKER, m.groupValues[2])
+                    m.groupValues[3].isNotEmpty() -> CodeToken(m, CodeTokenKind.VALUE, m.groupValues[3])
+                    else -> CodeToken(m, CodeTokenKind.OTHER, "")
+                }
+            }
+    }
+
+    // ---------------- Access ----------------
+
+    val definitionText: String = definitionText
+
+    /** Node id codes of the specialisation parents. */
+    val lineageIdCodes: Set<String> = lineageIdCodes
+
+    /** At-codes used as node ids in [definitionText]. */
+    val nodeIdCodes: Set<String> = nodeIdCodes(definitionText)
+
+    /** At-codes used as values in [definitionText], or in value sets (once the terminology is converted). */
+    val valueCodes: MutableSet<String> = codeTokens(definitionText)
+        .filter { it -> it.kind == CodeTokenKind.VALUE && it.code.startsWith(Adl2TermCodeTools.VALUE_CODE_LEADER) }
+        .map { it -> it.code }.toMutableSet()
+
+    /** Errors found in conversion since the last [takeErrors]. */
+    private val errors: MutableList<String> = mutableListOf()
+
+    /** Errors found in conversion since the last call, which are then cleared. */
+    fun takeErrors(): List<String> = errors.toList().also { it -> errors.clear() }
+
+    // ---------------- Conversion ----------------
+
+    /** Converted [definitionText]. */
+    fun convertDefinition(): String {
+        checkUnique(nodeIdCodes, "node id", Adl2TermCodeTools::adl14IdCodeToAdl2IdCode)
+        return convertText(definitionText)
+    }
+
+    /** Converted rules (EL) text: codes in paths are node ids. */
+    fun convertRules(rulesText: String): String = convertText(rulesText)
+
+    /**
+     * Converted terminology section, in JSON form: the keys of the term definitions and term
+     * bindings, the paths keying term bindings, and the value sets' codes.
+     */
+    fun convertTerminology(terminology: JsonElement): JsonElement {
+        val obj = terminology as? JsonObject ?: return terminology
+
+        // value set members are value codes
+        (obj[VALUE_SETS_KEY] as? JsonObject)?.values?.forEach { vs ->
+            ((vs as? JsonObject)?.get(VALUE_SET_MEMBERS_KEY) as? JsonArray)?.forEach { it ->
+                (it as? JsonPrimitive)?.contentOrNull?.let { code -> valueCodes.add(code) }
+            }
+        }
+
+        return JsonObject(obj.mapValues { (key, value) ->
+            when (key) {
+                TERM_DEFINITIONS_KEY -> mapEachGroup(value) { group -> convertTermKeys(group, "term definitions") }
+                TERM_BINDINGS_KEY -> mapEachGroup(value) { group -> convertTermKeys(group, "term bindings") }
+                VALUE_SETS_KEY -> convertValueSets(value)
+                else -> value
+            }
+        })
+    }
+
+    /** Converted annotations section, in JSON form: the paths keying the documentation. */
+    fun convertAnnotations(annotations: JsonElement): JsonElement {
+        val obj = annotations as? JsonObject ?: return annotations
+        return JsonObject(obj.mapValues { (key, value) ->
+            if (key == DOCUMENTATION_KEY)
+                mapEachGroup(value) { group -> JsonObject(group.mapKeys { (path, _) -> convertPathCodes(path) }) }
+            else
+                value
+        })
+    }
+
+    // ---------------- Implementation ----------------
+
+    private enum class CodeTokenKind { NODE_ID, ORDER_MARKER, VALUE, OTHER }
+
+    private class CodeToken(match: MatchResult, kind: CodeTokenKind, code: String) {
+        val match: MatchResult = match
+        val kind: CodeTokenKind = kind
+        val code: String = code
+    }
+
+    /** [text] with its codes converted according to their syntactic position. */
+    private fun convertText(text: String): String = buildString {
+        var last = 0
+        codeTokens(text).forEach { token ->
+            val m = token.match
+            append(text, last, m.range.first)
+            append(when (token.kind) {
+                CodeTokenKind.NODE_ID ->
+                    "[" + Adl2TermCodeTools.adl14IdCodeToAdl2IdCode(token.code)
+                CodeTokenKind.ORDER_MARKER ->
+                    m.value.replace(token.code, Adl2TermCodeTools.adl14IdCodeToAdl2IdCode(token.code))
+                CodeTokenKind.VALUE ->
+                    Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode(token.code)
+                CodeTokenKind.OTHER -> m.value
+            })
+            last = m.range.last + 1
+        }
+        append(text, last, text.length)
+    }
+
+    /** Apply [convert] to each object in the object [groups], e.g. each language of the term definitions. */
+    private fun mapEachGroup(groups: JsonElement, convert: (JsonObject) -> JsonObject): JsonElement =
+        (groups as? JsonObject)?.let { obj ->
+            JsonObject(obj.mapValues { (_, group) -> (group as? JsonObject)?.let { it -> convert(it) } ?: group })
+        } ?: groups
+
+    /**
+     * [group] (term definitions of a language, or term bindings of a terminology) with its keys
+     * converted: paths by [convertPathCodes]; codes according to their use, an entry for each.
+     */
+    private fun convertTermKeys(group: JsonObject, groupName: String): JsonObject {
+        val result = linkedMapOf<String, JsonElement>()
+        group.forEach { (key, value) ->
+            newKeys(key).forEach { newKey ->
+                if (result.containsKey(newKey))
+                    errors.add("$groupName: code $key converts to $newKey, which already exists")
+                else
+                    result[newKey] = value
+            }
+        }
+        return JsonObject(result)
+    }
+
+    /** The converted key(s) for the term definitions or term bindings key [key]. */
+    private fun newKeys(key: String): List<String> = when {
+        key.startsWith(PATH_LEADER) -> listOf(convertPathCodes(key))
+
+        Adl2TermCodeTools.isAdl14IdCode(key) -> buildList {
+            val isIdCode = isUsedAsIdCode(key)
+            if (isIdCode)
+                add(Adl2TermCodeTools.adl14IdCodeToAdl2IdCode(key))
+            if (!isIdCode || key in valueCodes)
+                add(Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode(key))
+        }
+
+        Adl2TermCodeTools.isAdl14ValueCode(key) -> listOf(Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode(key))
+
+        else -> listOf(key)
+    }
+
+    /**
+     * Is the at-code [code] used as a node id, in the definition or the specialisation parents,
+     * directly or via a code it specialises (e.g. `at0004.1` via `at0004`)?
+     */
+    private fun isUsedAsIdCode(code: String): Boolean =
+        generateSequence(code) { it -> it.substringBeforeLast(Adl2TermCodeTools.SPECIALISATION_SEPARATOR, "").ifEmpty { null } }
+            .any { it -> it in nodeIdCodes || it in lineageIdCodes }
+
+    /** Value sets with their keys, ids and members converted. */
+    private fun convertValueSets(valueSets: JsonElement): JsonElement {
+        val obj = valueSets as? JsonObject ?: return valueSets
+        checkUnique(obj.keys.filter { it -> Adl2TermCodeTools.isAdl14ValueCode(it) }.toSet(), "value set",
+            Adl2TermCodeTools::adl14ValueCodeToAdl2ValueCode)
+        return JsonObject(obj.entries.associate { (key, vs) ->
+            convertValueCode(key) to ((vs as? JsonObject)?.let { it -> convertValueSet(it) } ?: vs)
+        })
+    }
+
+    private fun convertValueSet(valueSet: JsonObject): JsonObject = JsonObject(valueSet.mapValues { (key, value) ->
+        when (key) {
+            VALUE_SET_ID_KEY -> (value as? JsonPrimitive)?.contentOrNull?.let { it -> JsonPrimitive(convertValueCode(it)) } ?: value
+            VALUE_SET_MEMBERS_KEY -> (value as? JsonArray)?.let { arr ->
+                JsonArray(arr.map { it -> (it as? JsonPrimitive)?.contentOrNull?.let { code -> JsonPrimitive(convertValueCode(code)) } ?: it })
+            } ?: value
+            else -> value
+        }
+    })
+
+    /** [code] converted as a value or value set code, if it is one. */
+    private fun convertValueCode(code: String): String =
+        if (Adl2TermCodeTools.isAdl14ValueCode(code)) Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode(code) else code
+
+    /** Report an error for each group of [codes] that [convert] maps to the same code. */
+    private fun checkUnique(codes: Set<String>, kind: String, convert: (String) -> String) {
+        codes.groupBy { it -> convert(it) }.filterValues { it -> it.size > 1 }.forEach { (newCode, oldCodes) ->
+            errors.add("$kind codes ${oldCodes.joinToString()} all convert to $newCode")
+        }
+    }
+}

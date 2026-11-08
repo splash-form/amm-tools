@@ -1,5 +1,7 @@
 package org.splashform.adl2Shredder
 
+import org.antlr.v4.kotlinruntime.CharStreams
+
 import org.splashform.adl2Common.Adl2ReaderDefinitions
 import org.splashform.elParser.cadlReader.Cadl2SimpleListener
 import org.splashform.elParser.elReader.ElSimpleListener
@@ -34,12 +36,25 @@ class Adl2ShredderListener(
     logging: Boolean,
     keepAntlrErrors: Boolean,
     archetypeErrors: ANTLRParserErrors,
-    lineOffset: Int
+    lineOffset: Int,
+    lineageResolver: Adl14LineageResolver? = null
 ) : Adl2ParserBaseListener() {
 
     val archetypeErrors: ANTLRParserErrors = archetypeErrors
 
     private val lineOffset: Int = lineOffset
+
+    /**
+     * Finds the node id codes of the specialisation parents of an ADL 1.4-coded archetype, for
+     * [Adl14CodeConverter]; if null, only the archetype's own definition is used.
+     */
+    private val lineageResolver: Adl14LineageResolver? = lineageResolver
+
+    /**
+     * Code converters of the ADL 1.4-coded artefacts (archetype, template or overlays) being built,
+     * created when their definition is reached (see [enterDefinitionSection]).
+     */
+    private val codeConverters: MutableMap<ShreddedArchetype, Adl14CodeConverter> = mutableMapOf()
 
     /**
      * The artefact built up while walking: an archetype or template; only valid once
@@ -166,28 +181,44 @@ class Adl2ShredderListener(
 
     override fun exitDescriptionSection(ctx: Adl2Parser.DescriptionSectionContext) {}
 
+    /**
+     * If the definition is ADL 1.4-coded (Task10), its codes, and those of the following sections,
+     * are converted to ADL 2 codes, before its syntax is checked.
+     */
     override fun enterDefinitionSection(ctx: Adl2Parser.DefinitionSectionContext) {
+        val headerLine = ctx.DEFINITION_HEADER().symbol.line
+        val sourceText = linesText(ctx.cadlText().CADL_LINE())
+        val definitionText = if (Adl14CodeConverter.isAdl14Coded(sourceText)) {
+            val lineageIdCodes = current.specialise?.let { it -> lineageResolver?.lineageIdCodes(it) } ?: emptySet()
+            val converter = Adl14CodeConverter(sourceText, lineageIdCodes)
+            codeConverters[current] = converter
+            converter.convertDefinition().also { it -> reportConversionErrors(converter, headerLine) }
+        } else
+            sourceText
+
         cadl2Reader.read(
-            SyntaxUtils.textToCharStream(ctx.cadlText().CADL_LINE()),
+            CharStreams.fromString(definitionText),
             Adl2ReaderDefinitions.DEFINITION_SECTION_NAME,
-            ctx.DEFINITION_HEADER().symbol.line,
+            headerLine,
             Cadl2SimpleListener()
         )
         errorTrackers[Adl2ReaderDefinitions.DEFINITION_SECTION_NAME]!!.appendMessages(cadl2Reader.errors)
-        current.definitionText = linesText(ctx.cadlText().CADL_LINE())
+        current.definitionText = definitionText
     }
 
     override fun exitDefinitionSection(ctx: Adl2Parser.DefinitionSectionContext) {}
 
     override fun enterRulesSection(ctx: Adl2Parser.RulesSectionContext) {
+        val sourceText = linesText(ctx.elText().EL_LINE())
+        val rulesText = codeConverters[current]?.convertRules(sourceText) ?: sourceText
         elReader.read(
-            SyntaxUtils.textToCharStream(ctx.elText().EL_LINE()),
+            CharStreams.fromString(rulesText),
             Adl2ReaderDefinitions.RULES_SECTION_NAME,
             ctx.RULES_HEADER().symbol.line,
             ElSimpleListener()
         )
         errorTrackers[Adl2ReaderDefinitions.RULES_SECTION_NAME]!!.appendMessages(elReader.errors)
-        current.rulesText = linesText(ctx.elText().EL_LINE())
+        current.rulesText = rulesText
     }
 
     override fun exitRulesSection(ctx: Adl2Parser.RulesSectionContext) {}
@@ -200,15 +231,21 @@ class Adl2ShredderListener(
     override fun exitRmOverlaySection(ctx: Adl2Parser.RmOverlaySectionContext) {}
 
     override fun enterTerminologySection(ctx: Adl2Parser.TerminologySectionContext) {
-        current.terminology = readOdinSection(ctx.odinText(),
-            Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME, ctx.TERMINOLOGY_HEADER().symbol.line)
+        val headerLine = ctx.TERMINOLOGY_HEADER().symbol.line
+        val terminology = readOdinSection(ctx.odinText(), Adl2ReaderDefinitions.TERMINOLOGY_SECTION_NAME, headerLine)
+        val converter = codeConverters[current]
+        current.terminology = if (terminology != null && converter != null)
+            converter.convertTerminology(terminology).also { it -> reportConversionErrors(converter, headerLine) }
+        else
+            terminology
     }
 
     override fun exitTerminologySection(ctx: Adl2Parser.TerminologySectionContext) {}
 
     override fun enterAnnotationsSection(ctx: Adl2Parser.AnnotationsSectionContext) {
-        current.annotations = readOdinSection(ctx.odinText(),
+        val annotations = readOdinSection(ctx.odinText(),
             Adl2ReaderDefinitions.ANNOTATIONS_SECTION_NAME, ctx.ANNOTATIONS_HEADER().symbol.line)
+        current.annotations = annotations?.let { it -> codeConverters[current]?.convertAnnotations(it) ?: it }
     }
 
     override fun exitAnnotationsSection(ctx: Adl2Parser.AnnotationsSectionContext) {}
@@ -228,6 +265,14 @@ class Adl2ShredderListener(
         result = ShreddedArchetype(artefactType)
         resultStack.clear()
         resultStack.addLast(result)
+        codeConverters.clear()
+    }
+
+    /** Add the errors found by [converter] to [archetypeErrors], so that the artefact isn't shredded. */
+    private fun reportConversionErrors(converter: Adl14CodeConverter, line: Int) {
+        converter.takeErrors().forEach { it ->
+            archetypeErrors.addError("archetype", "ADL 1.4 code conversion error", it, line + lineOffset, 0)
+        }
     }
 
     private fun captureMetaDataItem(ctx: Adl2Parser.MetaDataItemContext) {

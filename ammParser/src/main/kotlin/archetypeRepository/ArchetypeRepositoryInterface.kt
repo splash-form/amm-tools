@@ -1,6 +1,7 @@
 package org.splashform.archetypeRepository
 
 import org.splashform.adl2Common.ArchetypeEnv
+import org.splashform.adl2Shredder.Adl14LineageResolver
 import org.splashform.adl2Shredder.ArchetypeShredder
 import org.splashform.adl2Shredder.ShreddedArchetypeWriter
 import org.splashform.aom2.common.AmmDefinitions
@@ -252,8 +253,14 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
             }
         }
 
+        // the newest source files, for finding the specialisation parents of ADL 1.4-coded
+        // archetypes, whose codes are converted when shredded
+        val lineageResolver = Adl14LineageResolver(newestSources.values.associate { it ->
+            Adl14LineageResolver.lineageKey(requireNotNull(it.id)) to it.file
+        })
+
         // a source file whose archetype id can't be determined is always shredded
-        unidentifiedSources.forEach { it -> ArchetypeShredder.shred(it.file, it.targetParentDir) }
+        unidentifiedSources.forEach { it -> ArchetypeShredder.shred(it.file, it.targetParentDir, lineageResolver) }
 
         // otherwise, it is only shredded if its target directory doesn't exist yet, is older than
         // the source file, or contains another version of the archetype; the target is cleared
@@ -263,7 +270,7 @@ class ArchetypeRepositoryInterface(aRootDirPath: String) {
             val shreddedId = File(target, ShreddedArchetypeWriter.ID_FILE_NAME).takeIf { it -> it.isFile }?.readText()?.trim()
             if (!target.exists() || source.file.lastModified() > target.lastModified() || shreddedId != source.id?.physicalId) {
                 target.deleteRecursively()
-                ArchetypeShredder.shred(source.file, source.targetParentDir)
+                ArchetypeShredder.shred(source.file, source.targetParentDir, lineageResolver)
                 // rewriting files in subdirectories of the target doesn't update its date, so
                 // set it explicitly
                 if (target.exists())

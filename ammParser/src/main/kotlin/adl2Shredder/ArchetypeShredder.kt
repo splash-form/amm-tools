@@ -25,19 +25,24 @@ object ArchetypeShredder {
 
     private const val ARTEFACT_TAG: String = "archetype"
 
-    fun shred(sourceFile: File, targetParentDir: File) {
+    /**
+     * Shred [sourceFile] into [targetParentDir]. If the archetype is ADL 1.4-coded, its codes are
+     * converted (see [Adl14CodeConverter]), using [lineageResolver], if given, to find the node ids
+     * of its specialisation parents.
+     */
+    fun shred(sourceFile: File, targetParentDir: File, lineageResolver: Adl14LineageResolver? = null) {
         try {
-            shredOrThrow(sourceFile, targetParentDir)
+            shredOrThrow(sourceFile, targetParentDir, lineageResolver)
         } catch (e: Exception) {
             Logger.warn { "skipping ${sourceFile.path}: ${e.message}" }
         }
     }
 
-    private fun shredOrThrow(sourceFile: File, targetParentDir: File) {
+    private fun shredOrThrow(sourceFile: File, targetParentDir: File, lineageResolver: Adl14LineageResolver?) {
         val text = String(Files.readAllBytes(sourceFile.toPath()), Charsets.UTF_8).removePrefix("﻿")
 
         val reader = Adl2Shredder(false, false)
-        val listener = Adl2ShredderListener(false, false, reader.errors, 0)
+        val listener = Adl2ShredderListener(false, false, reader.errors, 0, lineageResolver)
         reader.read(CharStreams.fromString(text, sourceFile.path), ARTEFACT_TAG, 0, listener)
 
         val adlObject = reader.resultTree

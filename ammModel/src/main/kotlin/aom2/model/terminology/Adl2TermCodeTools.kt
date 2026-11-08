@@ -15,8 +15,9 @@ import org.splashform.aom2.model.constraint.SpecialisationStatus
  * New codes can also be introduced in specialised archetypes, which are not themselves
  * specialisations of any existing code. These have the form 'at0.0.N', e.g. 'at0.0.2'.
  *
- * ADL 1.4-specific conversion utilities from the Eiffel original are not converted here;
- * this toolchain is ADL 2 only.
+ * ADL 1.4-specific conversion utilities from the Eiffel original are not converted here. The ADL
+ * 1.4 legacy code conversion functions are for archetypes in ADL 2 syntax with ADL 1.4 codes, which
+ * are converted when shredded.
  */
 object Adl2TermCodeTools {
 
@@ -282,33 +283,62 @@ object Adl2TermCodeTools {
 
     // ------------------------ ADL 1.4 legacy code conversion ------------------------
 
-    private const val ADL14_ID_CODE_LEVEL0_LENGTH = 6
+    /**
+     * Is [code] an ADL 1.4-style code used as a node identifier, i.e. an at-code, possibly with a
+     * zero-padded top-level part, e.g. `at0000`, `at0004.1`, `at0.1`, `at9000`?
+     */
+    fun isAdl14IdCode(code: String): Boolean = adl14IdCodeRegex.matches(code)
 
-    // ADL1.4 id codes are of the form at0000, at0234 etc.
-    fun isAdl14IdCode(code: String): Boolean = code.startsWith(VALUE_CODE_LEADER) && (
-            codeAtLevel(code, 0).length == ADL14_ID_CODE_LEVEL0_LENGTH ||
-            specialisationDepthFromCode(code) > 0 && code.substring(VALUE_CODE_LEADER.length, code.indexOf(SPECIALISATION_SEPARATOR) - 1) == "${VALUE_CODE_LEADER}0"
-            )
+    /** Is [code] an ADL 1.4-style value or value set code, e.g. `at0004`, `at0.1`, `ac0002`, `ac9000`? */
+    fun isAdl14ValueCode(code: String): Boolean = adl14ValueCodeRegex.matches(code)
 
     /**
-     * convert ADL1.4 legacy id codes to proper ADL2 codes:
+     * Convert the ADL 1.4 node id code [code] to an ADL 2 id code: a zero-padded top-level part
+     * becomes its number + 1; otherwise only the leader changes. Specialisation parts are unchanged.
      *   at0000     -> id1
      *   at0000.1   -> id1.1
+     *   at0039.0.4 -> id40.0.4
      *   at0.2.1    -> id0.2.1
      *   at9000     -> id9000
      */
     fun adl14IdCodeToAdl2IdCode(code: String): String {
-        if (codeAtLevel(code, 0).length == ADL14_ID_CODE_LEVEL0_LENGTH) {
-            var i: Int = ID_CODE_LEADER.length
-            while (i < ADL14_ID_CODE_LEVEL0_LENGTH && code[i] == '0') {
-                i++
-            }
-            val codeVal = code.substring(i, ADL14_ID_CODE_LEVEL0_LENGTH - 1).toInt() + 1
-            return "$ID_CODE_LEADER" + codeVal.toString() +
-                    if (code.length > ADL14_ID_CODE_LEVEL0_LENGTH) code.substring(ADL14_ID_CODE_LEVEL0_LENGTH) else ""
-        } else
-            return code.replace(VALUE_CODE_LEADER, ID_CODE_LEADER)
+        require(isAdl14IdCode(code)) { "Valid ADL 1.4 id code: $code" }
+        val topLevel = adl14TopLevel(code)
+        val newTopLevel = if (isZeroPadded(topLevel)) (topLevel.toInt() + 1).toString() else topLevel
+        return ID_CODE_LEADER + newTopLevel + code.substring(VALUE_CODE_LEADER.length + topLevel.length)
     }
+
+    /**
+     * Convert the ADL 1.4 value or value set code [code] to an ADL 2 code: zero-padding is removed
+     * from the top-level part; otherwise no change.
+     *   at0004     -> at4
+     *   at0034.4   -> at34.4
+     *   ac0005.0.2 -> ac5.0.2
+     *   at103      -> at103
+     *   ac9002     -> ac9002
+     */
+    fun adl14ValueCodeToAdl2ValueCode(code: String): String {
+        require(isAdl14ValueCode(code)) { "Valid ADL 1.4 value code: $code" }
+        val leader = code.substring(0, VALUE_CODE_LEADER.length)
+        val topLevel = adl14TopLevel(code)
+        val newTopLevel = if (isZeroPadded(topLevel)) topLevel.toInt().toString() else topLevel
+        return leader + newTopLevel + code.substring(leader.length + topLevel.length)
+    }
+
+    /** Number of digits of the zero-padded top-level part of an ADL 1.4 code, e.g. `at0004`. */
+    private const val ADL14_PADDED_CODE_DIGITS = 4
+
+    private const val ADL14_CODE_DIGITS_PATTERN = """[0-9]+(\.[0-9]+)*"""
+    private val adl14IdCodeRegex = Regex("^$VALUE_CODE_LEADER$ADL14_CODE_DIGITS_PATTERN$")
+    private val adl14ValueCodeRegex = Regex("^($VALUE_CODE_LEADER|$VALUE_SET_CODE_LEADER)$ADL14_CODE_DIGITS_PATTERN$")
+
+    /** The top-level part of the ADL 1.4 code [code], without its leader, e.g. `at0004.1` -> `0004`. */
+    private fun adl14TopLevel(code: String): String =
+        code.substring(VALUE_CODE_LEADER.length).substringBefore(SPECIALISATION_SEPARATOR)
+
+    /** Is the top-level part of a code zero-padded, e.g. `0004` (but not `0`, `9000` or `103`)? */
+    private fun isZeroPadded(topLevel: String): Boolean =
+        topLevel.length == ADL14_PADDED_CODE_DIGITS && topLevel[0] == '0'
 
     // -------------------------------- Implementation --------------------------------
 
