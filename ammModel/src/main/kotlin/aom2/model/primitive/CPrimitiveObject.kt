@@ -24,14 +24,6 @@ abstract class CPrimitiveObject protected constructor(
 
     private val initialNodeId: String = nodeId
 
-    /**
-     * True if an explicit node id was set on this node, as it would be to constrain just the
-     * type, or to override such a node with a particular constraint (the parent node id must
-     * be mentioned).
-     */
-    val isIdentified: Boolean
-        get() = nodeId != Adl2TermCodeTools.PRIMITIVE_NODE_ID
-
     /** Same as [path] but with the final object id removed. */
     val matchPath: String
         get() {

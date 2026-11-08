@@ -27,7 +27,6 @@ import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.aom2.model.primitive.CTime
 import org.splashform.aom2.model.primitive.ValueInterval
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
-import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.resource.ResourceAnnotations
 import org.splashform.resource.ResourceDescription
 import org.splashform.resource.TranslationDetails
@@ -223,45 +222,43 @@ object AomToDto {
         cpo: CPrimitiveObject,
         occ: MultiplicityDto?,
         sibOrder: SiblingOrderDto?
-    ): CPrimitiveObjectDto {
-        val nodeId = cpo.nodeId.takeIf { it -> it != Adl2TermCodeTools.PRIMITIVE_NODE_ID }
-        return when (cpo) {
+    ): CPrimitiveObjectDto =
+        when (cpo) {
             is CBoolean -> CBooleanDto(
-                nodeId, occ, sibOrder, cpo.isDeprecated,
+                occ, sibOrder, cpo.isDeprecated,
                 cpo.allowedValues.toList(), cpo.assumedValue
             )
 
             is CInteger -> CIntegerDto(
-                nodeId, occ, sibOrder, cpo.isDeprecated,
+                occ, sibOrder, cpo.isDeprecated,
                 cpo.intervals.map { it -> interval(it) { v -> v } }, cpo.assumedValue
             )
 
             is CReal -> CRealDto(
-                nodeId, occ, sibOrder, cpo.isDeprecated,
+                occ, sibOrder, cpo.isDeprecated,
                 cpo.intervals.map { it -> interval(it) { v -> v.toString() } }, cpo.assumedValue?.toString()
             )
 
             is CString -> CStringDto(
-                nodeId, occ, sibOrder, cpo.isDeprecated,
+                occ, sibOrder, cpo.isDeprecated,
                 cpo.values.toList(), cpo.assumedValue
             )
 
-            is CDate -> CDateDto(nodeId, occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+            is CDate -> CDateDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
 
-            is CTime -> CTimeDto(nodeId, occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+            is CTime -> CTimeDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
 
-            is CDateTime -> CDateTimeDto(nodeId, occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+            is CDateTime -> CDateTimeDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
 
-            is CDuration -> CDurationDto(nodeId, occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+            is CDuration -> CDurationDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
 
             is CTerminologyCode -> CTerminologyCodeDto(
-                nodeId, occ, sibOrder, cpo.isDeprecated,
+                occ, sibOrder, cpo.isDeprecated,
                 cpo.constraint.ifEmpty { null }, cpo.constraintStatus?.name?.lowercase(), cpo.valueSetTerms.toList(), cpo.assumedValue
             )
 
             else -> throw IllegalArgumentException("unsupported primitive constraint class ${cpo::class.simpleName} at ${cpo.path}")
         }
-    }
 
     // ---------------- Values ----------------
 

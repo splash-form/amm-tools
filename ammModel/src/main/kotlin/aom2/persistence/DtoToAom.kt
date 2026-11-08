@@ -217,50 +217,48 @@ object DtoToAom {
         is CPrimitiveObjectDto -> primitiveObject(dto).also { it -> setObjectParts(it, dto) }
     }
 
-    private fun primitiveObject(dto: CPrimitiveObjectDto): CPrimitiveObject {
-        val nodeId = dto.nodeId
-        return when (dto) {
+    private fun primitiveObject(dto: CPrimitiveObjectDto): CPrimitiveObject =
+        when (dto) {
             is CBooleanDto ->
-                (if (nodeId == null) CBoolean() else CBoolean.makeIdentifiedDefault(nodeId)).also { cb ->
+                CBoolean().also { cb ->
                     cb.allowedValues.addAll(dto.constraint)
                     dto.assumedValue?.let { it -> cb.setAssumedValue(it) }
                 }
 
             is CIntegerDto ->
-                (if (nodeId == null) CInteger() else CInteger.makeIdentifiedDefault(nodeId)).also { ci ->
+                CInteger().also { ci ->
                     dto.constraint.forEach { it -> ci.addInterval(interval(it) { v -> v }) }
                     dto.assumedValue?.let { it -> ci.setAssumedValue(it) }
                 }
 
             is CRealDto ->
-                (if (nodeId == null) CReal() else CReal.makeIdentifiedDefault(nodeId)).also { cr ->
+                CReal().also { cr ->
                     dto.constraint.forEach { it -> cr.addInterval(interval(it) { v -> BigDecimal(v) }) }
                     dto.assumedValue?.let { it -> cr.setAssumedValue(BigDecimal(it)) }
                 }
 
             is CStringDto ->
-                (if (nodeId == null) CString() else CString.makeIdentifiedDefault(nodeId)).also { cs ->
+                CString().also { cs ->
                     dto.constraint.forEach { it -> cs.addString(it) }
                     dto.assumedValue?.let { it -> cs.setAssumedValue(it) }
                 }
 
-            is CDateDto -> temporal(if (nodeId == null) CDate() else CDate.makeIdentifiedDefault(nodeId), dto)
+            is CDateDto -> temporal(CDate(), dto)
 
-            is CTimeDto -> temporal(if (nodeId == null) CTime() else CTime.makeIdentifiedDefault(nodeId), dto)
+            is CTimeDto -> temporal(CTime(), dto)
 
-            is CDateTimeDto -> temporal(if (nodeId == null) CDateTime() else CDateTime.makeIdentifiedDefault(nodeId), dto)
+            is CDateTimeDto -> temporal(CDateTime(), dto)
 
-            is CDurationDto -> temporal(if (nodeId == null) CDuration() else CDuration.makeIdentifiedDefault(nodeId), dto)
+            is CDurationDto -> temporal(CDuration(), dto)
 
             is CTerminologyCodeDto ->
-                (if (nodeId == null) CTerminologyCode() else CTerminologyCode.makeIdentifiedDefault(nodeId)).also { ctc ->
+                CTerminologyCode().also { ctc ->
                     dto.constraint?.let { it -> ctc.constraint = it }
                     ctc.constraintStatus = dto.constraintStatus?.let { it -> ConstraintStatus.valueOf(it.uppercase()) }
                     ctc.setValueSetTerms(dto.valueSetTerms)
                     ctc.assumedValue = dto.assumedValue
                 }
         }
-    }
 
     private fun <T : CTemporal> temporal(ct: T, dto: CTemporalDto): T = ct.also { it ->
         dto.pattern?.let { pattern -> it.setPattern(pattern) }

@@ -370,12 +370,15 @@ data class ConstraintRefDto(
 // ---------------- Primitive constraints ----------------
 
 /**
- * A primitive constraint node. Its RM type name is implied by its type, so it is not stored
- * ([rmTypeName] is always null).
+ * A primitive constraint node. Its RM type name is implied by its type, and its node id is
+ * generated on materialisation, so neither is stored ([rmTypeName] and [nodeId] are always null).
  */
 @Serializable
 sealed class CPrimitiveObjectDto : CObjectDto() {
     override val rmTypeName: String?
+        get() = null
+
+    override val nodeId: String?
         get() = null
 }
 
@@ -391,7 +394,6 @@ data class IntervalDto<T>(
 @Serializable
 @SerialName("C_boolean")
 data class CBooleanDto(
-    @SerialName("node_id") override val nodeId: String? = null,
     override val occurrences: MultiplicityDto? = null,
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
@@ -402,7 +404,6 @@ data class CBooleanDto(
 @Serializable
 @SerialName("C_integer")
 data class CIntegerDto(
-    @SerialName("node_id") override val nodeId: String? = null,
     override val occurrences: MultiplicityDto? = null,
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
@@ -414,7 +415,6 @@ data class CIntegerDto(
 @Serializable
 @SerialName("C_real")
 data class CRealDto(
-    @SerialName("node_id") override val nodeId: String? = null,
     override val occurrences: MultiplicityDto? = null,
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
@@ -426,7 +426,6 @@ data class CRealDto(
 @Serializable
 @SerialName("C_string")
 data class CStringDto(
-    @SerialName("node_id") override val nodeId: String? = null,
     override val occurrences: MultiplicityDto? = null,
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
@@ -444,7 +443,6 @@ sealed class CTemporalDto : CPrimitiveObjectDto() {
 @Serializable
 @SerialName("C_date")
 data class CDateDto(
-    @SerialName("node_id") override val nodeId: String? = null,
     override val occurrences: MultiplicityDto? = null,
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
@@ -455,7 +453,6 @@ data class CDateDto(
 @Serializable
 @SerialName("C_time")
 data class CTimeDto(
-    @SerialName("node_id") override val nodeId: String? = null,
     override val occurrences: MultiplicityDto? = null,
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
@@ -466,7 +463,6 @@ data class CTimeDto(
 @Serializable
 @SerialName("C_date_time")
 data class CDateTimeDto(
-    @SerialName("node_id") override val nodeId: String? = null,
     override val occurrences: MultiplicityDto? = null,
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
@@ -477,7 +473,6 @@ data class CDateTimeDto(
 @Serializable
 @SerialName("C_duration")
 data class CDurationDto(
-    @SerialName("node_id") override val nodeId: String? = null,
     override val occurrences: MultiplicityDto? = null,
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
@@ -493,7 +488,6 @@ data class CDurationDto(
 @Serializable
 @SerialName("C_terminology_code")
 data class CTerminologyCodeDto(
-    @SerialName("node_id") override val nodeId: String? = null,
     override val occurrences: MultiplicityDto? = null,
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,

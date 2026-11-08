@@ -2,6 +2,7 @@ package org.splashform.aom2.serialiser
 
 import org.splashform.aom2.common.Adl2SyntaxDefinitions
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_AFTER
+import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_ANY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_ALLOW_ARCHETYPE
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_BEFORE
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_CARDINALITY
@@ -374,43 +375,23 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
             else -> STYLE_IDENTIFIER
         }
 
-    /** Serialise any kind of [CPrimitiveObject], using [serialiseConstraint] to output its constraint. */
+    /**
+     * Serialise any kind of [CPrimitiveObject] inline, using [serialiseConstraint] to output its
+     * constraint, or `*` if it has none. A primitive object's node id is generated on
+     * materialisation, so it is never serialised.
+     */
     private fun doAnyCPrimitiveObject(node: CPrimitiveObject, depth: Int, serialiseConstraint: () -> Unit) {
         // ignore objs which are under c_attribute_tuples
         if (!node.isSecondOrderConstrained) {
-            val anyAllowed = node.anyAllowed
-            if (anyAllowed || node.isIdentified) {
-                // indent, rm_type_name, node_id
-                result.append(createIndent(depth))
-                serialiseTypeNodeId(node)
+            // remove last newline due to C_ATTRIBUTE
+            result.setLength(result.length - formatItem(FMT_NEWLINE).length)
+            val start = result.length
+            serialiseConstraint()
+            if (result.length == start)
+                result.append(applyStyle(symbol(SYM_ANY), STYLE_OPERATOR))
 
-                // output occurrences
-                serialiseOccurrences(node)
-            }
-
-            // output the constraint, if there is one
-            if (!anyAllowed) {
-                if (node.isIdentified) {
-                    // output 'matches {'
-                    result.append(applyStyle(symbol(SYM_MATCHES), STYLE_OPERATOR) + formatItem(FMT_SPACE))
-                    result.append(symbol(SYM_START_CBLOCK))
-                } else
-                    // remove last newline due to C_ATTRIBUTE
-                    result.setLength(result.length - formatItem(FMT_NEWLINE).length)
-
-                // output the constraint string
-                serialiseConstraint()
-
-                // output '}'
-                if (node.isIdentified)
-                    result.append(symbol(SYM_END_CBLOCK))
-            }
-
-            if (anyAllowed || node.isIdentified)
-                result.append(formatItem(FMT_NEWLINE))
-            else
-                // mark as inline
-                lastObjectInline = true
+            // mark as inline
+            lastObjectInline = true
         }
     }
 }
