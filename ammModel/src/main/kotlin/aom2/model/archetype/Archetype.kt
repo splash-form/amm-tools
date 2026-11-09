@@ -1,5 +1,6 @@
 package org.splashform.aom2.model.archetype
 
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
@@ -168,11 +169,34 @@ open class Archetype protected constructor(
     open val pathMap: Map<String, ArchetypeConstraint>
         get() = pathMapCache ?: definition.pathMap.also { pathMapCache = it }
 
+    /** The entries of [pathMap] whose node satisfies [filter]. */
+    fun pathMapFiltered(filter: (ArchetypeConstraint) -> Boolean): Map<String, ArchetypeConstraint> =
+        pathMap.filterValues { it -> filter(it) }
+
+    /** The entries of [pathMap] whose node is a [CObject] with an RM type matching [rmTypeMatcher]. */
+    fun pathMapMatchingRmType(rmTypeMatcher: (String) -> Boolean): Map<String, ArchetypeConstraint> =
+        pathMapFiltered { it -> it is CObject && rmTypeMatcher(it.rmTypeName) }
+
     // -------- Paths --------
 
-    /** All paths from the definition structure, excluding primitive leaf nodes (whose parent attribute's path is the same). */
+    /**
+     * All paths from the definition structure, excluding those of primitive leaf nodes, which are
+     * the same as their parent attribute's path, plus the meaningless node id `id9999`.
+     */
     val allPaths: List<String>
-        get() = pathMap.filterValues { it !is CPrimitiveObject }.keys.toList()
+        get() = allPathsFiltered { it -> it !is CPrimitiveObject }
+
+    /** Paths of [pathMap] whose node is a [CObject] with an RM type matching [rmTypeMatcher]. */
+    fun pathsMatchingRmType(rmTypeMatcher: (String) -> Boolean): List<String> =
+        pathMapMatchingRmType(rmTypeMatcher).keys.toList()
+
+    /** Paths of the attributes whose children are primitive objects, i.e. the paths to primitive leaf values. */
+    val primitivePaths: List<String>
+        get() = allPathsFiltered { it -> it is CAttribute && it.isLeafParent }
+
+    /** Paths of [pathMap] whose node satisfies [filter]. */
+    fun allPathsFiltered(filter: (ArchetypeConstraint) -> Boolean): List<String> =
+        pathMapFiltered(filter).keys.toList()
 
     fun objectAtPath(path: String): CObject {
         require(hasObjectPath(path)) { "a_path_valid" }
@@ -260,6 +284,7 @@ open class Archetype protected constructor(
      */
     fun interfaceDescriptions(language: String, paths: List<String>, delimiter: String): Map<String, String> {
         require(language.isNotEmpty()) { "a_lang_valid" }
+
         val result = linkedMapOf<String, String>()
         paths.forEach { path ->
             val description = semanticPath(path, language)
@@ -270,13 +295,20 @@ open class Archetype protected constructor(
         return result
     }
 
-    /** The entries of [pathMap] whose node is a [CObject] with an RM type matching [rmTypeMatcher]. */
-    fun pathMapMatchingRmType(rmTypeMatcher: (String) -> Boolean): Map<String, ArchetypeConstraint> =
-        pathMap.filterValues { it -> it is CObject && rmTypeMatcher(it.rmTypeName) }
+    /**
+     * Table of tags in [language] for [paths], keyed by path, suitable as identifiers in XSDs and
+     * programming languages: each is the path's description (see [interfaceDescriptions]), with
+     * the characters in [AmmDefinitions.ADL_TAG_REMOVE_CHARACTERS] removed, those in
+     * [AmmDefinitions.ADL_TAG_UNDERSCORE_CHARACTERS] replaced by [delimiter] (e.g. "_", "-" or
+     * empty, to control the lexical style), and those in
+     * [AmmDefinitions.ADL_TAG_CHARACTER_REPLACEMENTS] replaced by their replacement strings.
+     */
+    fun interfaceTags(language: String, paths: List<String>, delimiter: String): Map<String, String> =
+        interfaceDescriptions(language, paths, delimiter).mapValues { (_, description) -> interfaceTag(description, delimiter) }
 
-    /** Paths of [pathMap] whose node is a [CObject] with an RM type matching [rmTypeMatcher]. */
-    fun pathsMatchingRmType(rmTypeMatcher: (String) -> Boolean): List<String> =
-        pathMapMatchingRmType(rmTypeMatcher).keys.toList()
+    /** Table of interface tags in [language] for [allPaths] (see [interfaceTags]), keyed by path. */
+    fun allInterfaceTags(language: String, delimiter: String): Map<String, String> =
+        interfaceTags(language, allPaths, delimiter)
 
     /**
      * Descriptions in [language] of the paths to objects with an RM type matching
@@ -572,6 +604,17 @@ open class Archetype protected constructor(
     }
 
     // -------- Implementation --------
+
+    /** [description] converted to an interface tag (see [interfaceTags]). */
+    private fun interfaceTag(description: String, delimiter: String): String = buildString {
+        description.forEach { it ->
+            when (it) {
+                in AmmDefinitions.ADL_TAG_REMOVE_CHARACTERS -> {}
+                in AmmDefinitions.ADL_TAG_UNDERSCORE_CHARACTERS -> append(delimiter)
+                else -> append(AmmDefinitions.ADL_TAG_CHARACTER_REPLACEMENTS[it] ?: it)
+            }
+        }
+    }
 
     /**
      * Set rolled-up specialisation statuses in nodes of [definition]; only useful to call for

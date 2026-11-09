@@ -59,6 +59,25 @@ object AmmDefinitions {
 
     const val UNKNOWN_VALUE: String = "(Unknown)"
 
+    // -------- Interface tags (generated from paths) --------
+
+    /** Characters removed from the strings used to generate API tags from paths. */
+    const val ADL_TAG_REMOVE_CHARACTERS: String = "'\"#^!£$?"
+
+    /** Characters replaced by a delimiter (e.g. '_') in the strings used to generate API tags from paths. */
+    const val ADL_TAG_UNDERSCORE_CHARACTERS: String = "-:; \t()[]{}/"
+
+    /** Characters replaced by the given strings in the strings used to generate API tags from paths. */
+    val ADL_TAG_CHARACTER_REPLACEMENTS: Map<Char, String> = mapOf(
+        '%' to "_percent_",
+        '=' to "_equals_",
+        '+' to "_plus_",
+        '*' to "_star_",
+        '<' to "_lt_",
+        '>' to "_gt_",
+        '&' to "_and_"
+    )
+
     /** File extension of an ADL2 differential (source) archetype file. */
     const val FILE_EXTENSION_ARCHETYPE_SOURCE: String = ".adls"
 

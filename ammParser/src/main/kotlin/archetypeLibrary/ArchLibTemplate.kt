@@ -115,6 +115,12 @@ class ArchLibTemplate(
         operationalTemplateCache = null
     }
 
+    // -------------------------------- Paths --------------------------------
+
+    /** The differential template if [differentialView], else the operational template. */
+    override fun selectArchetype(differentialView: Boolean): Archetype =
+        if (differentialView) safeDifferentialArchetype else opt
+
     // -------------------------------- Serialisation --------------------------------
 
     /**

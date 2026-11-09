@@ -53,10 +53,10 @@ import java.time.Instant
  *    RM flattening is done only if requested by the caller.
  *  - Detection of source changes on disk (`signal_source_edited`, `old_semantic_parent_name`) —
  *    see [org.splashform.archetypeCompiler.ArchetypeLibraryCompiler]'s class doc.
- *  - Paths/statistics/editing feature groups (`all_paths`, `generate_statistics`,
- *    `flat_archetype_editable`, ...) — GUI/publishing concerns. Of the serialisation features
- *    (`serialised_*`), only serialisation to ADL2 is provided ([serialiseDifferentialAdl2],
- *    [serialiseFlatAdl2]).
+ *  - Editing features (`flat_archetype_editable`, and the `editing_enabled` argument of the
+ *    path features) — GUI concerns.
+ *  - Of the serialisation features (`serialised_*`), only serialisation to ADL2 is provided
+ *    ([serialiseDifferentialAdl2], [serialiseFlatAdl2]).
  *  - `group_name`'s compilation-state suffixes (UI icon keys); [groupName] is just [artefactType].
  *  - `status` (a running text log of the last operation) — subsumed by [errors].
  */
@@ -614,31 +614,64 @@ abstract class ArchLibArchetype : ArchLibItem() {
     }
 
     // -------------------------------- Paths --------------------------------
+    //
+    // Each of these works on the differential archetype if differentialView, else on the flat
+    // archetype (or for a template, the OPT; see selectArchetype). The Eiffel originals' editing_enabled
+    // argument (selecting flat_archetype_editable) is not converted.
+
+    /** All paths of the selected archetype, except those of primitive leaf nodes (see [Archetype.allPaths]). */
+    fun allPaths(differentialView: Boolean): List<String> =
+        selectArchetype(differentialView).allPaths
 
     /**
-     * Path map of the objects of the differential (if [differentialView]) or flat archetype
-     * whose RM type conforms to the archetype parent class of the RM (e.g. `LOCATABLE`), or
-     * to `Any` if the RM has none.
+     * Paths of the objects of the selected archetype whose RM type conforms to the archetype
+     * data value parent class of the RM (e.g. `DATA_VALUE`), or to `Any` if the RM has none.
      */
+    fun dataValuePaths(differentialView: Boolean): List<String> =
+        selectArchetype(differentialView).pathsMatchingRmType(rmTypeMatcher(refModel.ammProfile?.archetypeDataValueParentClass))
+
+    /**
+     * Paths of the objects of the selected archetype whose RM type conforms to the archetype
+     * parent class of the RM (e.g. `LOCATABLE`), or to `Any` if the RM has none.
+     */
+    fun locatablePaths(differentialView: Boolean): List<String> =
+        selectArchetype(differentialView).pathsMatchingRmType(locatableTypeMatcher())
+
+    /** As [locatablePaths], but the path map, i.e. with the node at each path. */
     fun locatablePathMap(differentialView: Boolean): Map<String, ArchetypeConstraint> =
         selectArchetype(differentialView).pathMapMatchingRmType(locatableTypeMatcher())
 
+    /** Paths of the selected archetype to primitive leaf values (see [Archetype.primitivePaths]). */
+    fun primitivePaths(differentialView: Boolean): List<String> =
+        selectArchetype(differentialView).primitivePaths
+
     /**
-     * Descriptions in [language] of the paths of [locatablePathMap], with the segments separated
-     * by [delimiter], keyed by path.
+     * Interface tags in [language] of [allPaths], with the segments separated by [delimiter],
+     * keyed by path (see [Archetype.interfaceTags]).
+     */
+    fun interfacePaths(differentialView: Boolean, language: String, delimiter: String): Map<String, String> =
+        selectArchetype(differentialView).allInterfaceTags(language, delimiter)
+
+    /**
+     * Descriptions in [language] of the paths of [locatablePaths], with the segments separated
+     * by [delimiter], keyed by path (see [Archetype.interfaceDescriptions]).
      */
     fun locatableDescriptions(differentialView: Boolean, language: String, delimiter: String): Map<String, String> =
         selectArchetype(differentialView).locatableDescriptions(language, delimiter, locatableTypeMatcher())
 
     /** The differential archetype if [differentialView], else the flat archetype. */
-    private fun selectArchetype(differentialView: Boolean): Archetype =
+    protected open fun selectArchetype(differentialView: Boolean): Archetype =
         if (differentialView) safeDifferentialArchetype else safeFlatArchetype
 
     /** Matcher of RM types conforming to the archetype parent class of [refModel]. */
-    private fun locatableTypeMatcher(): (String) -> Boolean {
+    private fun locatableTypeMatcher(): (String) -> Boolean =
+        rmTypeMatcher(refModel.ammProfile?.archetypeParentClass)
+
+    /** Matcher of RM types conforming to [className] in [refModel], or to `Any` if [className] is null or empty. */
+    private fun rmTypeMatcher(className: String?): (String) -> Boolean {
         val model = refModel
-        val locatableClassName = model.ammProfile?.archetypeParentClass?.takeIf { it -> it.isNotEmpty() } ?: BasicDefinitions.ANY_TYPE_NAME
-        return { rmTypeName -> model.typeConformsTo(rmTypeName, locatableClassName) }
+        val conformanceClassName = className?.takeIf { it -> it.isNotEmpty() } ?: BasicDefinitions.ANY_TYPE_NAME
+        return { rmTypeName -> model.typeConformsTo(rmTypeName, conformanceClassName) }
     }
 
     // -------------------------------- Statistics --------------------------------
