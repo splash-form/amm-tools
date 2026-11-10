@@ -2,7 +2,6 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.splashform.adl2Common.ArchetypeEnv
-import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.constraint.CObject
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeLibrary.ArchLibArchetype
@@ -74,9 +73,7 @@ class ArchLibArchetypePathsTest {
         assertEquals("History_Any_event_data_Systolic", tags[SYSTOLIC_PATH])
         assertFalse("/" in tags, "root path included")
         assertTrue(ala.allPaths(true).containsAll(tags.keys))
-        val tagCharacters = AmmDefinitions.ADL_TAG_REMOVE_CHARACTERS + AmmDefinitions.ADL_TAG_UNDERSCORE_CHARACTERS +
-            AmmDefinitions.ADL_TAG_CHARACTER_REPLACEMENTS.keys.joinToString("")
-        assertTrue(tags.values.none { it -> it.any { c -> c in tagCharacters } }, "untransformed tag characters")
+        assertTrue(tags.values.all { it -> IDENTIFIER_REGEX.matches(it) }, "tags not identifiers: ${tags.values.filterNot { it -> IDENTIFIER_REGEX.matches(it) }}")
 
         val descriptions = ala.locatableDescriptions(true, LANGUAGE, "/")
         assertEquals("History/Any event/data/Systolic", descriptions[SYSTOLIC_PATH])
@@ -87,6 +84,7 @@ class ArchLibArchetypePathsTest {
         const val CKM_LIBRARY_KEY: String = "openEHR-CKM"
         const val BLOOD_PRESSURE_ID: String = "openEHR-EHR-OBSERVATION.blood_pressure.v2.0.8"
         const val LANGUAGE: String = "en"
+        val IDENTIFIER_REGEX: Regex = Regex("[A-Za-z_][A-Za-z0-9_]*")
         const val SYSTOLIC_PATH: String = "/data[id2]/events[id7]/data[id4]/items[id5]"
         const val SYSTOLIC_VALUE_PATH: String = "$SYSTOLIC_PATH/value[id1061]"
         const val USE_NODE_PARENT_PATH: String = "/data[id2]/events[id1043]"

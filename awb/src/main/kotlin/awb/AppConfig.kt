@@ -120,6 +120,8 @@ object AppConfig {
      * is `adl14` (as for the `--adl2-coding` option).
      */
     const val EXPORT_ADL2_CODING = "/export/adl2_coding"
+    // knowledge graph (kg/): the form of the archetypes used: "differential" (default), "flat" or "opt"
+    const val KG_FORM = "/kg/form"
 
     const val FILE_SYSTEM_AOM_PROFILE_USER_DIRECTORY    = "/file_system/aom_profile_user_directory"
     const val FILE_SYSTEM_TERMINOLOGY_DIRECTORY         = "/file_system/terminology_directory"

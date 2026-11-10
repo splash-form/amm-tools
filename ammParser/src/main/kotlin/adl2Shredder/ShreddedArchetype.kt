@@ -35,7 +35,7 @@ class ShreddedArchetype(artefactType: String) {
 
     /**
      * For an ADL 1.4-coded artefact converted to ADL 2 coding, its codes, from the ADL 2 code to
-     * the ADL 1.4 code (see [Adl14CodeConverter.codeMap]); else null.
+     * the ADL 1.4 code (see [adl14Coding.Adl14CodeConverter.codeMap]); else null.
      */
     var adl14CodeMap: Map<String, String>? = null
 

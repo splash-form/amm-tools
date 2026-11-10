@@ -13,6 +13,7 @@ import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeLibrary.ArchLibItem
+import org.splashform.archetypeGraph.KgSourceForm
 import org.splashform.archetypeLibrary.IdCoding
 import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
 import org.splashform.grammarUtils.LogLevel
@@ -143,11 +144,13 @@ private val REPOSITORY_EXPORTS: List<RepositoryExport> = listOf(
 
 /**
  * For each repository, after the compile: run the [REPOSITORY_EXPORTS], then generate all the
- * reports and statistics into `reports/`. Each export and report step only compiles archetypes
- * not already compiled.
+ * reports and statistics into `reports/`, then the knowledge graph into `kg/`, from the form set
+ * by [AppConfig.KG_FORM]. Each export and report step only compiles archetypes not already
+ * compiled.
  */
 private fun generateRepositoryOutputs() {
     val adl2Coding = AwbAppSettings.adl2Coding || AppConfig.getBooleanOrDefault(AppConfig.EXPORT_ADL2_CODING, false)
+    val kgForm = kgSourceForm()
     ArchetypeEnv.repositoryInterfaces.forEach { repo ->
         println("\n\n================== repository ${repo.rootPath} =================\n")
         REPOSITORY_EXPORTS.forEach { (form, syntax, dirName, adl2CodingOnly) ->
@@ -159,6 +162,17 @@ private fun generateRepositoryOutputs() {
         val reportSummary = repo.report()
         println("  reports -> %-29s files: %5d  archetypes: %5d  failed: %5d".format(
             ArchetypeRepositoryInterface.REPORTS_DIR, reportSummary.filesWritten, reportSummary.archetypesProcessed, reportSummary.failed))
+        val kgSummary = repo.exportKnowledgeGraph(kgForm)
+        println("  knowledge graph (%-12s) -> %-11s files: %5d  archetypes: %5d  failed: %5d".format(
+            kgForm, ArchetypeRepositoryInterface.KG_DIR, kgSummary.filesWritten, kgSummary.archetypesProcessed, kgSummary.failed))
+    }
+}
+
+/** The knowledge graph source form set by [AppConfig.KG_FORM]; differential if not set or not valid. */
+private fun kgSourceForm(): KgSourceForm {
+    val value = AppConfig.getStringOrDefault(AppConfig.KG_FORM, KgSourceForm.DIFFERENTIAL.name)
+    return KgSourceForm.entries.firstOrNull { it -> it.name.equals(value, ignoreCase = true) } ?: KgSourceForm.DIFFERENTIAL.also { _ ->
+        Logger.warn { "invalid ${AppConfig.KG_FORM} '$value'; using ${KgSourceForm.DIFFERENTIAL}" }
     }
 }
 

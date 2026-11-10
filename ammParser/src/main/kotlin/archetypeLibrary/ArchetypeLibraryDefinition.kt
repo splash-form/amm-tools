@@ -19,6 +19,7 @@ import java.io.File
  *     "shortName": "ADLref",
  *     "description": "openEHR ADL 1.5 regression test archetypes",
  *     "maintainer": "openEHR",
+ *     "maintainer_uri": "http://openEHR.org",
  *     "idCoding": "adl14"
  * }
  * ```
@@ -35,6 +36,7 @@ data class ArchetypeLibraryDefinition(
     val shortName: String = "",
     val description: String = "",
     val maintainer: String = "",
+    @SerialName("maintainer_uri") val maintainerUri: String = "",
     val remote: ArchetypeLibraryRemote? = null,
     val idCoding: IdCoding = IdCoding.ADL2
 ) {

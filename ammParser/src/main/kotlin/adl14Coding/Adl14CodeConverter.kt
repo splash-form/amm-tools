@@ -1,4 +1,4 @@
-package org.splashform.adl2Shredder
+package org.splashform.adl14Coding
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -248,10 +248,19 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
 
     private fun convertValueSet(valueSet: JsonObject): JsonObject = JsonObject(valueSet.mapValues { (key, value) ->
         when (key) {
-            VALUE_SET_ID_KEY -> (value as? JsonPrimitive)?.contentOrNull?.let { it -> JsonPrimitive(convertValueCode(it)) } ?: value
+            VALUE_SET_ID_KEY -> (value as? JsonPrimitive)?.contentOrNull?.let { it -> JsonPrimitive(convertValueCode(it)) }
+                ?: value
+
             VALUE_SET_MEMBERS_KEY -> (value as? JsonArray)?.let { arr ->
-                JsonArray(arr.map { it -> (it as? JsonPrimitive)?.contentOrNull?.let { code -> JsonPrimitive(convertValueCode(code)) } ?: it })
+                JsonArray(arr.map { it ->
+                    (it as? JsonPrimitive)?.contentOrNull?.let { code ->
+                        JsonPrimitive(
+                            convertValueCode(code)
+                        )
+                    } ?: it
+                })
             } ?: value
+
             else -> value
         }
     })

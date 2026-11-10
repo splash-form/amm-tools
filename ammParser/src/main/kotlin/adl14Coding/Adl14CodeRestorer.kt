@@ -93,6 +93,17 @@ class Adl14CodeRestorer(library: ArchetypeLibrary) {
         }
     }
 
+    /**
+     * [path], a path in the archetype [ara] (e.g. `/data[id2]/events[id7]`), with the ADL 1.4
+     * codes restored (e.g. `/data[at0001]/events[at0006]`), from the code maps of [ara] and its
+     * parents; [path] itself if [ara] was not ADL 1.4-coded.
+     */
+    fun restorePath(path: String, ara: ArchLibArchetype): String {
+        register(ara)
+        val lookup = codeLookup(ara.id.physicalId)
+        return if (lookup.isEmpty) path else restoreText(path, lookup)
+    }
+
     // ---------------- Implementation ----------------
 
     private val unrestored: MutableMap<String, MutableSet<String>> = linkedMapOf()

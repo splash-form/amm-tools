@@ -1,5 +1,6 @@
 package org.splashform.adl2Shredder
 
+import org.splashform.adl14Coding.Adl14LineageResolver
 import org.splashform.adl2Common.ArchetypeEnv
 import org.antlr.v4.kotlinruntime.CharStreams
 import org.splashform.grammarUtils.Logger
@@ -27,7 +28,7 @@ object ArchetypeShredder {
 
     /**
      * Shred [sourceFile] into [targetParentDir]. If the archetype is ADL 1.4-coded, its codes are
-     * converted (see [Adl14CodeConverter]) if [convertAdl14Codes], using [lineageResolver], if given,
+     * converted (see [adl14Coding.Adl14CodeConverter]) if [convertAdl14Codes], using [lineageResolver], if given,
      * to find the node ids of its specialisation parents; else it isn't shredded.
      */
     fun shred(sourceFile: File, targetParentDir: File, convertAdl14Codes: Boolean = false, lineageResolver: Adl14LineageResolver? = null) {

@@ -1,5 +1,7 @@
 package org.splashform.adl2Shredder
 
+import org.splashform.adl14Coding.Adl14CodeConverter
+import org.splashform.adl14Coding.Adl14LineageResolver
 import org.antlr.v4.kotlinruntime.CharStreams
 
 import org.splashform.adl2Common.Adl2ReaderDefinitions
@@ -53,7 +55,7 @@ class Adl2ShredderListener(
 
     /**
      * Finds the node id codes of the specialisation parents of an ADL 1.4-coded archetype, for
-     * [Adl14CodeConverter]; if null, only the archetype's own definition is used.
+     * [adl14Coding.Adl14CodeConverter]; if null, only the archetype's own definition is used.
      */
     private val lineageResolver: Adl14LineageResolver? = lineageResolver
 

@@ -1,4 +1,4 @@
-package org.splashform.adl2Shredder
+package org.splashform.adl14Coding
 
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import java.io.File
@@ -6,7 +6,7 @@ import java.nio.file.Files
 
 /**
  * Finds the ADL 1.4 node id codes used in the specialisation lineage of an archetype, from the
- * ADL 2 source files of a repository, for [Adl14CodeConverter] (Task10): a code in a specialised
+ * ADL 2 source files of a repository, for [adl14Coding.Adl14CodeConverter] (Task10): a code in a specialised
  * archetype's terminology may only be used as a node id in a parent.
  *
  * [sourceFiles] are the source files, keyed by [lineageKey] of the archetype id, i.e. the newest

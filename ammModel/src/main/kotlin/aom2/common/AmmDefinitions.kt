@@ -61,21 +61,41 @@ object AmmDefinitions {
 
     // -------- Interface tags (generated from paths) --------
 
-    /** Characters removed from the strings used to generate API tags from paths. */
-    const val ADL_TAG_REMOVE_CHARACTERS: String = "'\"#^!£$?"
+    /**
+     * Characters replaced by a delimiter (e.g. '_') in the strings used to generate API tags from
+     * paths; so are all whitespace characters.
+     */
+    const val ADL_TAG_DELIMITER_CHARACTERS: String = "-:;,.()[]{}/\\|\u2013\u2014"
 
-    /** Characters replaced by a delimiter (e.g. '_') in the strings used to generate API tags from paths. */
-    const val ADL_TAG_UNDERSCORE_CHARACTERS: String = "-:; \t()[]{}/"
-
-    /** Characters replaced by the given strings in the strings used to generate API tags from paths. */
+    /**
+     * Characters replaced by the given words, between delimiters, in the strings used to generate
+     * API tags from paths, e.g. "Age ≥ 60" becomes "Age_ge_60".
+     */
     val ADL_TAG_CHARACTER_REPLACEMENTS: Map<Char, String> = mapOf(
-        '%' to "_percent_",
-        '=' to "_equals_",
-        '+' to "_plus_",
-        '*' to "_star_",
-        '<' to "_lt_",
-        '>' to "_gt_",
-        '&' to "_and_"
+        '%' to "percent",
+        '=' to "equals",
+        '+' to "plus",
+        '<' to "lt",
+        '>' to "gt",
+        '\u2264' to "le",          // ≤
+        '\u2265' to "ge",          // ≥
+        '\u2260' to "ne",          // ≠
+        '\u00B1' to "plusminus",   // ±
+        '\u00D7' to "times",       // ×
+        '&' to "and",
+        '@' to "at",
+        '\u00B0' to "deg",         // °
+        '\u00BA' to "deg",         // º, usually used for °
+        '\u00B5' to "micro"        // µ
+    )
+
+    /**
+     * Letters replaced by the given ASCII letters in the strings used to generate API tags from
+     * paths, where neither Unicode decomposition (e.g. 'ä' to 'a') nor the letter's Unicode name
+     * (e.g. 'β' to "beta") gives a good result.
+     */
+    val ADL_TAG_LETTER_REPLACEMENTS: Map<Char, String> = mapOf(
+        '\u00DF' to "ss"           // ß
     )
 
     /** File extension of an ADL2 differential (source) archetype file. */

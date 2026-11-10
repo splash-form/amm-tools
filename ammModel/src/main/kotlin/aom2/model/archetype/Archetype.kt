@@ -1,6 +1,5 @@
 package org.splashform.aom2.model.archetype
 
-import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
@@ -297,14 +296,12 @@ open class Archetype protected constructor(
 
     /**
      * Table of tags in [language] for [paths], keyed by path, suitable as identifiers in XSDs and
-     * programming languages: each is the path's description (see [interfaceDescriptions]), with
-     * the characters in [AmmDefinitions.ADL_TAG_REMOVE_CHARACTERS] removed, those in
-     * [AmmDefinitions.ADL_TAG_UNDERSCORE_CHARACTERS] replaced by [delimiter] (e.g. "_", "-" or
-     * empty, to control the lexical style), and those in
-     * [AmmDefinitions.ADL_TAG_CHARACTER_REPLACEMENTS] replaced by their replacement strings.
+     * programming languages: each is the path's description (see [interfaceDescriptions])
+     * converted by [InterfaceTags.fromDescription], with [delimiter] (e.g. "_", "-" or empty, to
+     * control the lexical style).
      */
     fun interfaceTags(language: String, paths: List<String>, delimiter: String): Map<String, String> =
-        interfaceDescriptions(language, paths, delimiter).mapValues { (_, description) -> interfaceTag(description, delimiter) }
+        interfaceDescriptions(language, paths, delimiter).mapValues { (_, description) -> InterfaceTags.fromDescription(description, delimiter) }
 
     /** Table of interface tags in [language] for [allPaths] (see [interfaceTags]), keyed by path. */
     fun allInterfaceTags(language: String, delimiter: String): Map<String, String> =
@@ -604,17 +601,6 @@ open class Archetype protected constructor(
     }
 
     // -------- Implementation --------
-
-    /** [description] converted to an interface tag (see [interfaceTags]). */
-    private fun interfaceTag(description: String, delimiter: String): String = buildString {
-        description.forEach { it ->
-            when (it) {
-                in AmmDefinitions.ADL_TAG_REMOVE_CHARACTERS -> {}
-                in AmmDefinitions.ADL_TAG_UNDERSCORE_CHARACTERS -> append(delimiter)
-                else -> append(AmmDefinitions.ADL_TAG_CHARACTER_REPLACEMENTS[it] ?: it)
-            }
-        }
-    }
 
     /**
      * Set rolled-up specialisation statuses in nodes of [definition]; only useful to call for
