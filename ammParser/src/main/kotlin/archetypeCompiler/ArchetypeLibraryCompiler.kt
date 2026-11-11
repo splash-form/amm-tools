@@ -1,19 +1,24 @@
 package org.splashform.archetypeCompiler
 
-import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.grammarUtils.compilerUtils.BuildManager
 import org.splashform.grammarUtils.logger.CompilerOptions
 import java.util.regex.PatternSyntaxException
 
-/** Build-setup arguments for [ArchetypeLibraryCompiler]. Converted from Eiffel's `TUPLE[from_scratch: BOOLEAN]`. */
-data class ArchetypeCompilerBuildArgs(val fromScratch: Boolean)
+/**
+ * Build-setup arguments for [ArchetypeLibraryCompiler]: the [library] to compile, and whether to
+ * compile it [fromScratch]. Converted from Eiffel's `TUPLE[from_scratch: BOOLEAN]`, with the
+ * library added (the Eiffel original compiles the current library).
+ */
+data class ArchetypeCompilerBuildArgs(val library: ArchetypeLibrary, val fromScratch: Boolean)
 
 /**
  * Archetype compiler interface. This object knows how to compile a system of archetypes found in
- * the current [ArchetypeLibrary]. Converted from the Eiffel `ARCHETYPE_COMPILER`. The shared
- * instance is [ArchetypeEnv.archetypeLibraryCompiler].
+ * an [ArchetypeLibrary], the one given at build setup ([ArchetypeCompilerBuildArgs.library]).
+ * Converted from the Eiffel `ARCHETYPE_COMPILER`, which compiles the current library, and is
+ * shared. Here a compiler holds only the state of a compile run, so a new one can be created for
+ * each run (as [org.splashform.archetypeLibrary.ArchetypeLibraryInterface] does).
  *
  * Per-archetype compilation is done by each [ArchLibArchetype]'s own state machine
  * ([ArchLibArchetype.compile]); [buildArchetype] drives it, including the two-phase handshake
@@ -72,13 +77,16 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
             return
         }
         runList.clear()
-        currentLibrary.doAllArchetypes { ara ->
+        library.doAllArchetypes { ara ->
             if (regex.containsMatchIn(ara.qualifiedName))
                 buildLineage(ara, 0)
         }
     }
 
     // ------------ Build State ------------
+
+    /** Library being compiled, set at build setup. */
+    private lateinit var library: ArchetypeLibrary
 
     /** Build parameter indicating to rebuild all archetypes from scratch. */
     private var fromScratch: Boolean = false
@@ -91,26 +99,24 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
     override fun consoleStartProgressMessage(): String = "Building archetype system"
 
     override fun consoleFinishProgressMessage(): String =
-        "Finished building archetype system (${currentLibrary.archetypeCount} archetypes)"
+        "Finished building archetype system (${library.archetypeCount} archetypes)"
 
     override fun consoleInterruptedMessage(): String = "Archetype build interrupted"
 
     override fun doSetupBuild(args: Any) {
         val compilerArgs = args as ArchetypeCompilerBuildArgs
+        library = compilerArgs.library
         fromScratch = compilerArgs.fromScratch
-        artefactCount = currentLibrary.archetypeCount
+        artefactCount = library.archetypeCount
     }
 
     override fun doBuildAll() {
         runList.clear()
-        currentLibrary.doAllArchetypes { ara -> checkFileSystemCurrency(ara) }
-        currentLibrary.doAllArchetypes { ara -> buildArchetype(ara, 0) }
+        library.doAllArchetypes { ara -> checkFileSystemCurrency(ara) }
+        library.doAllArchetypes { ara -> buildArchetype(ara, 0) }
     }
 
     // ------------ Implementation ------------
-
-    private val currentLibrary: ArchetypeLibrary
-        get() = ArchetypeEnv.librariesGlobalIndex.currentLibrary
 
     /**
      * Check [ara] for anything that would require recompilation: editing changes (including
@@ -139,8 +145,8 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
     private fun buildLineage(ara: ArchLibArchetype, dependencyDepth: Int) {
         val prevState = executionState
         changeStateTo(ExecutionState.BUILDING)
-        currentLibrary.doArchetypeLineage(ara) { it -> checkFileSystemCurrency(it) }
-        currentLibrary.doArchetypeLineage(ara) { it -> buildArchetype(it, dependencyDepth) }
+        library.doArchetypeLineage(ara) { it -> checkFileSystemCurrency(it) }
+        library.doArchetypeLineage(ara) { it -> buildArchetype(it, dependencyDepth) }
         changeStateTo(prevState)
         notifyBuildActivity()
     }

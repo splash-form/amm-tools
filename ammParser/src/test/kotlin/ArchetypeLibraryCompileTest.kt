@@ -2,6 +2,7 @@ import org.splashform.adl2Common.ArchetypeEnv
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
@@ -26,15 +27,15 @@ class ArchetypeLibraryCompileTest {
     @BeforeEach
     fun loadLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = CKM_LIBRARY_KEY
-        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
+        ArchetypeEnv.libraries.currentLibraryName = CKM_LIBRARY_KEY
+        ArchetypeEnv.libraries.useCurrentLibrary(true)
     }
 
     @Test
     fun compilesCkmLibrary() {
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val library = ArchetypeEnv.libraries.currentLibrary
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(library, fromScratch = true))
         compiler.buildAll()
 
         val byState = archetypesByState(library)
@@ -61,7 +62,7 @@ class ArchetypeLibraryCompileTest {
 
     @Test
     fun specialisedArchetypesAreAttachedToTheirParents() {
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
+        val library = ArchetypeEnv.libraries.currentLibrary
         val specialised = library.archetypeWithId(SPECIALISED_ARCHETYPE_ID)
         assertTrue(specialised.isSpecialised)
         val parent = assertNotNull(specialised.specialisationParent)
@@ -70,9 +71,9 @@ class ArchetypeLibraryCompileTest {
 
     @Test
     fun compileErrorsAreRetainedPerArchetype() {
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val library = ArchetypeEnv.libraries.currentLibrary
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(library, fromScratch = true))
         compiler.buildMatchingArtefacts(BLOOD_PRESSURE_ID_PATTERN)
         compiler.finaliseBuild()
 
@@ -86,9 +87,9 @@ class ArchetypeLibraryCompileTest {
 
     @Test
     fun tupleConstraintsAreBuilt() {
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val library = ArchetypeEnv.libraries.currentLibrary
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(library, fromScratch = true))
         compiler.buildMatchingArtefacts(BODY_TEMPERATURE_ID_PATTERN)
         compiler.finaliseBuild()
 
@@ -119,7 +120,7 @@ class ArchetypeLibraryCompileTest {
     }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM"
+        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
 
         private const val BODY_TEMPERATURE_ID: String = "openEHR-EHR-OBSERVATION.body_temperature.v2.1.3"
         private const val BODY_TEMPERATURE_ID_PATTERN: String = "openEHR-EHR-OBSERVATION\\.body_temperature\\.v2.*"

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.splashform.amm2Materializer.MATERIALIZER_JSON
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.grammarUtils.LogLevel
@@ -30,20 +31,18 @@ class SplashRegressionTest {
 
     @BeforeEach
     fun loadLibrary() {
-        TestRepositories.registerSplash()
-        val repositoryInterface = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.splashRepoPath.absolutePath)
-        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = repositoryInterface.libraryInterfaces.keys.first()
-        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
+        TestRepositories.registerReference()
+        TestRepositories.useLibrary(TestRepositories.referenceRepoPath, true)
     }
 
     @Test
     fun compilesSplashLibraryAsExpected() {
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val library = ArchetypeEnv.libraries.currentLibrary
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(library, fromScratch = true))
         compiler.buildAll()
 
-        val expectedResults = readRegressionTags(TestRepositories.shreddedDir(TestRepositories.splashRepoPath))
+        val expectedResults = readRegressionTags(TestRepositories.shreddedDir(TestRepositories.referenceRepoPath))
         val outcomes = mutableListOf<Outcome>()
         library.doAllArchetypes { ara -> outcomes.add(Outcome(ara, expectedResults[ara.id.physicalId])) }
 

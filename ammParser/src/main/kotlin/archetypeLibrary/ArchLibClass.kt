@@ -21,7 +21,9 @@ import org.splashform.bmmModel.metaModel.metaClass.BmmClass
  * equivalent on this toolchain's `BmmClass`; a plain constant is used instead, matching
  * [ArchLibFilesysItem]/[ArchLibArtefactTypeItem]'s style).
  */
-class ArchLibClass(val classDefinition: BmmClass) : ArchLibModelItem() {
+class ArchLibClass(library: ArchetypeLibrary, classDefinition: BmmClass) : ArchLibModelItem(library) {
+
+    val classDefinition: BmmClass = classDefinition
 
     init {
         qualifiedName = classDefinition.name

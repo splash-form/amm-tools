@@ -152,7 +152,7 @@ object AppConfig {
      * 	}
      */
     const val REPOSITORY_LOCATIONS = "/repository/locations"
-    const val CURRENT_LIBRARY_NAME = "/repositories/current_library_name"
+    const val CURRENT_LIBRARY_NAME = "/repository/current_library_name"
 
     const val ARCHETYPE_VIEW_LANGUAGE = "/general/archetype_view_language"
 

@@ -2,13 +2,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.splashform.aom2.model.archetype.ArchetypeHrid
-import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
+import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Tests the incremental shredding of a repository by [ArchetypeRepositoryInterface.shred], on a
+ * Tests the incremental shredding of a repository by [ArchetypeLibraryInterface.shred], on a
  * temporary repository containing two versions of a CKM archetype with the same major version.
  */
 class RepositoryShredTest {
@@ -94,13 +94,13 @@ class RepositoryShredTest {
     // ---------------- Implementation ----------------
 
     /** A repository in [repoDir] with both versions of the CKM `education_record` archetype. */
-    private fun makeRepository(repoDir: File): ArchetypeRepositoryInterface {
+    private fun makeRepository(repoDir: File): ArchetypeLibraryInterface {
         File(repoDir, "_repo.json").writeText("""{ "name": "test", "description": "test", "maintainer": "test" }""")
         val srcDir = File(repoDir, "adl2").also { it -> it.mkdirs() }
         listOf(OLDER_ID, NEWER_ID).forEach { it ->
             File(CKM_SOURCE_DIR, "$it.adls").copyTo(File(srcDir, "$it.adls"))
         }
-        return ArchetypeRepositoryInterface(repoDir.path)
+        return ArchetypeLibraryInterface(repoDir.path)
     }
 
     private fun shreddedDir(repoDir: File): File =

@@ -26,8 +26,8 @@ abstract class ArchetypeLibrarySource : Iterable<ArchLibArchetype> {
     /** Modification time of the last opened file, for comparison purposes. */
     abstract val textTimestamp: Long
 
-    /** Tree representing the filesystem structure of the library. */
-    var itemTree: ArchLibArtefactTypeItem = ArchLibArtefactTypeItem(ARCHETYPE_CATEGORY)
+    /** Tree representing the filesystem structure of the library; created by [populate]. */
+    lateinit var itemTree: ArchLibArtefactTypeItem
         protected set
 
     /** List of all archetypes (including templates and template overlays) found in this directory tree, keyed by physical id. */
@@ -44,8 +44,8 @@ abstract class ArchetypeLibrarySource : Iterable<ArchLibArchetype> {
 
     fun hasArchetypeWithId(archetypeId: String): Boolean = archPhysIdIndex.containsKey(archetypeId)
 
-    protected fun resetItemTree() {
-        itemTree = ArchLibArtefactTypeItem(ARCHETYPE_CATEGORY)
+    protected fun resetItemTree(library: ArchetypeLibrary) {
+        itemTree = ArchLibArtefactTypeItem(library, ARCHETYPE_CATEGORY)
     }
 
     override fun iterator(): Iterator<ArchLibArchetype> = archPhysIdIndex.values.iterator()
@@ -54,8 +54,11 @@ abstract class ArchetypeLibrarySource : Iterable<ArchLibArchetype> {
     abstract fun isValidDirectory(path: String): Boolean
     abstract fun isValidDirectoryPart(path: String): Boolean
 
-    /** Populate the library from the shredded file area at [fullPath]. */
-    abstract fun populate()
+    /**
+     * Populate from the shredded file area at [fullPath], creating the items of [library], the
+     * library being built from this source.
+     */
+    abstract fun populate(library: ArchetypeLibrary)
 
     /** Add the archetype designated by [fullPath] to this repository. */
 //    abstract fun putArchetypeFromFile(fullPath: String)

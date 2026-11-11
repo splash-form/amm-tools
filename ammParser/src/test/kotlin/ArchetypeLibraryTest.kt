@@ -12,8 +12,8 @@ import kotlin.test.assertTrue
  * Populates an [org.splashform.archetypeLibrary.ArchetypeLibrary] from the real
  * `openEHR-CKM-ADL2` archetype repository checkout and the real `openehr-bmm` RM/profile
  * repository (both siblings of `amm-tools`, under `~/openEHR`) — exercising the full chain
- * described in Task03: `ArchetypeRepositoryInterfaces.extend` ->
- * `ArchetypeLibraryInterface.createLibrary` -> `ArchetypeLibrary.populate` ->
+ * described in Task03: `ArchetypeLibraryInterfaces.extend` ->
+ * `ArchetypeLibraryInterface.library` -> `ArchetypeLibrary.populate` ->
  * `ArchetypeFileSource.populate`/`ArchetypeLibrary.initialiseItemTree`.
  */
 class ArchetypeLibraryTest {
@@ -31,16 +31,13 @@ class ArchetypeLibraryTest {
         assertEquals("LOCATABLE", modelWithProfile?.ammProfile?.archetypeParentClass)
 
         TestRepositories.registerCkm()
-        val repositoryInterface = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.ckmRepoPath.absolutePath)
+        val repositoryInterface = ArchetypeEnv.libraries.itemAtPath(TestRepositories.ckmRepoPath.absolutePath)
         assertEquals("openEHR-CKM-mirror", repositoryInterface.key)
-        assertTrue(repositoryInterface.hasLibraries)
+        assertEquals(repositoryInterface, ArchetypeEnv.libraries.item(repositoryInterface.key))
 
-        val libraryKey = repositoryInterface.libraryInterfaces.keys.first()
-        assertEquals("openEHR-CKM", libraryKey)
-
-        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = libraryKey
-        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(false)
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
+        ArchetypeEnv.libraries.currentLibraryName = repositoryInterface.key
+        ArchetypeEnv.libraries.useCurrentLibrary(false)
+        val library = ArchetypeEnv.libraries.currentLibrary
 
         assertTrue(library.archetypeCount > 500)
         assertTrue(library.hasArchetypeWithId("openEHR-EHR-CLUSTER.exam-inspection.v0.0.1-alpha"))

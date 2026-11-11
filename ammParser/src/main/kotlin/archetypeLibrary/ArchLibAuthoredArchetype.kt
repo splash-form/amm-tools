@@ -23,9 +23,10 @@ import java.io.File
  * file-management / serialisation / editing feature groups.
  */
 open class ArchLibAuthoredArchetype(
+    library: ArchetypeLibrary,
     path: String,
     id: ArchetypeHrid
-) : ArchLibArchetype() {
+) : ArchLibArchetype(library) {
 
     init {
         require(path.isNotEmpty())

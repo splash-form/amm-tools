@@ -60,7 +60,7 @@ import java.time.Instant
  *  - `group_name`'s compilation-state suffixes (UI icon keys); [groupName] is just [artefactType].
  *  - `status` (a running text log of the last operation) — subsumed by [errors].
  */
-abstract class ArchLibArchetype : ArchLibItem() {
+abstract class ArchLibArchetype(library: ArchetypeLibrary) : ArchLibItem(library) {
 
     // -------------------------------- Identification --------------------------------
 
@@ -427,7 +427,6 @@ abstract class ArchLibArchetype : ArchLibItem() {
      */
     protected fun evaluateSuppliers() {
         require(compilationState == CompilationState.PARSED) { "Initial_state" }
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
 
         // determine the suppliers list for ongoing compilation; exclude the current archetype to
         // avoid an infinite recursion
@@ -470,8 +469,6 @@ abstract class ArchLibArchetype : ArchLibItem() {
             compilationState = CompilationState.VALIDATE_FAILED
 
         } else {
-            val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
-
             // phase 1: validate archetype stand-alone
             val phase1Ctx = AmmValidationContext(diffArch, flatParent, refModel, library, errors, artefactType, PHASE_1_CONTEXT)
             AmmPhase1Validator.validate(phase1Ctx)
@@ -508,7 +505,7 @@ abstract class ArchLibArchetype : ArchLibItem() {
         val flatParent = if (isSpecialised) requireNotNull(specialisationParent).safeFlatArchetype else null
         val phase3Ctx = AmmValidationContext(
             safeDifferentialArchetype, flatParent,
-            refModel, ArchetypeEnv.librariesGlobalIndex.currentLibrary, errors, artefactType,
+            refModel, library, errors, artefactType,
             PHASE_3_CONTEXT
         )
         AmmPhase3Validator.validate(phase3Ctx, safeFlatArchetype)
@@ -772,7 +769,6 @@ abstract class ArchLibArchetype : ArchLibItem() {
      * this archetype's id to each filler's [slotOwnersIndex].
      */
     private fun computeSlotFillersIndex(anArchetype: Archetype): Map<String, Set<String>> {
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
         val result = linkedMapOf<String, MutableSet<String>>()
         anArchetype.slotIndex.forEach { slot ->
             val slotFillerIds = library.slotFillers(slot, id)

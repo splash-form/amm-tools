@@ -22,7 +22,7 @@ import org.splashform.bmmModel.definitions.BmmSyntaxDefinitions
  * scanning the archetypes actually present rather than resolved against any BMM model/package
  * object — this grouping is a pure display/indexing label, not a structural claim about the RM.
  */
-class ArchLibPackage(rmPublisher: String, rmPackage: String) : ArchLibModelItem() {
+class ArchLibPackage(library: ArchetypeLibrary, rmPublisher: String, rmPackage: String) : ArchLibModelItem(library) {
 
     init {
         require(rmPublisher.isNotEmpty() && rmPackage.isNotEmpty())

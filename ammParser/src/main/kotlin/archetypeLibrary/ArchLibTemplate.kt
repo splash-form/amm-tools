@@ -1,6 +1,5 @@
 package org.splashform.archetypeLibrary
 
-import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.amm2Flattener.OperationalTemplateBuilder
 import org.splashform.amm2Validator.AmmPhase4Validator
 import org.splashform.amm2Validator.AmmValidationContext
@@ -39,9 +38,10 @@ import org.splashform.grammarUtils.logger.CompileStatusReporter
  *    [serialiseOptAdl2]).
  */
 class ArchLibTemplate(
+    library: ArchetypeLibrary,
     path: String,
     id: ArchetypeHrid
-) : ArchLibAuthoredArchetype(path, id) {
+) : ArchLibAuthoredArchetype(library, path, id) {
 
     override val artefactType: String
         get() = AmmDefinitions.ARTEFACT_TYPE_TEMPLATE
@@ -93,7 +93,7 @@ class ArchLibTemplate(
         require(compilationState == CompilationState.VALIDATED_CLOSURE) { "compilation_state = Cs_validated_closure" }
         val flatParent = specialisationParent?.safeFlatArchetype
         val phase4Ctx = AmmValidationContext(
-            safeDifferentialArchetype, flatParent, refModel, ArchetypeEnv.librariesGlobalIndex.currentLibrary,
+            safeDifferentialArchetype, flatParent, refModel, library,
             errors, artefactType, PHASE_4_CONTEXT
         )
         AmmPhase4Validator.validate(phase4Ctx, flatTemplate)
@@ -105,7 +105,7 @@ class ArchLibTemplate(
     /** Expand the flat template, by substitution of all references with their structures. */
     private fun templateCompiled(includeRm: Boolean): OperationalTemplate {
         val flatTpl = checkNotNull(flatArchetypeProcessed(includeRm) as? Template) { "flat archetype of template ${id.physicalId} is not a template" }
-        return OperationalTemplateBuilder.createOpt(flatTpl, includeRm, ArchetypeEnv.librariesGlobalIndex.currentLibrary)
+        return OperationalTemplateBuilder.createOpt(flatTpl, includeRm, library)
     }
 
     private var operationalTemplateCache: OperationalTemplate? = null

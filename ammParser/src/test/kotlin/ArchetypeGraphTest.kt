@@ -3,7 +3,7 @@ import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.archetypeGraph.KgLibraryView
 import org.splashform.archetypeGraph.KgSourceForm
 import org.splashform.archetypeGraph.SlotArchetypeIds
-import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
+import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -63,9 +63,9 @@ class ArchetypeGraphTest {
     fun ckmKnowledgeGraph() {
         TestRepositories.registerCkm()
         val repoPath = TestRepositories.ckmRepoPath.absolutePath
-        val summary = repository(repoPath).exportKnowledgeGraph()
+        val summary = library(repoPath).exportKnowledgeGraph()
         assertEquals(0, summary.failed)
-        val libDir = File(ArchetypeRepositoryInterface.repositoryKgDir(repoPath), CKM_LIBRARY_NAME)
+        val libDir = ArchetypeLibraryInterface.libraryKgDir(repoPath)
 
         val descriptions = readCsv(File(libDir, DESCRIPTION_FILE))
         assertEquals(listOf("node_id", "path", "data_type", "description"), descriptions.first())
@@ -102,9 +102,9 @@ class ArchetypeGraphTest {
     fun ckmAdl14CodedKnowledgeGraph() {
         TestRepositories.registerCkmAdl2()
         val repoPath = TestRepositories.ckmAdl2RepoPath.absolutePath
-        val summary = repository(repoPath).exportKnowledgeGraph()
+        val summary = library(repoPath).exportKnowledgeGraph()
         assertEquals(0, summary.failed)
-        val libDir = File(ArchetypeRepositoryInterface.repositoryKgDir(repoPath), CKM_ADL2_LIBRARY_NAME)
+        val libDir = ArchetypeLibraryInterface.libraryKgDir(repoPath)
 
         // paths have the ADL 1.4 codes of the source
         val descriptionRows = readCsv(File(libDir, DESCRIPTION_FILE)).drop(1)
@@ -115,11 +115,11 @@ class ArchetypeGraphTest {
 
     @Test
     fun splashKnowledgeGraph() {
-        TestRepositories.registerSplash()
-        val repoPath = TestRepositories.splashRepoPath.absolutePath
-        val summary = repository(repoPath).exportKnowledgeGraph(KgSourceForm.FLAT)
+        TestRepositories.registerTemplates()
+        val repoPath = TestRepositories.templateRepoPath.absolutePath
+        val summary = library(repoPath).exportKnowledgeGraph(KgSourceForm.FLAT)
         assertEquals(0, summary.failed)
-        val libDir = File(ArchetypeRepositoryInterface.repositoryKgDir(repoPath), SPLASH_TEMPLATE_LIBRARY_NAME)
+        val libDir = ArchetypeLibraryInterface.libraryKgDir(repoPath)
 
         // a template uses the archetypes its overlays specialise, not the overlays
         val relationRows = readCsv(File(libDir, RELATION_FILE)).drop(1)
@@ -137,7 +137,7 @@ class ArchetypeGraphTest {
         assertTrue(unresolved.isEmpty(), "$regex: unresolved $unresolved")
     }
 
-    private fun repository(repoPath: String): ArchetypeRepositoryInterface = ArchetypeEnv.repositoryInterfaces.item(repoPath)
+    private fun library(repoPath: String): ArchetypeLibraryInterface = ArchetypeEnv.libraries.itemAtPath(repoPath)
 
     /** Rows of the CSV (RFC 4180) [file]; quoted fields may contain delimiters, quotes and line breaks. */
     private fun readCsv(file: File): List<List<String>> {
@@ -169,18 +169,15 @@ class ArchetypeGraphTest {
         const val RELATION_FILE: String = "relation.csv"
         val IDENTIFIER_REGEX: Regex = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
-        const val CKM_LIBRARY_NAME: String = "CKM"
-        const val CKM_URI: String = "http://openEHR.org/CKM"
+        const val CKM_URI: String = "http://openEHR.org/CKM-mirror"
         const val BMM_URI: String = "http://openEHR.org/bmm"
         const val BLOOD_PRESSURE_URI: String = "$CKM_URI/openEHR-EHR-OBSERVATION.blood_pressure.v2"
         const val SYSTOLIC_VALUE_PATH: String = "/data[id2]/events[id7]/data[id4]/items[id5]/value[id1061]"
 
-        const val CKM_ADL2_LIBRARY_NAME: String = "CKM-ADL2-test"
         const val CKM_ADL2_BLOOD_PRESSURE_URI: String = "http://openEHR.org/CKM-ADL2-test/openEHR-EHR-OBSERVATION.blood_pressure.v2"
         const val ADL14_SYSTOLIC_VALUE_PATH: String = "/data[at0001]/events[at0006]/data[at0003]/items[at0004]/value[at9010]"
         val ADL2_ID_CODE_REGEX: Regex = Regex("""\[id[0-9]""")
 
-        const val SPLASH_TEMPLATE_LIBRARY_NAME: String = "adl2_template"
-        const val CLINICAL_INFO_URI: String = "http://splashform.org/adl2_template/openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1"
+        const val CLINICAL_INFO_URI: String = "http://splashform.org/SPLASH-ADL2-TPL/openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1"
     }
 }

@@ -10,13 +10,14 @@ import org.splashform.aom2.persistence.ArchetypeDtoMaterialiser
 import org.splashform.aom2.persistence.ArchetypeDtoSerialiser
 import org.splashform.aom2.serialiser.ArchetypeAdl2Serialiser
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibAuthoredArchetype
 import org.splashform.archetypeLibrary.ArchLibTemplate
-import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
+import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -94,22 +95,21 @@ class ArchetypeDtoSerialiserTest {
 
     // ---------------- Bulk ----------------
 
-    /** Every valid archetype and template in the SPLASH repository round trips, in every form. */
+    /** Every valid archetype and template in the SPLASH libraries round trips, in every form. */
     @Test
     fun allSplashArchetypesRoundTrip() {
         TestRepositories.registerSplash()
-        val repoIf = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.splashRepoPath.absolutePath)
         var count = 0
         var compileNanos = 0L
         var materialiseNanos = 0L
-        repoIf.libraryInterfaces.keys.forEach { key ->
-            ArchetypeEnv.librariesGlobalIndex.useLibrary(key, true)
+        TestRepositories.splashRepoPaths.forEach { repoPath ->
+            TestRepositories.useLibrary(repoPath, true)
             compileNanos += timed {
-                val compiler = ArchetypeEnv.archetypeLibraryCompiler
-                compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+                val compiler = ArchetypeLibraryCompiler()
+                compiler.setupBuild(ArchetypeCompilerBuildArgs(ArchetypeEnv.libraries.currentLibrary, fromScratch = true))
                 compiler.buildAll()
             }
-            ArchetypeEnv.librariesGlobalIndex.currentLibrary.doAllArchetypes { ara ->
+            ArchetypeEnv.libraries.currentLibrary.doAllArchetypes { ara ->
                 if (ara is ArchLibAuthoredArchetype && ara.isValid) {
                     listOf(AomForm.SRC, AomForm.FLAT).forEach { form ->
                         val content = ara.serialiseDto(form, AomFormat.JSON)
@@ -132,14 +132,14 @@ class ArchetypeDtoSerialiserTest {
 
     @Test
     fun repositoryExportsAsJson() {
-        TestRepositories.registerSplash()
-        val repoPath = TestRepositories.splashRepoPath.absolutePath
+        TestRepositories.registerTemplates()
+        val repoPath = TestRepositories.templateRepoPath.absolutePath
         listOf(false, true).forEach { includeRm ->
-            val summary = ArchetypeEnv.repositoryInterfaces.export(repoPath, ExportForm.FLAT, ExportSyntax.JSON, includeRm)
+            val summary = TestRepositories.libraryInterface(TestRepositories.templateRepoPath).export(ExportForm.FLAT, ExportSyntax.JSON, includeRm)
             assertEquals(0, summary.failed, summary.toString())
-            val genDir = ArchetypeRepositoryInterface.repositoryGeneratedDir(repoPath, includeRm, ExportSyntax.JSON)
-            assertEquals(if (includeRm) ArchetypeRepositoryInterface.GENERATED_JSON_FILES_WITH_RM_DIR else ArchetypeRepositoryInterface.GENERATED_JSON_FILES_DIR, genDir.name)
-            val files = genDir.walkTopDown().filter { it -> it.isFile && it.name.endsWith(".json") && !it.name.startsWith("_repo_lib") }.toList()
+            val genDir = ArchetypeLibraryInterface.libraryGeneratedDir(repoPath, includeRm, ExportSyntax.JSON)
+            assertEquals(if (includeRm) ArchetypeLibraryInterface.GENERATED_JSON_FILES_WITH_RM_DIR else ArchetypeLibraryInterface.GENERATED_JSON_FILES_DIR, genDir.name)
+            val files = genDir.walkTopDown().filter { it -> it.isFile && it.name.endsWith(".json") }.toList()
             assertEquals(summary.filesWritten, files.size)
             assertTrue(files.all { it -> it.name.endsWith(".flat.json") || it.name.endsWith(".opt.json") }, files.map { it -> it.name }.toString())
 
@@ -215,28 +215,26 @@ class ArchetypeDtoSerialiserTest {
 
     private fun useCkmLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.librariesGlobalIndex.useLibrary(CKM_LIBRARY_KEY, true)
+        ArchetypeEnv.libraries.useLibrary(CKM_LIBRARY_KEY, true)
     }
 
     private fun useTemplateLibrary() {
-        TestRepositories.registerSplash()
-        val repositoryInterface = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.splashRepoPath.absolutePath)
-        ArchetypeEnv.librariesGlobalIndex.useLibrary(repositoryInterface.libraryInterfaces.keys.first { it -> it.endsWith(TEMPLATE_LIBRARY_SUFFIX) }, true)
+        TestRepositories.registerTemplates()
+        TestRepositories.useLibrary(TestRepositories.templateRepoPath, true)
     }
 
     private fun compile(archetypeId: String): ArchLibArchetype {
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(ArchetypeEnv.libraries.currentLibrary, fromScratch = true))
         compiler.buildMatchingArtefacts(Regex.escape(archetypeId))
         compiler.finaliseBuild()
-        val ara = ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId(archetypeId)
+        val ara = ArchetypeEnv.libraries.currentLibrary.archetypeWithId(archetypeId)
         assertEquals(CompilationState.VALIDATED, ara.compilationState, ara.errors.statuses.toString())
         return ara
     }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM"
-        private const val TEMPLATE_LIBRARY_SUFFIX: String = "adl2_template"
+        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
 
         private const val PROBLEM_DIAGNOSIS_ID: String = "openEHR-EHR-EVALUATION.problem_diagnosis.v1.1.1"
         private const val CERVIX_INSPECTION_ID: String = "openEHR-EHR-CLUSTER.exam-inspection-cervix.v0.0.1-alpha"

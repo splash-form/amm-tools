@@ -1,6 +1,5 @@
 package org.splashform.archetypeReporting
 
-import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.grammarUtils.Logger
@@ -10,12 +9,15 @@ import java.io.File
 /**
  * Build-setup arguments for [ArchetypeLibraryReporter]. Converted from the Eiffel
  * `TUPLE[export_dir, syntax: STRING]`: the syntax is no longer needed, since each report has its
- * own format, and the binding terminology and language of the reports are added, as well as the
+ * own format, and the [library] to report on (the Eiffel original reports on the current library),
+ * the binding terminology and language of the reports are added, as well as the
  * [reports] to generate (if null, [ArchetypeLibraryReporter.standardReports]), and an optional
  * [archetypeIdFilter]: if set, only the archetypes whose physical ids it matches (in part) are
  * processed.
  */
 data class ArchetypeReporterBuildArgs(
+    /** Library to report on. */
+    val library: ArchetypeLibrary,
     /** Directory to write the report files to. */
     val outputDir: String,
     val bindingTerminology: BindingTerminology = BindingTerminology.SNOMED_CT,
@@ -38,8 +40,8 @@ data class ArchetypeReportSummary(
 }
 
 /**
- * Archetype reporter: generates the [reports] on the valid archetypes of the current
- * [ArchetypeLibrary], and writes each one to a file in the output directory, named from its id,
+ * Archetype reporter: generates the [reports] on the valid archetypes of an [ArchetypeLibrary], the
+ * one given at build setup ([ArchetypeReporterBuildArgs.library]), and writes each one to a file in the output directory, named from its id,
  * in its own format (CSV for tables, JSON for trees). Converted from the Eiffel
  * `ARCHETYPE_REPORTER`. The reports are the [standardReports], unless others are given in the
  * build-setup arguments (e.g. the tables of a knowledge graph, see `org.splashform.archetypeGraph`).
@@ -90,15 +92,16 @@ class ArchetypeLibraryReporter : BuildManager<ArchLibArchetype>() {
 
     override fun doSetupBuild(args: Any) {
         val reportArgs = args as ArchetypeReporterBuildArgs
+        library = reportArgs.library
         outputDir = File(reportArgs.outputDir)
         reports = reportArgs.reports ?: standardReports
         archetypeIdFilter = reportArgs.archetypeIdFilter
         summary = ArchetypeReportSummary()
         filesWritten.clear()
-        val context = ReportContext(currentLibrary, reportArgs.bindingTerminology, reportArgs.language)
+        val context = ReportContext(library, reportArgs.bindingTerminology, reportArgs.language)
         reports.forEach { it -> it.initialise(context) }
 
-        artefactCount = currentLibrary.archetypeCount
+        artefactCount = library.archetypeCount
     }
 
     override fun validSetupArgs(args: Any): Boolean {
@@ -110,7 +113,7 @@ class ArchetypeLibraryReporter : BuildManager<ArchLibArchetype>() {
     }
 
     override fun doBuildAll() {
-        currentLibrary.doAllArchetypes { ara -> processArchetype(ara) }
+        library.doAllArchetypes { ara -> processArchetype(ara) }
         reports.forEach { it -> it.finalise() }
     }
 
@@ -132,8 +135,8 @@ class ArchetypeLibraryReporter : BuildManager<ArchLibArchetype>() {
 
     // ------------ Implementation ------------
 
-    private val currentLibrary: ArchetypeLibrary
-        get() = ArchetypeEnv.librariesGlobalIndex.currentLibrary
+    /** Library being reported on, set at build setup. */
+    private lateinit var library: ArchetypeLibrary
 
     /** Run each report on [ara], if it is valid and matches [archetypeIdFilter]. */
     private fun processArchetype(ara: ArchLibArchetype) {

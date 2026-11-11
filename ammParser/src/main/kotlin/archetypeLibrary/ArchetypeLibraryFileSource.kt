@@ -13,8 +13,8 @@ import org.splashform.grammarUtils.Logger
 import java.io.File
 
 /**
- * Access to a shredded file archetype library, usually a sub-directory of a repository, which may have multiple
- * libraries..
+ * Access to a shredded file archetype library: the shredded area (`adl2-shredded/`) of a library
+ * (repository).
  *
  * Converted from the Eiffel `ARCHETYPE_FILE_SOURCE`.
  *
@@ -47,12 +47,12 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
         return File(parent).isDirectory
     }
 
-    override fun populate() {
+    override fun populate(library: ArchetypeLibrary) {
         archPhysIdIndex.clear()
-        resetItemTree()
+        resetItemTree(library)
         folderStack.clear()
         folderStack.add(itemTree) // root node in tree
-        getShreddedArchetypesInFolder(fullPath)
+        getShreddedArchetypesInFolder(library, fullPath)
     }
 
 //    override fun putArchetypeFromFile(fullPath: String) {
@@ -97,7 +97,7 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
      * directory, and add them to the index. An overlay whose id is already in the index (e.g.
      * as an overlay of another template) is an error, and is not added.
      */
-    private fun putOverlays(template: ArchLibTemplate) {
+    private fun putOverlays(library: ArchetypeLibrary, template: ArchLibTemplate) {
         template.materializer.overlayDirs().forEach { overlayDir ->
             val ovlId = ArchetypeHrid.makeFromString(File(overlayDir, ArchetypeMaterializer.ID_FILE).readText().trim())
             val existing = archPhysIdIndex[ovlId.physicalId]
@@ -110,7 +110,7 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
                         (existing as? ArchLibTemplateOverlay)?.template?.id?.physicalId ?: "Unknown owning template")}
 
                 else -> {
-                    val ovl = ArchLibTemplateOverlay(overlayDir.path, ovlId, template)
+                    val ovl = ArchLibTemplateOverlay(library, overlayDir.path, ovlId, template)
                     template.addOverlay(ovl)
                     archPhysIdIndex[ovlId.physicalId] = ovl
                 }
@@ -125,11 +125,11 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
                 .jsonObject[ARTEFACT_TYPE_KEY]?.jsonPrimitive?.content
         }.getOrNull()
 
-    private fun getShreddedArchetypesInFolder(path: String) {
+    private fun getShreddedArchetypesInFolder(library: ArchetypeLibrary, path: String) {
         val dir = File(path)
         if (!dir.exists()) return
 
-        val folderNode = ArchLibFilesysItem(path)
+        val folderNode = ArchLibFilesysItem(library, path)
         folderStack.last().putChild(folderNode)
         folderStack.add(folderNode)
 
@@ -160,9 +160,9 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
 
                                 else -> {
                                     val ara = if (readArtefactType(versionDir) == AmmDefinitions.ARTEFACT_TYPE_TEMPLATE)
-                                        ArchLibTemplate(versionDir.path, archId).also { it -> putOverlays(it) }
+                                        ArchLibTemplate(library, versionDir.path, archId).also { it -> putOverlays(library, it) }
                                     else
-                                        ArchLibAuthoredArchetype(versionDir.path, archId)
+                                        ArchLibAuthoredArchetype(library, versionDir.path, archId)
 
                                     archPhysIdIndex[archId.physicalId] = ara
                                     if (!ara.isSpecialised)
@@ -179,7 +179,7 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
         }
 
         subDirs.forEach {subDir ->
-            getShreddedArchetypesInFolder(subDir.path)
+            getShreddedArchetypesInFolder(library, subDir.path)
         }
 
         folderStack.removeAt(folderStack.size - 1)

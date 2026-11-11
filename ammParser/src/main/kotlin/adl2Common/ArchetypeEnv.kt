@@ -1,23 +1,23 @@
 package org.splashform.adl2Common
 
 import org.splashform.aom2.model.archetype.ArchetypeHrid
-import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
-import org.splashform.archetypeCompiler.ArchetypeLibraryExporter
-import org.splashform.archetypeLibrary.ArchetypeLibraryGlobalIndex
-import org.splashform.archetypeLibrary.ArchetypeLibraryInterfaces
-import org.splashform.archetypeReporting.ArchetypeLibraryReporter
-import org.splashform.archetypeRepository.ArchetypeRepositories
+import org.splashform.archetypeLibrary.ArchetypeLibraries
+import org.splashform.archetypeLibrary.ArchetypeWorkspace
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.bmmModel.modelAccess.BmmModelAccess
 
+/**
+ * Application-wide archetype environment: the default [workspace], for applications that use a
+ * single one (e.g. the archetype workbench), and access to the reference models loaded.
+ */
 object ArchetypeEnv {
-    val repositoryInterfaces: ArchetypeRepositories = ArchetypeRepositories()
-    val libraryInterfaces: ArchetypeLibraryInterfaces = ArchetypeLibraryInterfaces()
-    val librariesGlobalIndex: ArchetypeLibraryGlobalIndex = ArchetypeLibraryGlobalIndex()
 
-    val archetypeLibraryCompiler: ArchetypeLibraryCompiler by lazy { ArchetypeLibraryCompiler() }
-    val archetypeLibraryExporter: ArchetypeLibraryExporter by lazy { ArchetypeLibraryExporter() }
-    val archetypeLibraryReporter: ArchetypeLibraryReporter by lazy { ArchetypeLibraryReporter() }
+    /** The default workspace. */
+    val workspace: ArchetypeWorkspace = ArchetypeWorkspace()
+
+    /** The archetype libraries of the default [workspace], and the current one. */
+    val libraries: ArchetypeLibraries
+        get() = workspace.libraries
 
     fun hasModelForArchetypeId(id: ArchetypeHrid): Boolean =
         BmmModelAccess.bmmModels.values.any { model -> model.hasClassDefinition(id.rmClass) }

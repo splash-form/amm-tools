@@ -42,30 +42,35 @@ object AppShell {
         } else
             throw RuntimeException("Error: '$cfgFilePath' does not contain $REFERENCE_MODELS (Map<String, String>)")
 
-        // ---------- Read archetype repositories - these are usually Git repository root points -----------
+        // ---------- Read archetype libraries - each is a repository, usually a Git repository root point -----------
         if (AppConfig.hasPath(REPOSITORY_LOCATIONS)) {
             val repos = AppConfig.getStringMap(REPOSITORY_LOCATIONS)
             repos.values.forEach { path ->
-                Logger.trace{"========= READ repository at $path ========="}
-                if (ArchetypeEnv.repositoryInterfaces.validCandidateRepository(path))
-                    // This will shred the repository files.
-                    ArchetypeEnv.repositoryInterfaces.extend(path)
+                Logger.trace{"========= READ library at $path ========="}
+                if (ArchetypeEnv.libraries.validCandidateLibrary(path))
+                    // This will shred the library's legacy files.
+                    ArchetypeEnv.libraries.extend(path)
                 else
-                    Logger.warn{"No valid repository found at $path ; check ${AppConfig.cfgFilePath} has "}
+                    Logger.warn{"No valid archetype library found at $path, or a library with the same key is already loaded; check ${AppConfig.cfgFilePath}"}
             }
         } else
             throw RuntimeException("Error: '$cfgFilePath' does not contain $REPOSITORY_LOCATIONS (Map<String, String>)")
 
-        // ---------- Repository and library interfaces should be set up by here ----------
-        if (AppConfig.hasPath(CURRENT_LIBRARY_NAME) &&
-                !ArchetypeEnv.libraryInterfaces.has(AppConfig.getString(CURRENT_LIBRARY_NAME)))
-            AppConfig.forgetPath(CURRENT_LIBRARY_NAME)
+        // ---------- Library interfaces should be set up by here ----------
+        val libraries = ArchetypeEnv.libraries
+        if (AppConfig.hasPath(CURRENT_LIBRARY_NAME)) {
+            val currentLibraryName = AppConfig.getString(CURRENT_LIBRARY_NAME)
+            if (libraries.has(currentLibraryName))
+                libraries.currentLibraryName = currentLibraryName
+            else
+                AppConfig.forgetPath(CURRENT_LIBRARY_NAME)
+        }
 
-        // Build the full hierarchy (file-system and semantic trees) of every discovered library
-        if (!ArchetypeEnv.libraryInterfaces.isEmpty) {
-            if (!ArchetypeEnv.librariesGlobalIndex.hasCurrentLibrary)
-                ArchetypeEnv.librariesGlobalIndex.currentLibraryName = ArchetypeEnv.libraryInterfaces.keys.first()
-            ArchetypeEnv.librariesGlobalIndex.populateAll()
+        // Build the full hierarchy (file-system and semantic trees) of every library
+        if (!libraries.isEmpty) {
+            if (!libraries.hasCurrentLibrary)
+                libraries.currentLibraryName = libraries.keys.first()
+            libraries.populateAll()
         }
 
         // TODO: initialise terminology

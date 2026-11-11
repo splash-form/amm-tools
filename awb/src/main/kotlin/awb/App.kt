@@ -10,12 +10,13 @@ import kotlinx.cli.ArgType
 import kotlinx.cli.default
 import kotlinx.cli.required
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeLibrary.ArchLibItem
+import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.archetypeGraph.KgSourceForm
 import org.splashform.archetypeLibrary.IdCoding
-import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.logger.CompilerOptions
@@ -113,58 +114,58 @@ fun main(args: Array<String>) {
     val compile = AwbAppSettings.compile
     if (compile != null) {
         compileLibraries(compile)
-        generateRepositoryOutputs()
+        generateLibraryOutputs()
     }
 }
 
 /**
  * An export generated after the compile, in [form] and [syntax], to the directory [dirName] under
- * the repository root, without RM multiplicities. If [adl2CodingOnly], it always has ADL 2 coding;
- * otherwise each library's own coding, unless ADL 2 coding is forced ([AwbAppSettings.adl2Coding]).
+ * the library root, without RM multiplicities. If [adl2CodingOnly], it always has ADL 2 coding;
+ * otherwise the library's own coding, unless ADL 2 coding is forced ([AwbAppSettings.adl2Coding]).
  */
-private data class RepositoryExport(
+private data class LibraryExport(
     val form: ExportForm,
     val syntax: ExportSyntax,
     val dirName: String,
     val adl2CodingOnly: Boolean = false
 )
 
-private val REPOSITORY_EXPORTS: List<RepositoryExport> = listOf(
+private val LIBRARY_EXPORTS: List<LibraryExport> = listOf(
     // differential ADL2 (.adls), for round-trip checks
-    RepositoryExport(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, ArchetypeRepositoryInterface.GENERATED_DIFF_FILES_DIR),
+    LibraryExport(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, ArchetypeLibraryInterface.GENERATED_DIFF_FILES_DIR),
     // differential JSON, e.g. for use as a persistent tool cache, which must match the compiler's
     // (ADL 2-coded) archetypes
-    RepositoryExport(ExportForm.DIFFERENTIAL, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_DIFF_JSON_FILES_DIR, adl2CodingOnly = true),
+    LibraryExport(ExportForm.DIFFERENTIAL, ExportSyntax.JSON, ArchetypeLibraryInterface.GENERATED_DIFF_JSON_FILES_DIR, adl2CodingOnly = true),
     // flat JSON, for use in operational systems
-    RepositoryExport(ExportForm.FLAT, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_FLAT_JSON_FILES_DIR),
+    LibraryExport(ExportForm.FLAT, ExportSyntax.JSON, ArchetypeLibraryInterface.GENERATED_FLAT_JSON_FILES_DIR),
     // operational templates only, in both syntaxes
-    RepositoryExport(ExportForm.OPTS_ONLY, ExportSyntax.ADL2, ArchetypeRepositoryInterface.GENERATED_OPT_FILES_DIR),
-    RepositoryExport(ExportForm.OPTS_ONLY, ExportSyntax.JSON, ArchetypeRepositoryInterface.GENERATED_OPT_JSON_FILES_DIR)
+    LibraryExport(ExportForm.OPTS_ONLY, ExportSyntax.ADL2, ArchetypeLibraryInterface.GENERATED_OPT_FILES_DIR),
+    LibraryExport(ExportForm.OPTS_ONLY, ExportSyntax.JSON, ArchetypeLibraryInterface.GENERATED_OPT_JSON_FILES_DIR)
 )
 
 /**
- * For each repository, after the compile: run the [REPOSITORY_EXPORTS], then generate all the
+ * For each library, after the compile: run the [LIBRARY_EXPORTS], then generate all the
  * reports and statistics into `reports/`, then the knowledge graph into `kg/`, from the form set
  * by [AppConfig.KG_FORM]. Each export and report step only compiles archetypes not already
  * compiled.
  */
-private fun generateRepositoryOutputs() {
+private fun generateLibraryOutputs() {
     val adl2Coding = AwbAppSettings.adl2Coding || AppConfig.getBooleanOrDefault(AppConfig.EXPORT_ADL2_CODING, false)
     val kgForm = kgSourceForm()
-    ArchetypeEnv.repositoryInterfaces.forEach { repo ->
-        println("\n\n================== repository ${repo.rootPath} =================\n")
-        REPOSITORY_EXPORTS.forEach { (form, syntax, dirName, adl2CodingOnly) ->
+    ArchetypeEnv.libraries.forEach { library ->
+        println("\n\n================== library ${library.key} (${library.rootPath}) =================\n")
+        LIBRARY_EXPORTS.forEach { (form, syntax, dirName, adl2CodingOnly) ->
             val idCoding = if (adl2Coding || adl2CodingOnly) IdCoding.ADL2 else null
-            val summary = repo.export(form, syntax, includeRm = false, outputDirName = dirName, idCoding = idCoding)
+            val summary = library.export(form, syntax, includeRm = false, outputDirName = dirName, idCoding = idCoding)
             println("  export %-12s %-4s -> %-14s files: %5d  invalid skipped: %5d  failed: %5d".format(
                 form, syntax, dirName, summary.filesWritten, summary.invalidSkipped, summary.failed))
         }
-        val reportSummary = repo.report()
+        val reportSummary = library.report()
         println("  reports -> %-29s files: %5d  archetypes: %5d  failed: %5d".format(
-            ArchetypeRepositoryInterface.REPORTS_DIR, reportSummary.filesWritten, reportSummary.archetypesProcessed, reportSummary.failed))
-        val kgSummary = repo.exportKnowledgeGraph(kgForm)
+            ArchetypeLibraryInterface.REPORTS_DIR, reportSummary.filesWritten, reportSummary.archetypesProcessed, reportSummary.failed))
+        val kgSummary = library.exportKnowledgeGraph(kgForm)
         println("  knowledge graph (%-12s) -> %-11s files: %5d  archetypes: %5d  failed: %5d".format(
-            kgForm, ArchetypeRepositoryInterface.KG_DIR, kgSummary.filesWritten, kgSummary.archetypesProcessed, kgSummary.failed))
+            kgForm, ArchetypeLibraryInterface.KG_DIR, kgSummary.filesWritten, kgSummary.archetypesProcessed, kgSummary.failed))
     }
 }
 
@@ -182,18 +183,18 @@ private fun kgSourceForm(): KgSourceForm {
  * lineages and suppliers). Each archetype's errors are logged as it is compiled.
  */
 private fun compileLibraries(archetypeIdPattern: String) {
-    val compiler = ArchetypeEnv.archetypeLibraryCompiler
+    val compiler = ArchetypeLibraryCompiler()
     compiler.setConsoleUpdateAgent { msg -> Logger.debug { msg } }
 
-    ArchetypeEnv.librariesGlobalIndex.libraries.keys.toList().forEach { key ->
+    ArchetypeEnv.libraries.keys.forEach { key ->
         // useLibrary(key, true) replaces the library object in the index, so get it only afterwards
-        ArchetypeEnv.librariesGlobalIndex.useLibrary(key, false)
-        val lib = ArchetypeEnv.librariesGlobalIndex.currentLibrary
+        ArchetypeEnv.libraries.useLibrary(key, false)
+        val lib = ArchetypeEnv.libraries.currentLibrary
 
         println("\n\n================== library $key =================\n")
         lib.doAllSemantic(::printItem)
 
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(lib, fromScratch = true))
         if (archetypeIdPattern.equals(AwbAppSettings.COMPILE_ALL, ignoreCase = true))
             compiler.buildAll()
         else {
@@ -207,7 +208,7 @@ private fun compileLibraries(archetypeIdPattern: String) {
             stateCounts.merge(ara.compilationState.displayName, 1, Int::plus)
         }
 
-        println("\n---------- compilation summary: $lib ----------")
+        println("\n---------- compilation summary: $key ----------")
         stateCounts.forEach { (state, count) -> println("  %-22s %5d".format(state, count)) }
     }
 }

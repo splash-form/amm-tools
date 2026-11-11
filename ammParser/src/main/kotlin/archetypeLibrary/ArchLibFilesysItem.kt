@@ -11,7 +11,7 @@ import java.io.File
  * original's separate `make_root` creation routine) — the two Eiffel creation routines collapse
  * to one Kotlin constructor since they're disambiguated by the presence of the argument.
  */
-class ArchLibFilesysItem(dirPath: String? = null) : ArchLibModelItem() {
+class ArchLibFilesysItem(library: ArchetypeLibrary, dirPath: String? = null) : ArchLibModelItem(library) {
 
     init {
         groupName = "file_folder"

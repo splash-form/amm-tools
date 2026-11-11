@@ -2,6 +2,7 @@ import org.splashform.adl2Common.ArchetypeEnv
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.grammarUtils.LogLevel
@@ -19,8 +20,8 @@ class MandatoryTextsTest {
     @BeforeEach
     fun loadLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = CKM_LIBRARY_KEY
-        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
+        ArchetypeEnv.libraries.currentLibraryName = CKM_LIBRARY_KEY
+        ArchetypeEnv.libraries.useCurrentLibrary(true)
     }
 
     @Test
@@ -42,11 +43,11 @@ class MandatoryTextsTest {
     }
 
     private fun compile(archetypeId: String): ArchLibArchetype {
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(ArchetypeEnv.libraries.currentLibrary, fromScratch = true))
         compiler.buildMatchingArtefacts(Regex.escape(archetypeId))
         compiler.finaliseBuild()
-        return ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId(archetypeId)
+        return ArchetypeEnv.libraries.currentLibrary.archetypeWithId(archetypeId)
     }
 
     /** Messages of [ara]'s errors (or warnings, if [isWarning]) that have [code]. */
@@ -56,7 +57,7 @@ class MandatoryTextsTest {
             .map { it -> it.message }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM"
+        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
 
         private const val DRAFT_ARCHETYPE_ID: String = "openEHR-EHR-CLUSTER.country_visited.v0.0.1-alpha"
         private const val RELEASED_ARCHETYPE_ID: String = "openEHR-EHR-OBSERVATION.capillary_refill.v1.0.0"

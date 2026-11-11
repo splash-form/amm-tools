@@ -4,7 +4,7 @@ package org.splashform.archetypeLibrary
  * [ArchLibItem] with plain stored (rather than computed) [groupName]/[qualifiedName]/[name],
  * and a [parent] narrowed to this same type. Converted from the Eiffel `ARCH_LIB_MODEL_ITEM`.
  */
-abstract class ArchLibModelItem : ArchLibItem() {
+abstract class ArchLibModelItem(library: ArchetypeLibrary) : ArchLibItem(library) {
 
     final override var groupName: String = ""
         protected set

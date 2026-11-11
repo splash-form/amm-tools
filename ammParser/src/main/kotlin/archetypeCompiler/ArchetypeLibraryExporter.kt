@@ -1,7 +1,6 @@
 package org.splashform.archetypeCompiler
 
 import org.splashform.adl14Coding.Adl14CodeRestorer
-import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.persistence.AomForm
 import org.splashform.aom2.persistence.AomFormat
@@ -38,7 +37,8 @@ enum class ExportForm {
  * Build-setup arguments for [ArchetypeLibraryExporter]. Converted from Eiffel's
  * `TUPLE[export_dir, syntax: STRING; export_flat, export_with_rm, opts_only: BOOLEAN]`, with
  * the syntax as an [ExportSyntax], `export_flat` and `opts_only` replaced by [form], and the
- * addition of [sourceRootDir].
+ * addition of the [library] to export (the Eiffel original exports the current library) and of
+ * [sourceRootDir].
  *
  * [sourceRootDir] is the root of the shredded form the library was read from (the repository's
  * `adl2-shredded` directory): each archetype is written under [exportDir] in the directory that
@@ -49,6 +49,7 @@ enum class ExportForm {
  * source are restored in the output (see [Adl14CodeRestorer]).
  */
 data class ArchetypeExporterBuildArgs(
+    val library: ArchetypeLibrary,
     val exportDir: String,
     val sourceRootDir: String,
     val syntax: ExportSyntax,
@@ -57,22 +58,28 @@ data class ArchetypeExporterBuildArgs(
     val restoreAdl14Codes: Boolean = false
 )
 
-/** Counts of the outcomes of an export run. */
+/** Counts of the outcomes of an export run, and the ADL 1.4 code restoration done, if any. */
 data class ArchetypeExportSummary(
     /** Number of files written. */
     val filesWritten: Int = 0,
     /** Number of archetypes not exported because they are not valid. */
     val invalidSkipped: Int = 0,
     /** Number of archetypes whose serialisation or writing failed. */
-    val failed: Int = 0
+    val failed: Int = 0,
+    /** True if the ADL 1.4 codes were restored in the output (see [Adl14CodeRestorer]). */
+    val adl14CodesRestored: Boolean = false,
+    /** ADL 2 codes that couldn't be restored, keyed by archetype id (see [Adl14CodeRestorer.unrestoredCodes]). */
+    val unrestoredCodes: Map<String, Set<String>> = emptyMap()
 ) {
     operator fun plus(other: ArchetypeExportSummary): ArchetypeExportSummary =
-        ArchetypeExportSummary(filesWritten + other.filesWritten, invalidSkipped + other.invalidSkipped, failed + other.failed)
+        ArchetypeExportSummary(filesWritten + other.filesWritten, invalidSkipped + other.invalidSkipped, failed + other.failed,
+            adl14CodesRestored || other.adl14CodesRestored, unrestoredCodes + other.unrestoredCodes)
 }
 
 /**
- * Archetype exporter. This object knows how to export a system of archetypes found in the
- * current [ArchetypeLibrary]. Converted from the Eiffel `ARCHETYPE_EXPORTER`.
+ * Archetype exporter. This object knows how to export a system of archetypes found in an
+ * [ArchetypeLibrary], the one given at build setup ([ArchetypeExporterBuildArgs.library]).
+ * Converted from the Eiffel `ARCHETYPE_EXPORTER`.
  *
  * Only valid archetypes and templates are exported; template overlays are not exported on their
  * own, since a template's differential form includes its overlays, and its flat and operational
@@ -89,8 +96,11 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     /** Export directory. */
     private var outputDir: File = File("")
 
-    /** Root of the shredded form the current library was read from. */
+    /** Root of the shredded form the library was read from. */
     private var sourceRootDir: File = File("")
+
+    /** Library being exported, set at build setup. */
+    private lateinit var library: ArchetypeLibrary
 
     /** Syntax to export in. */
     private var syntax: ExportSyntax = ExportSyntax.ADL2
@@ -119,15 +129,16 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
 
     override fun doSetupBuild(args: Any) {
         val exportArgs = args as ArchetypeExporterBuildArgs
+        library = exportArgs.library
         outputDir = File(exportArgs.exportDir)
         sourceRootDir = File(exportArgs.sourceRootDir)
         syntax = exportArgs.syntax
         form = exportArgs.form
         exportWithRm = exportArgs.exportWithRm
-        adl14CodeRestorer = if (exportArgs.restoreAdl14Codes) Adl14CodeRestorer(currentLibrary) else null
+        adl14CodeRestorer = if (exportArgs.restoreAdl14Codes) Adl14CodeRestorer(library) else null
         summary = ArchetypeExportSummary()
 
-        artefactCount = currentLibrary.archetypeCount
+        artefactCount = library.archetypeCount
     }
 
     override fun validSetupArgs(args: Any): Boolean {
@@ -139,7 +150,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     }
 
     override fun doBuildAll() {
-        currentLibrary.doAllArchetypes { ara -> processArchetype(ara) }
+        library.doAllArchetypes { ara -> processArchetype(ara) }
     }
 
     override fun consoleStartProgressMessage(): String = "Exporting archetypes as $syntax ($form) to $outputDir"
@@ -149,9 +160,6 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     override fun consoleInterruptedMessage(): String = "Archetype export interrupted"
 
     // ------------ Implementation ------------
-
-    private val currentLibrary: ArchetypeLibrary
-        get() = ArchetypeEnv.librariesGlobalIndex.currentLibrary
 
     /** Generate serialised output under [outputDir] from [ara]. */
     private fun processArchetype(ara: ArchLibArchetype) {

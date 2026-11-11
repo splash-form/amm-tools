@@ -7,47 +7,46 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * Metadata describing a physical archetype library — the root point for a hierarchical structure
- * (file system or similar) in which archetypes can be found. Converted from the Eiffel
- * `ARCHETYPE_LIBRARY_DEFINITION`.
+ * Metadata describing an archetype library, i.e. a repository: a contiguous hierarchical
+ * structure (file system or similar, usually a Git clone) in which archetypes can be found.
+ * Converted from the Eiffel `ARCHETYPE_REPOSITORY_DEFINITION` and `ARCHETYPE_LIBRARY_DEFINITION`,
+ * merged since a repository now holds exactly one library (Task012).
  *
  * Persisted as JSON, not ODIN — ODIN is being retired for everything other than archetype files
- * themselves (per Task03). Typical file content (`_repo_lib.idx`):
+ * themselves (per Task03), in the `_repo.json` file at the root of the repository
+ * ([ArchetypeLibraryInterface.DEFINITION_FILE_NAME]). Typical file content:
  * ```
  * {
- *     "name": "openEHR ADL reference",
- *     "shortName": "ADLref",
- *     "description": "openEHR ADL 1.5 regression test archetypes",
+ *     "name": "CKM-ADL2-test",
+ *     "description": "openEHR.org Clinical Knowledge Manager (CKM) automated mirror",
  *     "maintainer": "openEHR",
  *     "maintainer_uri": "http://openEHR.org",
- *     "idCoding": "adl14"
+ *     "id_coding": "adl14"
  * }
  * ```
  *
- * [idCoding] is the coding of the library's source archetypes (see [IdCoding]); if absent, ADL 2.
+ * [idCoding] (`id_coding`) is the coding of the library's source archetypes (see [IdCoding]); if absent, ADL 2.
  *
- * The Eiffel original's `make_template` (placeholder-valued constructor for a "new repository"
- * editing dialog) and `make_dt` (DT-building constructor) are not converted — both GUI/DT
- * concerns outside this toolchain's scope.
+ * The Eiffel originals' `make_template` (placeholder-valued constructor for a "new repository"
+ * editing dialog) and `make_dt` (DT-building constructor), and the library's `remote`, are not
+ * converted — GUI/DT and version-control concerns outside this toolchain's scope.
  */
 @Serializable
 data class ArchetypeLibraryDefinition(
     val name: String = "",
-    val shortName: String = "",
     val description: String = "",
     val maintainer: String = "",
     @SerialName("maintainer_uri") val maintainerUri: String = "",
-    val remote: ArchetypeLibraryRemote? = null,
-    val idCoding: IdCoding = IdCoding.ADL2
+    @SerialName("id_coding") val idCoding: IdCoding = IdCoding.ADL2
 ) {
-    /** Key made from "maintainer-short_name", with spaces in [shortName] replaced by underscores. */
+    /** Key made from "maintainer-name", with spaces in [name] replaced by underscores. */
     val key: String
-        get() = "$maintainer$KEY_SEPARATOR${shortName.replace(" ", "_")}"
+        get() = "$maintainer$KEY_SEPARATOR${name.replace(" ", "_")}"
 
     companion object {
         private const val KEY_SEPARATOR: String = "-"
 
-        // an unknown idCoding value is read as the default
+        // unknown fields are ignored, and an unknown id_coding value is read as the default
         private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
         fun readFrom(file: File): ArchetypeLibraryDefinition = json.decodeFromString(file.readText())

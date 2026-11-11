@@ -4,7 +4,7 @@ package org.splashform.archetypeLibrary
  * Descriptor of domain under which packages are defined. The top-level packages
  * provide the name space for archetypes, i.e. the 'EHR' in openEHR-EHR-CLUSTER.
  */
-class ArchLibDomain(domain: String) : ArchLibModelItem() {
+class ArchLibDomain(library: ArchetypeLibrary, domain: String) : ArchLibModelItem(library) {
 
     init {
         name = domain

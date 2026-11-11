@@ -14,6 +14,7 @@ import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.serialiser.Cadl2SyntaxSerialiser
 import org.splashform.aom2.visitor.CObjectVisitorIterator
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibTemplate
@@ -49,8 +50,8 @@ class ArchetypeSerialiserTest {
     fun templateAndOverlayDefinitionsSerialiseToOriginalCdl() {
         useTemplateLibrary()
         val template = assertIs<ArchLibTemplate>(compile(CLINICAL_INFO_ID))
-        assertDefinitionMatchesOriginal(template, TestRepositories.splashRepoPath)
-        template.overlays.forEach { overlay -> assertDefinitionMatchesOriginal(overlay, TestRepositories.splashRepoPath) }
+        assertDefinitionMatchesOriginal(template, TestRepositories.templateRepoPath)
+        template.overlays.forEach { overlay -> assertDefinitionMatchesOriginal(overlay, TestRepositories.templateRepoPath) }
     }
 
     // ---------------- Whole archetypes ----------------
@@ -69,7 +70,7 @@ class ArchetypeSerialiserTest {
         useTemplateLibrary()
         val adl = compile(CLINICAL_INFO_ID).serialiseDifferentialAdl2()
         assertEquals(8, Regex("^template_overlay$", RegexOption.MULTILINE).findAll(adl).count())
-        assertShreddedDirsEqual(originalShreddedDir(TestRepositories.splashRepoPath, CLINICAL_INFO_ID), reshred(adl, CLINICAL_INFO_ID))
+        assertShreddedDirsEqual(originalShreddedDir(TestRepositories.templateRepoPath, CLINICAL_INFO_ID), reshred(adl, CLINICAL_INFO_ID))
     }
 
     /** The flat form of a specialised archetype, shredded and materialised again, has the same definition. */
@@ -158,21 +159,20 @@ class ArchetypeSerialiserTest {
 
     private fun useCkmLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.librariesGlobalIndex.useLibrary(CKM_LIBRARY_KEY, true)
+        ArchetypeEnv.libraries.useLibrary(CKM_LIBRARY_KEY, true)
     }
 
     private fun useTemplateLibrary() {
-        TestRepositories.registerSplash()
-        val repositoryInterface = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.splashRepoPath.absolutePath)
-        ArchetypeEnv.librariesGlobalIndex.useLibrary(repositoryInterface.libraryInterfaces.keys.first { it -> it.endsWith(TEMPLATE_LIBRARY_SUFFIX) }, true)
+        TestRepositories.registerTemplates()
+        TestRepositories.useLibrary(TestRepositories.templateRepoPath, true)
     }
 
     private fun compile(archetypeId: String): ArchLibArchetype {
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(ArchetypeEnv.libraries.currentLibrary, fromScratch = true))
         compiler.buildMatchingArtefacts(Regex.escape(archetypeId))
         compiler.finaliseBuild()
-        val ara = ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId(archetypeId)
+        val ara = ArchetypeEnv.libraries.currentLibrary.archetypeWithId(archetypeId)
         assertEquals(CompilationState.VALIDATED, ara.compilationState, ara.errors.statuses.toString())
         return ara
     }
@@ -269,8 +269,7 @@ class ArchetypeSerialiserTest {
     }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM"
-        private const val TEMPLATE_LIBRARY_SUFFIX: String = "adl2_template"
+        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
         private const val DEFINITION_FILE: String = "model/definition.cdl"
         private const val DESCRIPTION_DETAILS_DIR: String = "description/details/"
 

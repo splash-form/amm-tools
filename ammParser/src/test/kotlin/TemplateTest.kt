@@ -14,6 +14,7 @@ import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CIterator
 import org.splashform.aom2.model.constraint.CObject
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
@@ -34,10 +35,8 @@ class TemplateTest {
 
     @BeforeEach
     fun loadLibrary() {
-        TestRepositories.registerSplash()
-        val repositoryInterface = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.splashRepoPath.absolutePath)
-        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = repositoryInterface.libraryInterfaces.keys.first { it -> it.endsWith(TEMPLATE_LIBRARY_SUFFIX) }
-        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
+        TestRepositories.registerTemplates()
+        TestRepositories.useLibrary(TestRepositories.templateRepoPath, true)
     }
 
     // ---------------- Shredding ----------------
@@ -65,7 +64,7 @@ class TemplateTest {
 
     @Test
     fun overlaysAreRegisteredInLibrary() {
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
+        val library = ArchetypeEnv.libraries.currentLibrary
         val template = assertIs<ArchLibTemplate>(library.archetypeWithId(CLINICAL_INFO_ID))
         assertEquals(CLINICAL_INFO_OVERLAY_IDS, template.overlays.map { it -> it.id.physicalId })
 
@@ -112,7 +111,7 @@ class TemplateTest {
 
         // an overlay constraint (ELEMENT[id11] occurrences matches {0} in t_clinical_info_ds_sf-1, which
         // removes the node in the flat overlay) is in the OPT
-        val adverse = ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId("openEHR-EHR-EVALUATION.adverse.v1.0.0").safeFlatArchetype
+        val adverse = ArchetypeEnv.libraries.currentLibrary.archetypeWithId("openEHR-EHR-EVALUATION.adverse.v1.0.0").safeFlatArchetype
         assertTrue(adverse.hasPath("/data[id3]/items[id11]"))
         assertTrue(opt.hasPath("/content[id0.2]/data[id3]"))
         assertFalse(opt.hasPath("/content[id0.2]/data[id3]/items[id11]"))
@@ -147,11 +146,11 @@ class TemplateTest {
     // ---------------- Implementation ----------------
 
     private fun compileTemplate(templateId: String): ArchLibTemplate {
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(ArchetypeEnv.libraries.currentLibrary, fromScratch = true))
         compiler.buildMatchingArtefacts(Regex.escape(templateId))
         compiler.finaliseBuild()
-        val template = assertIs<ArchLibTemplate>(ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId(templateId))
+        val template = assertIs<ArchLibTemplate>(ArchetypeEnv.libraries.currentLibrary.archetypeWithId(templateId))
         assertEquals(CompilationState.VALIDATED, template.compilationState, template.errors.statuses.toString())
         return template
     }
@@ -164,7 +163,7 @@ class TemplateTest {
     }
 
     private fun shreddedVersionDir(archetypeId: String): File =
-        TestRepositories.shreddedDir(TestRepositories.splashRepoPath).walkTopDown()
+        TestRepositories.shreddedDir(TestRepositories.templateRepoPath).walkTopDown()
             .first { it -> it.isFile && it.name == "id" && it.readText().trim() == archetypeId }
             .parentFile
 
@@ -172,7 +171,6 @@ class TemplateTest {
         MATERIALIZER_JSON.parseToJsonElement(File(versionDir, "metadata.json").readText()).jsonObject["artefact_type"]?.jsonPrimitive?.content
 
     companion object {
-        private const val TEMPLATE_LIBRARY_SUFFIX: String = "adl2_template"
 
         private const val CLINICAL_INFO_ID: String = "openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1.0.0"
         private const val PATIENT_EVENT_INFO_ID: String = "openEHR-EHR-SECTION.t_patient_event_info_ds_sf.v1.0.0"

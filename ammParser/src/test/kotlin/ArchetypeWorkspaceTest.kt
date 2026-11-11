@@ -1,0 +1,63 @@
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
+import org.splashform.archetypeCompiler.CompilationState
+import org.splashform.archetypeLibrary.ArchetypeWorkspace
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
+
+/** Independence of workspaces: the same repository read in two workspaces gives two independent libraries. */
+class ArchetypeWorkspaceTest {
+
+    @BeforeEach
+    fun registerTemplates() {
+        // shreds the repository, if not already done
+        TestRepositories.registerTemplates()
+    }
+
+    @Test
+    fun workspacesHaveIndependentLibraries() {
+        val (first, second) = List(2) { _ -> workspaceWithTemplates() }
+        val firstLibrary = first.libraries.library(first.libraries.keys.single())
+        val secondLibrary = second.libraries.library(second.libraries.keys.single())
+
+        assertNotSame(firstLibrary, secondLibrary)
+        val firstAra = firstLibrary.archetypeWithId(TEMPLATE_ID)
+        val secondAra = secondLibrary.archetypeWithId(TEMPLATE_ID)
+        assertNotSame(firstAra, secondAra)
+        assertSame(firstLibrary, firstAra.library)
+        assertSame(secondLibrary, secondAra.library)
+    }
+
+    @Test
+    fun librariesOfWorkspacesCompileConcurrently() {
+        val libraries = List(2) { _ -> workspaceWithTemplates() }.map { it -> it.libraries.single().library }
+        val executor = Executors.newFixedThreadPool(libraries.size)
+        try {
+            executor.invokeAll(libraries.map { library ->
+                Callable {
+                    val compiler = ArchetypeLibraryCompiler()
+                    compiler.setupBuild(ArchetypeCompilerBuildArgs(library, fromScratch = true))
+                    compiler.buildAll()
+                }
+            }).forEach { it -> it.get() }
+        } finally {
+            executor.shutdown()
+        }
+        libraries.forEach { library ->
+            val ara = library.archetypeWithId(TEMPLATE_ID)
+            assertEquals(CompilationState.VALIDATED, ara.compilationState, "${ara.id.physicalId} not validated")
+        }
+    }
+
+    private fun workspaceWithTemplates(): ArchetypeWorkspace =
+        ArchetypeWorkspace().also { it -> it.libraries.extend(TestRepositories.templateRepoPath.absolutePath) }
+
+    companion object {
+        private const val TEMPLATE_ID: String = "openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1.0.0"
+    }
+}

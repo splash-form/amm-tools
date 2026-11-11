@@ -3,29 +3,28 @@ import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.archetypeCompiler.ArchetypeExportSummary
 import org.splashform.archetypeCompiler.ExportForm
+import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
-import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Export of a whole repository (the SPLASH regression archetypes, which include templates) via
- * [org.splashform.archetypeLibrary.ArchetypeRepositories.export], to the repository's
- * `adl2-gen` / `adl2-gen+rm` directories.
+ * Export of a whole library (the SPLASH demonstration templates, and the archetypes they use) via
+ * [ArchetypeLibraryInterface.export], to the library's `adl2-gen` / `adl2-gen+rm` directories.
  */
 class RepositoryExportTest {
 
-    private val repoPath: File = TestRepositories.splashRepoPath
+    private val repoPath: File = TestRepositories.templateRepoPath
 
-    private val adl2Dir: File = ArchetypeRepositoryInterface.repositoryLegacyDir(repoPath.absolutePath)
+    private val adl2Dir: File = ArchetypeLibraryInterface.libraryLegacyDir(repoPath.absolutePath)
 
     @Test
     fun optsOnlyThenFlatExportMirrorsAdl2Structure() {
-        TestRepositories.registerSplash()
-        val genDir = ArchetypeRepositoryInterface.repositoryGeneratedDir(repoPath.absolutePath, false)
+        TestRepositories.registerTemplates()
+        val genDir = ArchetypeLibraryInterface.libraryGeneratedDir(repoPath.absolutePath, false)
 
         // a file left over from an earlier export must not survive
         val staleFile = File(genDir, "stale/old-name.v1.0.0.adl")
@@ -49,7 +48,6 @@ class RepositoryExportTest {
         assertTrue(files.count { it -> it.name.endsWith(AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT) } > validTemplateCount())
 
         assertMirrorsAdl2(genDir, files)
-        assertNoLibraryFiles(genDir)
 
         // the template is in the directory corresponding to its source file, under its id-based name
         val templateDir = File(genDir, TEMPLATE_SOURCE_DIR)
@@ -66,15 +64,14 @@ class RepositoryExportTest {
 
     @Test
     fun flatExportWithRmGoesToSeparateDirectory() {
-        TestRepositories.registerSplash()
-        val genRmDir = ArchetypeRepositoryInterface.repositoryGeneratedDir(repoPath.absolutePath, true)
-        assertEquals(ArchetypeRepositoryInterface.GENERATED_FILES_WITH_RM_DIR, genRmDir.name)
+        TestRepositories.registerTemplates()
+        val genRmDir = ArchetypeLibraryInterface.libraryGeneratedDir(repoPath.absolutePath, true)
+        assertEquals(ArchetypeLibraryInterface.GENERATED_FILES_WITH_RM_DIR, genRmDir.name)
 
         val summary = export(ExportForm.FLAT, true)
         val files = generatedFiles(genRmDir)
         assertEquals(summary.filesWritten, files.size)
         assertMirrorsAdl2(genRmDir, files)
-        assertNoLibraryFiles(genRmDir)
 
         // RM multiplicities are included: there are more existence constraints than in the source
         val optRm = File(File(genRmDir, TEMPLATE_SOURCE_DIR), CLINICAL_INFO_ID + AmmDefinitions.FILE_EXTENSION_OPERATIONAL_TEMPLATE).readText()
@@ -85,7 +82,7 @@ class RepositoryExportTest {
     // ---------------- Implementation ----------------
 
     private fun export(form: ExportForm, includeRm: Boolean): ArchetypeExportSummary {
-        val summary = ArchetypeEnv.repositoryInterfaces.export(repoPath.absolutePath, form, includeRm = includeRm)
+        val summary = TestRepositories.libraryInterface(repoPath).export(form, ExportSyntax.ADL2, includeRm)
         assertEquals(0, summary.failed, "export failures: $summary")
         assertTrue(summary.filesWritten > 0)
         return summary
@@ -105,28 +102,19 @@ class RepositoryExportTest {
         }
     }
 
-    /** No library definition files (`_repo_lib.*`) are copied into [genDir]: they are only used in the shredded area. */
-    private fun assertNoLibraryFiles(genDir: File) {
-        val libFiles = genDir.walkTopDown().filter { it -> it.isFile && it.nameWithoutExtension == ArchetypeLibraryInterface.LIB_FILE_BASE_NAME }.toList()
-        assertTrue(libFiles.isEmpty(), "library files copied: $libFiles")
-    }
-
-    /** Number of valid templates in all libraries of the repository. */
+    /** Number of valid templates in the library. */
     private fun validTemplateCount(): Int {
-        val repoIf = ArchetypeEnv.repositoryInterfaces.item(repoPath.absolutePath)
-        return repoIf.libraryInterfaces.keys.sumOf { key ->
-            ArchetypeEnv.librariesGlobalIndex.libraries.getValue(key).let { lib ->
-                var count = 0
-                lib.doAllArchetypes { it -> if (it is ArchLibTemplate && it.isValid) count++ }
-                count
-            }
+        var count = 0
+        ArchetypeEnv.libraries.library(TestRepositories.libraryInterface(repoPath).key).doAllArchetypes { it ->
+            if (it is ArchLibTemplate && it.isValid) count++
         }
+        return count
     }
 
     companion object {
         private const val CLINICAL_INFO_ID = "openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1.0.0"
         private const val CLINICAL_INFO_OVERLAY_COUNT = 8
-        private const val TEMPLATE_SOURCE_DIR = "template/templates"
+        private const val TEMPLATE_SOURCE_DIR = "templates"
         private val EXISTENCE = Regex("""\bexistence matches \{""")
     }
 }

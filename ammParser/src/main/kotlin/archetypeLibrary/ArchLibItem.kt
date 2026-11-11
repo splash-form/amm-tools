@@ -4,7 +4,8 @@ import org.splashform.aom2.common.AmmDefinitions
 
 /**
  * Node in a tree describing the contents of an archetype library/directory, converted from the
- * Eiffel `ARCH_LIB_ITEM`.
+ * Eiffel `ARCH_LIB_ITEM`. Each item refers to the [library] it belongs to, rather than assuming
+ * it is the application's current library.
  *
  * Not converted from the Eiffel original:
  *  - `IDENTIFIED_TOOL_ARTEFACT`'s `global_artefact_identifier` — only used for GUI history
@@ -12,7 +13,10 @@ import org.splashform.aom2.common.AmmDefinitions
  *  - `BMM_DEFINITIONS` inheritance (only needed by the RM-class-tree descendants `ARCH_LIB_MODEL`/
  *    `ARCH_LIB_PACKAGE`/`ARCH_LIB_CLASS`, themselves deferred pending BMM integration).
  */
-abstract class ArchLibItem : Iterable<ArchLibItem>, Comparable<ArchLibItem> {
+abstract class ArchLibItem(library: ArchetypeLibrary) : Iterable<ArchLibItem>, Comparable<ArchLibItem> {
+
+    /** Library this item belongs to. */
+    val library: ArchetypeLibrary = library
 
     /** Name distinguishing the type of item and the group to which its repository belongs. */
     abstract val groupName: String

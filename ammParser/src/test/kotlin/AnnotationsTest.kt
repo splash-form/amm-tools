@@ -3,6 +3,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import kotlin.test.assertEquals
@@ -18,10 +19,8 @@ class AnnotationsTest {
 
     @BeforeEach
     fun loadLibrary() {
-        TestRepositories.registerSplash()
-        val repositoryInterface = ArchetypeEnv.repositoryInterfaces.item(TestRepositories.splashRepoPath.absolutePath)
-        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = repositoryInterface.libraryInterfaces.keys.first()
-        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
+        TestRepositories.registerReference()
+        TestRepositories.useLibrary(TestRepositories.referenceRepoPath, true)
     }
 
     @Test
@@ -80,11 +79,11 @@ class AnnotationsTest {
     private fun errorMessages(ara: ArchLibArchetype): List<String> = ara.errors.statuses.values.flatten().map { it -> it.message }
 
     private fun compile(archetypeId: String): ArchLibArchetype {
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(ArchetypeEnv.libraries.currentLibrary, fromScratch = true))
         compiler.buildMatchingArtefacts(Regex.escape(archetypeId))
         compiler.finaliseBuild()
-        return ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId(archetypeId)
+        return ArchetypeEnv.libraries.currentLibrary.archetypeWithId(archetypeId)
     }
 
     companion object {

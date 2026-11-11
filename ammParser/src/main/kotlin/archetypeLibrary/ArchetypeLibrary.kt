@@ -78,7 +78,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
      * explicitly under its *owning package's* qualified key instead, matching
      * [ArchLibArchetype.semanticParentKey].
      */
-    var semanticTree: ArchLibArtefactTypeItem = ArchLibArtefactTypeItem(SEMANTIC_CATEGORY)
+    var semanticTree: ArchLibArtefactTypeItem = ArchLibArtefactTypeItem(this, SEMANTIC_CATEGORY)
         private set
 
     fun archetypeWithId(archetypeId: String): ArchLibArchetype {
@@ -176,7 +176,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
         itemIndex.clear()
         archetypeRefIndex.clear()
         archetypeOpenRefIndex.clear()
-        semanticTree = ArchLibArtefactTypeItem(SEMANTIC_CATEGORY)
+        semanticTree = ArchLibArtefactTypeItem(this, SEMANTIC_CATEGORY)
 
         archetypeCount = 0
         templateCount = 0
@@ -186,7 +186,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
 
     /** Populate all indexes from the shredded file area. */
     fun populate() {
-        libraryAccess.source.populate()
+        libraryAccess.source.populate(this)
         populateItemIndex()
     }
 
@@ -246,7 +246,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
 
     /** Rebuild [semanticTree] from the reference model(s) currently loaded in [BmmModelAccess]. */
     private fun initialiseItemTree() {
-        semanticTree = ArchLibArtefactTypeItem(SEMANTIC_CATEGORY)
+        semanticTree = ArchLibArtefactTypeItem(this, SEMANTIC_CATEGORY)
         itemIndex.clear()
 
         //
@@ -263,10 +263,10 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
         //          +--- uk.gov
         //
         BmmModelAccess.bmmModels.values.forEach { model ->
-            var domainNode = ArchLibDomain("")
+            var domainNode = ArchLibDomain(this, "")
             val domain = model.modelName
             if (!semanticTree.hasChildWithName(domain)) {
-                domainNode = ArchLibDomain(domain)
+                domainNode = ArchLibDomain(this, domain)
                 semanticTree.putChild(domainNode)
             } else
                 domainNode = semanticTree.childWithName(domain) as ArchLibDomain
@@ -291,7 +291,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
                     compClosure.add(cl.name)
                 }
 
-                val topPkgNode = ArchLibPackage(model.publisher, key.uppercase())
+                val topPkgNode = ArchLibPackage(this, model.publisher, key.uppercase())
                 domainNode.putChild(topPkgNode)
                 putClassNode(ancClassDef, topPkgNode, model.publisher, topPkgNode.name, compClosure)
             }
@@ -305,7 +305,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
      * then recurse into its descendants.
      */
     private fun putClassNode(classDef: BmmClass, parentNode: ArchLibModelItem, rmPublisher: String, rmPackage: String, compClosure: Set<String>) {
-        val classNode = ArchLibClass(classDef)
+        val classNode = ArchLibClass(this, classDef)
         parentNode.putChild(classNode)
         val publisherShortId = rmPublisher.split(BmmSyntaxDefinitions.PACKAGE_NAME_DELIMITER).last()
         val classNodeKey: String = ArchetypeHrid.makeQualifiedRmClassName(publisherShortId, rmPackage, classDef.name)

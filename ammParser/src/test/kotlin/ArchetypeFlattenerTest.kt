@@ -9,6 +9,7 @@ import org.splashform.aom2.model.constraint.SpecialisationStatus
 import org.splashform.aom2.model.primitive.CPrimitiveObject
 import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import kotlin.test.assertEquals
@@ -26,8 +27,8 @@ class ArchetypeFlattenerTest {
     @BeforeEach
     fun loadLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = CKM_LIBRARY_KEY
-        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
+        ArchetypeEnv.libraries.currentLibraryName = CKM_LIBRARY_KEY
+        ArchetypeEnv.libraries.useCurrentLibrary(true)
     }
 
     @Test
@@ -90,12 +91,12 @@ class ArchetypeFlattenerTest {
      */
     @Test
     fun flatsOfSpecialisedArchetypesContainTheirDifferentials() {
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(ArchetypeEnv.libraries.currentLibrary, fromScratch = true))
         compiler.buildAll()
 
         val specialised = mutableListOf<ArchLibArchetype>()
-        ArchetypeEnv.librariesGlobalIndex.currentLibrary.doAllArchetypes { ara ->
+        ArchetypeEnv.libraries.currentLibrary.doAllArchetypes { ara ->
             if (ara.isSpecialised && ara.compilationState == CompilationState.VALIDATED) specialised.add(ara)
         }
         assertTrue(specialised.size >= MIN_VALIDATED_SPECIALISED, "only ${specialised.size} specialised archetypes validated")
@@ -110,11 +111,11 @@ class ArchetypeFlattenerTest {
     }
 
     private fun compile(archetypeId: String): ArchLibArchetype {
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(ArchetypeEnv.libraries.currentLibrary, fromScratch = true))
         compiler.buildMatchingArtefacts(Regex.escape(archetypeId))
         compiler.finaliseBuild()
-        return ArchetypeEnv.librariesGlobalIndex.currentLibrary.archetypeWithId(archetypeId)
+        return ArchetypeEnv.libraries.currentLibrary.archetypeWithId(archetypeId)
     }
 
     /** Paths of the object nodes of [archetype], other than primitive, prohibited and proxy nodes (and those under them). */
@@ -128,7 +129,7 @@ class ArchetypeFlattenerTest {
     }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM"
+        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
 
         private const val PARENT_ID: String = "openEHR-EHR-OBSERVATION.fetal_heart.v0.0.1-alpha"
         private const val PARENT_REF: String = "openEHR-EHR-OBSERVATION.fetal_heart.v0"

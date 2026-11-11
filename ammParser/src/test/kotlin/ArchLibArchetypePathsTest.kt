@@ -4,6 +4,7 @@ import org.junit.jupiter.api.TestInstance
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.aom2.model.constraint.CObject
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,12 +23,12 @@ class ArchLibArchetypePathsTest {
     @BeforeAll
     fun compile() {
         TestRepositories.registerCkm()
-        val globalIndex = ArchetypeEnv.librariesGlobalIndex
-        globalIndex.useLibrary(CKM_LIBRARY_KEY, false)
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = false))
+        val libraries = ArchetypeEnv.libraries
+        libraries.useLibrary(CKM_LIBRARY_KEY, false)
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(libraries.currentLibrary, fromScratch = false))
         compiler.buildAll()
-        ala = globalIndex.currentLibrary.archetypeWithId(BLOOD_PRESSURE_ID)
+        ala = libraries.currentLibrary.archetypeWithId(BLOOD_PRESSURE_ID)
         assertTrue(ala.isValid, "$BLOOD_PRESSURE_ID is not valid")
     }
 
@@ -81,7 +82,7 @@ class ArchLibArchetypePathsTest {
     }
 
     private companion object {
-        const val CKM_LIBRARY_KEY: String = "openEHR-CKM"
+        const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
         const val BLOOD_PRESSURE_ID: String = "openEHR-EHR-OBSERVATION.blood_pressure.v2.0.8"
         const val LANGUAGE: String = "en"
         val IDENTIFIER_REGEX: Regex = Regex("[A-Za-z_][A-Za-z0-9_]*")

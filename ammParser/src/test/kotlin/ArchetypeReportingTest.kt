@@ -6,10 +6,11 @@ import org.junit.jupiter.api.Test
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeReporting.ArchetypeReportSummary
 import org.splashform.archetypeReporting.BindingTerminology
 import org.splashform.archetypeReporting.ReportFormats
-import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
+import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.archetypeStatistics.ArchetypeLibraryStatsReporter
 import org.splashform.archetypeStatistics.ArchetypeStatisticalDefinitions
 import java.io.File
@@ -25,18 +26,16 @@ import kotlin.test.assertTrue
  */
 class ArchetypeReportingTest {
 
-    // ---------------- Repositories ----------------
+    // ---------------- Libraries ----------------
 
     @Test
-    fun splashRepositoryReports() {
-        TestRepositories.registerSplash()
-        val repoPath = TestRepositories.splashRepoPath.absolutePath
+    fun splashTemplateLibraryReports() {
+        TestRepositories.registerTemplates()
+        val repoPath = TestRepositories.templateRepoPath.absolutePath
         val summary = report(repoPath)
-        val reportsDir = ArchetypeRepositoryInterface.repositoryReportsDir(repoPath)
 
-        // the template library: the template's suppliers, missing codes and statistics
-        val templateLibKey = libraryKeys(repoPath).first { it -> it.endsWith(TEMPLATE_LIBRARY_SUFFIX) }
-        val templateLibDir = File(reportsDir, templateLibKey)
+        // the template's suppliers, missing codes and statistics
+        val templateLibDir = ArchetypeLibraryInterface.libraryReportsDir(repoPath)
         val tplMap = readCsv(File(templateLibDir, "Arch_id_to_tpl_id_map.csv"))
         assertEquals(listOf("arch_id", "tpl_id"), tplMap.first())
         val clinicalInfoRows = tplMap.drop(1).filter { it -> it[1] == CLINICAL_INFO_ID }
@@ -56,11 +55,11 @@ class ArchetypeReportingTest {
     }
 
     @Test
-    fun ckmRepositoryReports() {
+    fun ckmLibraryReports() {
         TestRepositories.registerCkm()
         val repoPath = TestRepositories.ckmRepoPath.absolutePath
         val summary = report(repoPath)
-        val libDir = File(ArchetypeRepositoryInterface.repositoryReportsDir(repoPath), CKM_LIBRARY_KEY)
+        val libDir = ArchetypeLibraryInterface.libraryReportsDir(repoPath)
 
         // id-coded nodes, including problem_diagnosis's root
         val elements = readCsv(File(libDir, "library_elements_report.csv"))
@@ -79,7 +78,7 @@ class ArchetypeReportingTest {
 
         // specialisation lineages
         val specGraph = readCsv(File(libDir, "Specialisation_graph.csv"))
-        val library = ArchetypeEnv.librariesGlobalIndex.libraries.getValue(CKM_LIBRARY_KEY)
+        val library = ArchetypeEnv.libraries.library(CKM_LIBRARY_KEY)
         val specialised = specGraph.drop(1).filter { it -> it[1].isNotEmpty() }
         assertTrue(specialised.isNotEmpty())
         specialised.forEach { it ->
@@ -103,12 +102,12 @@ class ArchetypeReportingTest {
     @Test
     fun ckmLibraryStatistics() {
         TestRepositories.registerCkm()
-        val globalIndex = ArchetypeEnv.librariesGlobalIndex
-        globalIndex.useLibrary(CKM_LIBRARY_KEY, false)
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = false))
+        val libraries = ArchetypeEnv.libraries
+        libraries.useLibrary(CKM_LIBRARY_KEY, false)
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(libraries.currentLibrary, fromScratch = false))
         compiler.buildAll()
-        val library = globalIndex.currentLibrary
+        val library = libraries.currentLibrary
 
         val report = ArchetypeLibraryStatsReporter.statsReport(library, CKM_LIBRARY_KEY)
         var validCount = 0
@@ -167,31 +166,25 @@ class ArchetypeReportingTest {
 
     // ---------------- Implementation ----------------
 
-    /** Report on the repository at [repoPath], and check that every report and statistics file is there and well-formed. */
+    /** Report on the library at [repoPath], and check that every report and statistics file is there and well-formed. */
     private fun report(repoPath: String): ArchetypeReportSummary {
-        val summary = ArchetypeEnv.repositoryInterfaces.report(repoPath)
+        val summary = ArchetypeEnv.libraries.itemAtPath(repoPath).report()
         assertEquals(0, summary.failed, summary.toString())
-        val reportsDir = ArchetypeRepositoryInterface.repositoryReportsDir(repoPath)
-        val keys = libraryKeys(repoPath)
-        assertEquals(keys.size * FILES_PER_LIBRARY, summary.filesWritten)
-        keys.forEach { key ->
-            val libDir = File(reportsDir, key)
-            val expected = REPORT_FILES + listOf(ArchetypeLibraryStatsReporter.FILE_BASE_NAME + ".json", ArchetypeLibraryStatsReporter.FILE_BASE_NAME + ".md")
-            assertEquals(expected.toSet(), libDir.listFiles()?.map { it -> it.name }?.toSet(), "files in $libDir")
-            libDir.listFiles()?.forEach { file ->
-                when (file.extension) {
-                    "csv" -> {
-                        val rows = readCsv(file)
-                        assertTrue(rows.all { it -> it.size == rows.first().size }, "ragged rows in $file")
-                    }
-                    "json" -> readJson(file)
+        assertEquals(FILES_PER_LIBRARY, summary.filesWritten)
+        val reportsDir = ArchetypeLibraryInterface.libraryReportsDir(repoPath)
+        val expected = REPORT_FILES + listOf(ArchetypeLibraryStatsReporter.FILE_BASE_NAME + ".json", ArchetypeLibraryStatsReporter.FILE_BASE_NAME + ".md")
+        assertEquals(expected.toSet(), reportsDir.listFiles()?.map { it -> it.name }?.toSet(), "files in $reportsDir")
+        reportsDir.listFiles()?.forEach { file ->
+            when (file.extension) {
+                "csv" -> {
+                    val rows = readCsv(file)
+                    assertTrue(rows.all { it -> it.size == rows.first().size }, "ragged rows in $file")
                 }
+                "json" -> readJson(file)
             }
         }
         return summary
     }
-
-    private fun libraryKeys(repoPath: String): Set<String> = ArchetypeEnv.repositoryInterfaces.item(repoPath).libraryInterfaces.keys
 
     private fun readJson(file: File): JsonObject = Json.parseToJsonElement(file.readText()).jsonObject
 
@@ -232,8 +225,7 @@ class ArchetypeReportingTest {
     }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM"
-        private const val TEMPLATE_LIBRARY_SUFFIX: String = "adl2_template"
+        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
         private const val PROBLEM_DIAGNOSIS_ID: String = "openEHR-EHR-EVALUATION.problem_diagnosis.v1.1.1"
         private const val CLINICAL_INFO_ID: String = "openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1.0.0"
         private const val ITEM_NOT_FOUND: String = "(ITEM NOT FOUND)"

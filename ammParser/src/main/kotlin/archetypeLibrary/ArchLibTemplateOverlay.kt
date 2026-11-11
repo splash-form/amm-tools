@@ -18,10 +18,11 @@ import org.splashform.archetypeCompiler.CompilationState
  * Not converted: `make_new` and `commit` (editing), and the file-management features.
  */
 class ArchLibTemplateOverlay(
+    library: ArchetypeLibrary,
     path: String,
     id: ArchetypeHrid,
     template: ArchLibTemplate
-) : ArchLibArchetype() {
+) : ArchLibArchetype(library) {
 
     init {
         require(path.isNotEmpty())

@@ -43,7 +43,9 @@ import java.io.File
  *    (`C_ARCHETYPE_ROOT`) and in its component terminology, from that archetype's code map.
  *
  * An ADL 2 code with no ADL 1.4 code (e.g. one added by an ADL 2-coded specialised archetype) is
- * left as it is, and recorded in [unrestoredCodes].
+ * left as it is, and recorded in [unrestoredCodes]. In the ADL text, an archetype with unrestored
+ * codes and no code map at all (an ADL 2-coded archetype in a library declared ADL 1.4-coded) is
+ * reported with a single warning, rather than with all its codes.
  */
 class Adl14CodeRestorer(library: ArchetypeLibrary) {
 
@@ -214,7 +216,12 @@ class Adl14CodeRestorer(library: ArchetypeLibrary) {
         fun reportUnrestored() {
             unrestored.forEach { (archetypeId, codes) ->
                 if (reported.add(archetypeId))
-                    Logger.warn { "ADL 1.4 codes not restored in $archetypeId: ${codes.joinToString()}" }
+                    when {
+                        codeLookup(archetypeId).isEmpty ->
+                            Logger.warn { "ADL 1.4 codes not restored in $archetypeId: library is declared ADL 1.4-coded, but the archetype has no ADL 1.4 code map (ADL 2-coded source?)" }
+                        else ->
+                            Logger.warn { "ADL 1.4 codes not restored in $archetypeId: ${codes.joinToString()}" }
+                    }
             }
         }
     }

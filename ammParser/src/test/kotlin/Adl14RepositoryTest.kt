@@ -9,20 +9,21 @@ import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.adl2Shredder.ShreddedArchetypeWriter
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
+import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
+import org.splashform.archetypeCompiler.ArchetypeExportSummary
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeLibrary.IdCoding
-import org.splashform.archetypeRepository.ArchetypeRepositoryInterface
+import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import java.io.File
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
  * Shreds the ADL 1.4-coded CKM-adl2 repository (`~/openEHR/CKM-adl2`, whose library has
- * `"idCoding": "adl14"`) from scratch, converting its codes (Task10), compiles it, and checks the
+ * `"id_coding": "adl14"`) from scratch, converting its codes (Task10), compiles it, and checks the
  * converted codes in the shredded form; and the generated outputs: by default with the ADL 1.4
  * codes restored (Task10), so that a round trip to differential ADL 2 gives the source codes; or
  * with ADL 2 coding, if requested.
@@ -32,8 +33,8 @@ class Adl14RepositoryTest {
     @BeforeEach
     fun loadLibrary() {
         TestRepositories.registerCkmAdl2()
-        ArchetypeEnv.librariesGlobalIndex.currentLibraryName = LIBRARY_KEY
-        ArchetypeEnv.librariesGlobalIndex.useCurrentLibrary(true)
+        ArchetypeEnv.libraries.currentLibraryName = LIBRARY_KEY
+        ArchetypeEnv.libraries.useCurrentLibrary(true)
     }
 
     @Test
@@ -44,9 +45,9 @@ class Adl14RepositoryTest {
         val unconverted = definitions.filter { it -> ROOT_CODE_REGEX.find(it.readText())?.groupValues?.get(1)?.startsWith("at") != false }
         assertTrue(unconverted.isEmpty(), "definitions without an id-coded root: ${unconverted.take(5)}")
 
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
-        val compiler = ArchetypeEnv.archetypeLibraryCompiler
-        compiler.setupBuild(ArchetypeCompilerBuildArgs(fromScratch = true))
+        val library = ArchetypeEnv.libraries.currentLibrary
+        val compiler = ArchetypeLibraryCompiler()
+        compiler.setupBuild(ArchetypeCompilerBuildArgs(library, fromScratch = true))
         compiler.buildAll()
         var validCount = 0
         library.doAllArchetypes { ara -> if (ara.compilationState == CompilationState.VALIDATED) validCount++ }
@@ -79,7 +80,7 @@ class Adl14RepositoryTest {
     @Test
     fun roundTripsToDifferentialAdl2() {
         // the library's coding is ADL 1.4, so its codes are restored by default
-        val genDir = export(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, ArchetypeRepositoryInterface.GENERATED_DIFF_FILES_DIR, null)
+        val genDir = export(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, ArchetypeLibraryInterface.GENERATED_DIFF_FILES_DIR, null)
         assertNoUnrestoredCodes()
 
         // the codes of each definition are those of the source
@@ -91,7 +92,7 @@ class Adl14RepositoryTest {
     fun exportsWithAdl2Coding() {
         val genDir = export(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, ADL2_CODED_DIFF_DIR, IdCoding.ADL2)
         try {
-            assertNull(ArchetypeEnv.archetypeLibraryExporter.adl14CodeRestorer)
+            assertFalse(exportSummary.adl14CodesRestored)
 
             // the codes of each definition are those of the source, converted
             val mismatches = definitionMismatches(genDir) { src, gen -> gen in conversions(src) }
@@ -125,7 +126,7 @@ class Adl14RepositoryTest {
     fun restoresCodesInOperationalTemplates() {
         // an ADL 2-coded OPT including an ADL 1.4-coded archetype: below its root, and in its component
         // terminology, the codes are restored from its code map; the template's own codes are not
-        val library = ArchetypeEnv.librariesGlobalIndex.currentLibrary
+        val library = ArchetypeEnv.libraries.currentLibrary
         val action = library.archetypeWithId(ACTION_ID)
         val restorer = Adl14CodeRestorer(library)
 
@@ -151,17 +152,22 @@ class Adl14RepositoryTest {
 
     // ---------------- Implementation ----------------
 
-    /** Export the repository in [form] and [syntax] to [dirName], with [idCoding]; return the output directory. */
+    /** Summary of the last [export]. */
+    private var exportSummary: ArchetypeExportSummary = ArchetypeExportSummary()
+
+    /** Export the library in [form] and [syntax] to [dirName], with [idCoding]; return the output directory. */
     private fun export(form: ExportForm, syntax: ExportSyntax, dirName: String, idCoding: IdCoding?): File {
         val repoPath = TestRepositories.ckmAdl2RepoPath
-        val summary = ArchetypeEnv.repositoryInterfaces.export(repoPath.absolutePath, form, syntax,
+        val summary = TestRepositories.libraryInterface(repoPath).export(form, syntax, includeRm = false,
             outputDirName = dirName, idCoding = idCoding)
         assertEquals(0, summary.failed, "export failures: $summary")
+        exportSummary = summary
         return File(repoPath, dirName)
     }
 
     private fun assertNoUnrestoredCodes() {
-        val unrestored = assertNotNull(ArchetypeEnv.archetypeLibraryExporter.adl14CodeRestorer).unrestoredCodes
+        assertTrue(exportSummary.adl14CodesRestored, "ADL 1.4 codes not restored")
+        val unrestored = exportSummary.unrestoredCodes
         assertTrue(unrestored.isEmpty(), "codes not restored: ${unrestored.entries.take(5)}")
     }
 
@@ -170,7 +176,7 @@ class Adl14RepositoryTest {
      * source according to [matches] (source code, generated code), each with the first mismatch.
      */
     private fun definitionMismatches(genDir: File, matches: (String, String) -> Boolean): List<String> {
-        val srcDir = File(TestRepositories.ckmAdl2RepoPath, ArchetypeRepositoryInterface.LEGACY_FILES_DIR)
+        val srcDir = File(TestRepositories.ckmAdl2RepoPath, ArchetypeLibraryInterface.LEGACY_FILES_DIR)
         val files = genDir.walkTopDown().filter { it -> it.isFile && it.extension == "adls" }.toList()
         assertTrue(files.size >= MIN_VALID, "only ${files.size} archetypes exported")
         return files.mapNotNull { gen ->
