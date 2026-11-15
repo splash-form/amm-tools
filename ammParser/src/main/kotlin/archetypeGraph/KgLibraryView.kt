@@ -49,7 +49,7 @@ class PublisherKgUriScheme(publisherUri: String, libraryName: String) : KgUriSch
          * if not set, its `maintainer`; the library name is its `name`.
          */
         fun forLibrary(definition: ArchetypeLibraryDefinition): PublisherKgUriScheme =
-            PublisherKgUriScheme(definition.maintainerUri.ifEmpty { definition.maintainer }, definition.name)
+            PublisherKgUriScheme(definition.issuerUri.ifEmpty { definition.issuer }, definition.name)
     }
 
     val publisherUri: String = publisherUri.trimEnd('/')

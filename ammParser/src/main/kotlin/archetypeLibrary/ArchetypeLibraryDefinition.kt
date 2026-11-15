@@ -19,8 +19,8 @@ import java.io.File
  * {
  *     "name": "CKM-ADL2-test",
  *     "description": "openEHR.org Clinical Knowledge Manager (CKM) automated mirror",
- *     "maintainer": "openEHR",
- *     "maintainer_uri": "http://openEHR.org",
+ *     "issuer": "openEHR",
+ *     "issuer_uri": "http://openEHR.org",
  *     "id_coding": "adl14"
  * }
  * ```
@@ -35,13 +35,13 @@ import java.io.File
 data class ArchetypeLibraryDefinition(
     val name: String = "",
     val description: String = "",
-    val maintainer: String = "",
-    @SerialName("maintainer_uri") val maintainerUri: String = "",
+    val issuer: String = "",
+    @SerialName("issuer_uri") val issuerUri: String = "",
     @SerialName("id_coding") val idCoding: IdCoding = IdCoding.ADL2
 ) {
-    /** Key made from "maintainer-name", with spaces in [name] replaced by underscores. */
+    /** Key made from "issuer-name", with spaces in [name] replaced by underscores. */
     val key: String
-        get() = "$maintainer$KEY_SEPARATOR${name.replace(" ", "_")}"
+        get() = "$issuer$KEY_SEPARATOR${name.replace(" ", "_")}"
 
     companion object {
         private const val KEY_SEPARATOR: String = "-"
