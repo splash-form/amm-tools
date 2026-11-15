@@ -10,7 +10,7 @@ import org.splashform.bmmModel.definitions.BasicDefinitions
 import org.splashform.bmmModel.definitions.BmmSyntaxDefinitions
 import org.splashform.bmmModel.metaModel.metaClass.BmmClass
 import org.splashform.bmmModel.metaModel.model.BmmModel
-import org.splashform.bmmModel.modelAccess.BmmModelAccess
+import bmmCompiler.BmmEnv
 import org.splashform.grammarUtils.Logger
 import java.time.Instant
 import kotlin.String
@@ -244,7 +244,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
         lastPopulateTimestamp = Instant.now()
     }
 
-    /** Rebuild [semanticTree] from the reference model(s) currently loaded in [BmmModelAccess]. */
+    /** Rebuild [semanticTree] from the reference model(s) compiled in the [BmmEnv]. */
     private fun initialiseItemTree() {
         semanticTree = ArchLibArtefactTypeItem(this, SEMANTIC_CATEGORY)
         itemIndex.clear()
@@ -262,7 +262,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
         //      crm
         //          +--- uk.gov
         //
-        BmmModelAccess.bmmModels.values.forEach { model ->
+        BmmEnv.bmmModels.forEach { model ->
             var domainNode = ArchLibDomain(this, "")
             val domain = model.modelName
             if (!semanticTree.hasChildWithName(domain)) {

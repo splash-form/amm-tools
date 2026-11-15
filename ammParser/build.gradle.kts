@@ -42,10 +42,10 @@ dependencies {
     implementation(project(":ammUtils"))
 
     // bmmModel/bmmParser come from the included bmm-tools build (see settings.gradle.kts).
-    // bmmModel's BmmModelAccess is the real RM-model gate SharedArchetypeRmAccess delegates to;
-    // bmmParser's BmmCompiler is test-only, to load a real reference model for tests to check against.
+    // bmmParser's BmmEnv holds the BMM repositories (reference models) the archetypes are checked
+    // against.
     implementation("org.splashform:bmmModel:$bmmToolsVersion")
-    testImplementation("org.splashform:bmmParser:$bmmToolsVersion")
+    implementation("org.splashform:bmmParser:$bmmToolsVersion")
 
     antlr("org.antlr:antlr4:$antlrVersion")
     antlr("com.strumenta:antlr-kotlin-target:$antlrKotlinVersion")

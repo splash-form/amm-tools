@@ -2,8 +2,7 @@ import org.splashform.adl2Common.ArchetypeEnv
 import org.junit.jupiter.api.Test
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibClass
-import org.splashform.bmmCompiler.BmmCompiler
-import org.splashform.bmmModel.modelAccess.BmmModelAccess
+import bmmCompiler.BmmEnv
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -20,14 +19,16 @@ class ArchetypeLibraryTest {
 
     @Test
     fun populatesLibraryFromCkmAdl2() {
-        BmmModelAccess.reset()
         val bmmRepoPath = File(System.getProperty("user.home"), "openEHR/openehr-bmm")
-        require(bmmRepoPath.isDirectory) { "openehr-bmm sibling checkout not found at $bmmRepoPath" }
-        BmmCompiler.loadRepository(bmmRepoPath.absolutePath)
-        assertTrue(BmmModelAccess.foundValidModels)
+        val repository = requireNotNull(BmmEnv.registerRepository("openehr", bmmRepoPath.absolutePath)) {
+            "openehr-bmm sibling checkout not found at $bmmRepoPath"
+        }
+        repository.clear()
+        repository.bmmCompiler.loadRepository()
+        assertTrue(repository.bmmModels.isNotEmpty())
 
         // the amm_profile.json at the repo root should have been picked up by every loaded model
-        val modelWithProfile = BmmModelAccess.bmmModels.values.firstOrNull { it -> it.ammProfile != null }
+        val modelWithProfile = repository.bmmModels.values.firstOrNull { it -> it.ammProfile != null }
         assertEquals("LOCATABLE", modelWithProfile?.ammProfile?.archetypeParentClass)
 
         TestRepositories.registerCkm()

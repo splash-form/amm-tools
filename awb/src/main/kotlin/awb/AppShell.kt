@@ -7,7 +7,7 @@ import org.splashform.awb.AppConfig.REFERENCE_MODELS
 import org.splashform.awb.AppConfig.REPOSITORY_LOCATIONS
 import org.splashform.awb.AppDefinitions.AWB_CFG_FILENAME
 import org.splashform.awb.AwbAppSettings
-import org.splashform.bmmCompiler.BmmCompiler
+import bmmCompiler.BmmEnv
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.LoggerConfig
@@ -34,9 +34,12 @@ object AppShell {
         // -------------------- read RMs, and also profiles --------------------
         if (AppConfig.hasPath(REFERENCE_MODELS)) {
             val rms = AppConfig.getStringMap(REFERENCE_MODELS)
-            rms.values.forEach { path ->
-                BmmCompiler.loadRepository(path)
-                if (BmmCompiler.phaseFailed)
+            rms.forEach { (key, path) ->
+                val repository = BmmEnv.registerRepository(key, path)
+                    ?: throw RuntimeException("Error: '$path' is not a directory")
+                repository.clear()
+                repository.bmmCompiler.loadRepository()
+                if (repository.bmmCompiler.phaseFailed)
                     throw RuntimeException("Error: '$path' does not contain a valid BMM repository")
             }
         } else

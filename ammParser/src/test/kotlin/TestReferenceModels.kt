@@ -1,5 +1,4 @@
-import org.splashform.bmmCompiler.BmmCompiler
-import org.splashform.bmmModel.modelAccess.BmmModelAccess
+import bmmCompiler.BmmEnv
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.LoggerConfig
 import java.io.File
@@ -15,9 +14,11 @@ object TestReferenceModels {
 
     fun load() {
         LoggerConfig.autoDetect(LogLevel.WARN)
-        if (BmmModelAccess.foundValidModels) return
-        require(bmmRepoPath.isDirectory) { "openehr-bmm sibling checkout not found at $bmmRepoPath" }
-        BmmCompiler.loadRepository(bmmRepoPath.absolutePath)
-        require(BmmModelAccess.foundValidModels)
+        if (BmmEnv.bmmModels.isNotEmpty()) return
+        val repository = requireNotNull(BmmEnv.registerRepository("openehr", bmmRepoPath.absolutePath)) {
+            "openehr-bmm sibling checkout not found at $bmmRepoPath"
+        }
+        repository.bmmCompiler.loadRepository()
+        require(BmmEnv.bmmModels.isNotEmpty())
     }
 }

@@ -6,8 +6,8 @@ package org.splashform.archetypeLibrary
  * libraries of different workspaces are independent of each other.
  *
  * The compiler, exporter and reporter are not part of a workspace: [ArchetypeLibraryInterface]
- * creates them for each operation on a library. The reference models (`BmmModelAccess`) are
- * shared by all workspaces.
+ * creates them for each operation on a library. The reference models (the repositories of
+ * `BmmEnv`) are shared by all workspaces.
  */
 class ArchetypeWorkspace {
 
