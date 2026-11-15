@@ -7,8 +7,8 @@
     "locations": {
       "CKM-adl2-test": "/home/thomas/openEHR/CKM-adl2",
       "openEHR-CKM-mirror": "/home/thomas/openEHR/openEHR-CKM",
-      "SPLASH-ADL2-TPL": "/home/thomas/Splash/splashlang/archetypes-adl2-tpl-demo",
-      "SPLASH-ADL2-REF": "/home/thomas/Splash/splashlang/archetypes-reference"
+      "SPLASH-adl2-tpl": "/home/thomas/Splash/splashlang/archetypes-adl2-tpl-demo",
+      "SPLASH-adl2-ref": "/home/thomas/Splash/splashlang/archetypes-reference"
     },
     "current_library_name": "CKM-adl2-test"
   },
