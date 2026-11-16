@@ -111,6 +111,14 @@ class LibraryState(app: AwbApp) {
     var compileRevision: Int by mutableIntStateOf(0)
         private set
 
+    /**
+     * Incremented whenever the slot fillers of all the archetypes have been worked out (after a
+     * compile of the library; see [indexSlotOwners]), so that the archetypes able to fill the
+     * slots of others are shown afresh.
+     */
+    var slotRevision: Int by mutableIntStateOf(0)
+        private set
+
     /** The compile under way; null if none. */
     private var compileRun: CompileRun? = null
 
@@ -222,12 +230,14 @@ class LibraryState(app: AwbApp) {
                     withContext(Dispatchers.IO) {
                         runCatching {
                             libraryInterface.compile(fromScratch, isCancelled = { run.isCancelled }) { it -> attempted.add(it.qualifiedName) }
+                            indexSlotOwners(libraryInterface.library)
                         }.onFailure { it -> Logger.error { "Compile of ${libraryName} failed: $it" } }
                     }
                 }
             } finally {
                 progress.cancel()
                 compileRevision++
+                slotRevision++
                 // unless another compile has started meanwhile
                 if (compileRun === run || compileRun == null) {
                     compileProgress = null
@@ -273,6 +283,17 @@ class LibraryState(app: AwbApp) {
         val item = path.lastOrNull() ?: return
         treeState?.reveal(path)
         select(item)
+    }
+
+    /**
+     * Select [archetype] in the tree shown, expanding the nodes above it, and scroll to it;
+     * false if it is not in it.
+     */
+    fun showArchetype(archetype: ArchLibArchetype): Boolean {
+        val id = LibraryTreeSource.archetypeId(archetype)
+        val path = treeState?.findPath { it -> it.id == id } ?: return false
+        reveal(path)
+        return true
     }
 
     fun select(item: TreeItem) {

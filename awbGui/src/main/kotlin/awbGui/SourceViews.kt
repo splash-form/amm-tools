@@ -161,21 +161,37 @@ private fun notValidText(archetype: ArchLibArchetype, what: String): String =
     }
 
 /**
- * The text made by [generate] (e.g. a serialisation of [archetype]), generated with the compiler
- * (once no other window uses it, since it may build the flat form), off the UI thread, afresh
- * when [archetype], its compile state, or [keys] change; read only.
+ * The text made by [generate] (e.g. a serialisation of [archetype]), generated as by
+ * [generatedValue], afresh when [archetype], its compile state, or [keys] change; read only.
  */
 @Composable
 private fun GeneratedText(state: LibraryState, archetype: ArchLibArchetype, vararg keys: Any?, generate: () -> String) {
+    GeneratedContent(generatedValue(state, archetype, *keys, generate = generate)) { it -> ReadOnlyText(it, archetype, *keys) }
+}
+
+/**
+ * The value made by [generate] from [archetype] (e.g. a serialisation, or tables of its paths),
+ * generated with the compiler (once no other window uses it, since it may build the flat form),
+ * off the UI thread, afresh when [archetype], its compile state, or [keys] change; null while
+ * it is being generated.
+ */
+@Composable
+fun <T> generatedValue(state: LibraryState, archetype: ArchLibArchetype, vararg keys: Any?, generate: () -> T): Result<T>? {
     val compilationState = archetype.compilationState
-    val text by produceState<Result<String>?>(null, archetype, compilationState, *keys) {
+    val value by produceState<Result<T>?>(null, archetype, compilationState, *keys) {
         value = null
         value = state.app.useCompiler { withContext(Dispatchers.IO) { runCatching(generate) } }
     }
-    when (val result = text) {
+    return value
+}
+
+/** The [content] showing the value of [result] (see [generatedValue]); else that it is being generated, or why it could not be. */
+@Composable
+fun <T> GeneratedContent(result: Result<T>?, content: @Composable (T) -> Unit) {
+    when (result) {
         null -> CentredText("Generating...")
         else -> result.fold(
-            onSuccess = { it -> ReadOnlyText(it, archetype, *keys) },
+            onSuccess = { it -> content(it) },
             onFailure = { it -> CentredText("Cannot generate it: $it") }
         )
     }

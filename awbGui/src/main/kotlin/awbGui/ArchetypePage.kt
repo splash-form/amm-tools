@@ -39,6 +39,8 @@ enum class ArchetypeTab(val title: String) {
     DESCRIPTION("Description"),
     TERMINOLOGY("Terminology"),
     ANNOTATIONS("Annotations"),
+    INTERFACE("Interface"),
+    SLOTS("Slots"),
     SOURCE("Source"),
     FLAT("Flat"),
     OPT("OPT"),
@@ -74,12 +76,15 @@ fun archetypeTabs(state: LibraryState): TabsState {
     val terminologyTabs = subTabs(TerminologyTab.entries.map { it -> it.name to it.title })
     val flatTabs = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
     val optTabs = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
+    val interfaceView = InterfaceViewState()
     fun tab(tab: ArchetypeTab, content: @Composable (ArchLibArchetype) -> Unit): Tab =
         Tab(tab.name, tab.title) { state.selected?.let { it -> content(it) } }
     return TabsState().also { tabs ->
         tabs.open(tab(ArchetypeTab.DESCRIPTION) { it -> DescriptionView(state, it) })
         tabs.open(tab(ArchetypeTab.TERMINOLOGY) { it -> TerminologyView(state, it, terminologyTabs) })
         tabs.open(tab(ArchetypeTab.ANNOTATIONS) { it -> AnnotationsView(state, it) })
+        tabs.open(tab(ArchetypeTab.INTERFACE) { it -> InterfaceView(state, it, interfaceView) })
+        tabs.open(tab(ArchetypeTab.SLOTS) { it -> SlotsView(state, it, state.slotRevision) })
         tabs.open(tab(ArchetypeTab.SOURCE) { it -> SourceView(it) })
         tabs.open(tab(ArchetypeTab.FLAT) { it -> FlatView(state, it, flatTabs) })
         tabs.open(tab(ArchetypeTab.OPT) { it -> OptView(state, it, optTabs) })
