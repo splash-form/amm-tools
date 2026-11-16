@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.workbenchUi.IconImage
@@ -39,6 +40,7 @@ enum class ArchetypeTab(val title: String) {
     DESCRIPTION("Description"),
     TERMINOLOGY("Terminology"),
     ANNOTATIONS("Annotations"),
+    DEFINITION("Definition"),
     INTERFACE("Interface"),
     SLOTS("Slots"),
     SOURCE("Source"),
@@ -48,49 +50,135 @@ enum class ArchetypeTab(val title: String) {
     ADL14_CODES("Adl14 codes")
 }
 
+/** An archetype open in a tab of a window: [archetype], and the state of its [pages] (its [ArchetypeTab]s). */
+data class ArchetypeTabPayload(val archetype: ArchLibArchetype, val pages: TabsState)
+
 /**
- * The page of the archetype selected in [state]: a tool bar with its id, compile state, the
- * language and form (differential or flat) to show it in, over its [ArchetypeTab]s (the tab
- * selected kept from one archetype to the next).
+ * The tabs of the archetypes (and templates) open in the window of [state], one per archetype,
+ * each holding the pages of its archetype ([ArchetypeTab]s). A new tab shows the page shown in the
+ * tab selected before. The choices of how archetypes are shown in their pages (e.g. the form of
+ * the definition) are those of the window, the same in all the tabs.
  */
-@Composable
-fun ArchetypePage(state: LibraryState, tabs: TabsState, modifier: Modifier = Modifier) {
-    val archetype = state.selected
-    when (archetype) {
-        null -> CentredText(if (state.library == null) "" else "Click an archetype to show it", modifier)
-        else -> Column(modifier) {
-            // shown afresh as the library is compiled
-            val revision = state.compileRevision
-            ArchetypeToolBar(state, archetype, revision)
-            HorizontalDivider()
-            TabbedPane(tabs, Modifier.fillMaxSize(), closable = false)
+class ArchetypeTabs(state: LibraryState) {
+
+    val state: LibraryState = state
+
+    val tabs: TabsState = TabsState()
+
+    private val terminologyTabs: TabsState = subTabs(TerminologyTab.entries.map { it -> it.name to it.title })
+
+    private val flatTabs: TabsState = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
+
+    private val optTabs: TabsState = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
+
+    private val interfaceView: InterfaceViewState = InterfaceViewState()
+
+    private val definitionView: DefinitionViewState = DefinitionViewState()
+
+    /** The archetype of the tab selected; null if none. */
+    val selected: ArchLibArchetype?
+        get() = (tabs.selected?.payload as? ArchetypeTabPayload)?.archetype
+
+    /** Select the tab of [archetype], opening one if there is none. */
+    fun open(archetype: ArchLibArchetype) {
+        val id = archetype.qualifiedName
+        when {
+            tabs.tabs.any { it -> it.id == id } -> tabs.select(id)
+            else -> {
+                val page = (tabs.selected?.payload as? ArchetypeTabPayload)?.pages?.selectedId ?: ArchetypeTab.DESCRIPTION.name
+                val payload = ArchetypeTabPayload(archetype, pages(archetype, page))
+                tabs.open(
+                    Tab(
+                        id,
+                        tabTitle(archetype),
+                        payload,
+                        icon = {
+                            // shown afresh as the library is compiled
+                            state.compileRevision
+                            AwbIcons.painter(archetype)
+                        },
+                        tooltip = archetype.id.physicalId
+                    ) { ArchetypePage(state, payload) }
+                )
+            }
         }
+    }
+
+    fun closeAll() {
+        tabs.closeAll()
+    }
+
+    /** The pages of [archetype], with [selected] (the id of an [ArchetypeTab]) selected. */
+    private fun pages(archetype: ArchLibArchetype, selected: String): TabsState {
+        fun page(tab: ArchetypeTab, content: @Composable () -> Unit): Tab = Tab(tab.name, tab.title) { content() }
+        return TabsState().also { pages ->
+            pages.open(page(ArchetypeTab.DESCRIPTION) { DescriptionView(state, archetype) })
+            pages.open(page(ArchetypeTab.TERMINOLOGY) { TerminologyView(state, archetype, terminologyTabs) })
+            pages.open(page(ArchetypeTab.ANNOTATIONS) { AnnotationsView(state, archetype) })
+            pages.open(page(ArchetypeTab.DEFINITION) { DefinitionView(state, archetype, definitionView) })
+            pages.open(page(ArchetypeTab.INTERFACE) { InterfaceView(state, archetype, interfaceView) })
+            pages.open(page(ArchetypeTab.SLOTS) { SlotsView(state, archetype, state.slotRevision) })
+            pages.open(page(ArchetypeTab.SOURCE) { SourceView(archetype) })
+            pages.open(page(ArchetypeTab.FLAT) { FlatView(state, archetype, flatTabs) })
+            pages.open(page(ArchetypeTab.OPT) { OptView(state, archetype, optTabs) })
+            pages.open(page(ArchetypeTab.VALIDITY) { ValidityView(archetype, state.compileRevision) })
+            pages.open(page(ArchetypeTab.ADL14_CODES) { Adl14CodesView(archetype) })
+            pages.select(selected)
+        }
+    }
+
+    companion object {
+        /**
+         * The title of the tab of [archetype]: its RM class and the start of its concept, e.g.
+         * OBSERVATION-blood_pressu (its full id is the tooltip of the tab).
+         */
+        fun tabTitle(archetype: ArchLibArchetype): String =
+            "${archetype.id.rmClass}$TITLE_DELIMITER${archetype.id.conceptId.take(TITLE_CONCEPT_LENGTH)}"
+
+        private const val TITLE_DELIMITER: String = "-"
+        private const val TITLE_CONCEPT_LENGTH: Int = 12
     }
 }
 
+/** The tabs of the archetypes open in the window of [state] (see [ArchetypeTabs]); selecting one selects its archetype in the tree. */
+@Composable
+fun ArchetypeTabsPane(state: LibraryState, modifier: Modifier = Modifier) {
+    TabbedPane(
+        state.archetypeTabs.tabs,
+        modifier,
+        closable = true,
+        onTabClick = { it -> (it.payload as? ArchetypeTabPayload)?.let { payload -> state.showArchetype(payload.archetype) } },
+        placeholder = { CentredText(if (state.library == null) "" else "Click an archetype to show it") }
+    )
+}
+
 /**
- * The tabs of the page of the archetype selected in [state]; those with sub-tabs keep the one
- * selected while other tabs are shown.
+ * The page of an archetype in its tab ([payload]): its icon, id and compile state, over its
+ * pages ([ArchetypeTab]s).
  */
-fun archetypeTabs(state: LibraryState): TabsState {
-    val terminologyTabs = subTabs(TerminologyTab.entries.map { it -> it.name to it.title })
-    val flatTabs = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
-    val optTabs = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
-    val interfaceView = InterfaceViewState()
-    fun tab(tab: ArchetypeTab, content: @Composable (ArchLibArchetype) -> Unit): Tab =
-        Tab(tab.name, tab.title) { state.selected?.let { it -> content(it) } }
-    return TabsState().also { tabs ->
-        tabs.open(tab(ArchetypeTab.DESCRIPTION) { it -> DescriptionView(state, it) })
-        tabs.open(tab(ArchetypeTab.TERMINOLOGY) { it -> TerminologyView(state, it, terminologyTabs) })
-        tabs.open(tab(ArchetypeTab.ANNOTATIONS) { it -> AnnotationsView(state, it) })
-        tabs.open(tab(ArchetypeTab.INTERFACE) { it -> InterfaceView(state, it, interfaceView) })
-        tabs.open(tab(ArchetypeTab.SLOTS) { it -> SlotsView(state, it, state.slotRevision) })
-        tabs.open(tab(ArchetypeTab.SOURCE) { it -> SourceView(it) })
-        tabs.open(tab(ArchetypeTab.FLAT) { it -> FlatView(state, it, flatTabs) })
-        tabs.open(tab(ArchetypeTab.OPT) { it -> OptView(state, it, optTabs) })
-        tabs.open(tab(ArchetypeTab.VALIDITY) { it -> ValidityView(it, state.compileRevision) })
-        tabs.open(tab(ArchetypeTab.ADL14_CODES) { it -> Adl14CodesView(it) })
-        tabs.select(ArchetypeTab.DESCRIPTION.name)
+@Composable
+private fun ArchetypePage(state: LibraryState, payload: ArchetypeTabPayload) {
+    val archetype = payload.archetype
+    Column(Modifier.fillMaxSize()) {
+        // shown afresh as the library is compiled
+        val revision = state.compileRevision
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AwbIcons.painter(archetype)?.let { it -> IconImage(it) }
+            Text(archetype.id.physicalId, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                compileSummary(archetype, revision),
+                Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        TabbedPane(payload.pages, Modifier.fillMaxSize(), closable = false)
     }
 }
 
@@ -133,34 +221,33 @@ fun ToggleChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * The tool bar of the page of [archetype]: its icon, id, and compile state (as of [revision]);
- * the form (differential or flat) and language to show it in.
+ * The tool bar over the archetypes of the window of [state]: [search] (of the tree of the
+ * library) at the left; the form (differential or flat) and language to show the archetypes in at
+ * the right.
  */
 @Composable
-private fun ArchetypeToolBar(state: LibraryState, archetype: ArchLibArchetype, revision: Int) {
+fun ArchetypesToolBar(state: LibraryState, search: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        AwbIcons.painter(archetype)?.let { it -> IconImage(it) }
-        Text(archetype.id.physicalId, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
-        Text(compileSummary(archetype, revision), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        search()
         Spacer(Modifier.weight(1f))
         ToggleChip("Differential", !state.isFlatView) { state.isFlatView = false }
         ToggleChip("Flat", state.isFlatView) { state.isFlatView = true }
-        LanguageSelector(state, archetype)
+        LanguageSelector(state, state.selected)
     }
 }
 
-/** The choice of the language to show archetypes in, among those of [archetype]. */
+/** The choice of the language to show archetypes in, among those of [archetype] (that shown); none if null. */
 @Composable
-private fun LanguageSelector(state: LibraryState, archetype: ArchLibArchetype) {
-    val languages = archetype.differentialArchetype?.languagesAvailable?.sorted() ?: emptyList()
+private fun LanguageSelector(state: LibraryState, archetype: ArchLibArchetype?) {
+    val languages = archetype?.differentialArchetype?.languagesAvailable?.sorted() ?: emptyList()
     var isExpanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { isExpanded = true }, enabled = languages.isNotEmpty()) {
-            Text("Language: ${shownLanguage(state, archetype) ?: "-"} ▾", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+            Text("Language: ${archetype?.let { it -> shownLanguage(state, it) } ?: state.language ?: "-"} ▾", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
         }
         DropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
             languages.forEach { language ->

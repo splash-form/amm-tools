@@ -22,6 +22,8 @@ dependencies {
     implementation(compose.material3)
     // the generic UI components of the workbenches (from bmm-tools)
     implementation("org.splashform:workbenchUi:$bmmToolsVersion")
+    // the BMM icons and closure trees, for the RM over the definition of archetypes
+    implementation("org.splashform:bmmUi:$bmmToolsVersion")
 
     implementation(project(":ammUtils"))
     implementation(project(":ammModel"))

@@ -38,7 +38,8 @@ includeBuild("../bmm-tools")
 
 (`includeBuild("../bmm-tools")` is also needed for `bmmModel`/`bmmParser`, consumed by the
 archetype-repository catalogue code — see its own entry in `settings.gradle.kts` — and for
-`workbenchUi`, the UI components of the workbenches, used by `awbGui`.)
+`workbenchUi`, the UI components of the workbenches, and `bmmUi`, the BMM icons and class closure
+trees, both used by `awbGui`.)
 
 ## Applications
 

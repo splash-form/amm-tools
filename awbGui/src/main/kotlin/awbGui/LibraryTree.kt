@@ -4,6 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import bmmCompiler.BmmEnv
+import bmmCompiler.BmmRepository
+import java.io.File
+import java.util.IdentityHashMap
 import org.jetbrains.skia.Image as SkiaImage
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
@@ -16,6 +20,12 @@ import org.splashform.archetypeLibrary.ArchLibPackage
 import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
 import org.splashform.archetypeLibrary.ArchetypeLibrary
+import org.splashform.bmmModel.metaModel.metaClass.BmmClass
+import org.splashform.bmmModel.metaModel.model.BmmModel
+import org.splashform.bmmUi.BmmIcons
+import org.splashform.bmmUi.RmIconSource
+import org.splashform.bmmUi.RmIcons
+import org.splashform.workbenchUi.SvgIcons
 import org.splashform.workbenchUi.TreeItem
 import org.splashform.workbenchUi.TreeSource
 
@@ -68,7 +78,8 @@ class LibraryTreeSource(library: ArchetypeLibrary, mode: LibraryTreeMode) : Tree
 
 /**
  * The icons of the archetype workbench (from the ADL Workbench): of the nodes of the trees of
- * libraries, by kind and, for archetypes, compile state; and of the RM classes of openEHR.
+ * libraries, by kind and, for archetypes, compile state; and the sources of the icons of the RM
+ * classes (see [RmIcons]).
  */
 object AwbIcons {
 
@@ -78,12 +89,37 @@ object AwbIcons {
     fun painter(item: ArchLibItem): Painter? =
         when (item) {
             is ArchLibArchetype -> icon(ARCHETYPE_DIR, archetypeIconName(item))
-            is ArchLibClass -> rmClassIcon(item) ?: icon(ARCHETYPE_DIR, "model")
+            is ArchLibClass -> icon(ARCHETYPE_DIR, "model")
             is ArchLibPackage, is ArchLibDomain -> icon(ARCHETYPE_DIR, "model_group")
             is ArchLibFilesysItem -> icon(ARCHETYPE_DIR, "file_folder")
             is ArchLibArtefactTypeItem -> icon(ARCHETYPE_DIR, "archetype_category")
             else -> null
         }
+
+    /** The source of the icons of the RM [model], from the BMM repository that has it; null if none has it. */
+    fun rmIconSource(model: BmmModel): RmIconSource? =
+        synchronized(modelSources) {
+            modelSources.getOrPut(model) {
+                BmmEnv.bmmRepositories.values.firstOrNull { it -> it.bmmModels.values.any { m -> m === model } }?.let { it -> iconSource(it) }
+            }
+        }
+
+    /** The source of the icons of the RM that has [bmmClass], from the BMM repository that has it; null if none has it. */
+    fun rmIconSource(bmmClass: BmmClass): RmIconSource? =
+        synchronized(classSources) {
+            classSources.getOrPut(bmmClass) {
+                BmmEnv.bmmRepositories.values.firstOrNull { repository ->
+                    repository.bmmModels.values.any { it -> it.hasClassDefinition(bmmClass.name) && it.classDefinition(bmmClass.name) === bmmClass }
+                }?.let { it -> iconSource(it) }
+            }
+        }
+
+    private fun iconSource(repository: BmmRepository): RmIconSource =
+        RmIconSource(repository.key, File(repository.absSrcRepoDir, RmIcons.PUBLISHED_ICONS_PATH))
+
+    private val modelSources: MutableMap<BmmModel, RmIconSource?> = IdentityHashMap()
+
+    private val classSources: MutableMap<BmmClass, RmIconSource?> = IdentityHashMap()
 
     /** The icon [name] of the tools. */
     fun tool(name: String): Painter? = icon(ARCHETYPE_DIR, name)
@@ -109,13 +145,6 @@ object AwbIcons {
         return kind + suffix
     }
 
-    /** The icon of the RM class of [item], if one of openEHR with an icon. */
-    private fun rmClassIcon(item: ArchLibClass): Painter? {
-        val publisher = generateSequence(item.parent) { it -> it.parent }.filterIsInstance<ArchLibPackage>().firstOrNull()
-            ?.qualifiedName?.substringBefore('-')?.lowercase()
-        return if (publisher == OPENEHR) icon(OPENEHR_RM_DIR, item.name.lowercase()) else null
-    }
-
     private fun icon(directory: String, name: String): Painter? {
         val path = "/$directory/$name.png"
         return painters.getOrPut(path) {
@@ -126,14 +155,24 @@ object AwbIcons {
     }
 
     private const val ARCHETYPE_DIR: String = "icons/archetype"
-    private const val OPENEHR_RM_DIR: String = "icons/rm/openehr"
-    private const val OPENEHR: String = "openehr"
 }
 
-/** The icon of the node [item] of a tree of a library. */
+/**
+ * The icon of the node [item] of a tree of a library: of an RM class, that published with its RM
+ * (see [RmIcons]) if any, else that of BMM classes (e.g. abstract or not); of a package of an RM
+ * (e.g. EHR), that of packages; of a domain (the top of the tree of RM classes), that of a model.
+ */
 @Composable
 fun libraryTreeIcon(item: TreeItem): Painter? =
-    (item.payload as? ArchLibItem)?.let { it -> AwbIcons.painter(it) }
+    when (val payload = item.payload) {
+        is ArchLibClass -> AwbIcons.rmIconSource(payload.classDefinition)?.let { it -> RmIcons.painter(it, payload.classDefinition) }
+            ?: BmmIcons.painter(payload.classDefinition)
+            ?: AwbIcons.painter(payload)
+        is ArchLibPackage -> libraryIcons.painter(PACKAGE_ICON) ?: AwbIcons.painter(payload)
+        is ArchLibDomain -> libraryIcons.painter(MODEL_ICON) ?: AwbIcons.painter(payload)
+        is ArchLibItem -> AwbIcons.painter(payload)
+        else -> null
+    }
 
 // ---- Search ----
 
@@ -180,3 +219,9 @@ class LibraryTreeSearch(source: LibraryTreeSource) {
         private const val MAX_MATCHES: Int = 200
     }
 }
+
+/** The generic SVG icons of the trees of libraries. */
+private val libraryIcons: SvgIcons = SvgIcons("icons/library")
+
+private const val MODEL_ICON: String = "model"
+private const val PACKAGE_ICON: String = "package"

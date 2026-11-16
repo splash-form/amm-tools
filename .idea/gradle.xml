@@ -13,6 +13,7 @@
                   <project path="$PROJECT_DIR$/../bmm-tools/bmmModel" />
                   <project path="$PROJECT_DIR$/../bmm-tools/bmmParser" />
                   <project path="$PROJECT_DIR$/../bmm-tools/bmmPublish" />
+                  <project path="$PROJECT_DIR$/../bmm-tools/bmmWorkbench" />
                   <project path="$PROJECT_DIR$/../bmm-tools/elParser" />
                   <project path="$PROJECT_DIR$/../bmm-tools/grammarTest" />
                 </projects>
@@ -58,6 +59,7 @@
             <option value="$PROJECT_DIR$/../bmm-tools/bmmModel" />
             <option value="$PROJECT_DIR$/../bmm-tools/bmmParser" />
             <option value="$PROJECT_DIR$/../bmm-tools/bmmPublish" />
+            <option value="$PROJECT_DIR$/../bmm-tools/bmmWorkbench" />
             <option value="$PROJECT_DIR$/../bmm-tools/buildSrc" />
             <option value="$PROJECT_DIR$/../bmm-tools/elParser" />
             <option value="$PROJECT_DIR$/../bmm-tools/grammarTest" />

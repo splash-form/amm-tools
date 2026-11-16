@@ -85,9 +85,12 @@ class LibraryState(app: AwbApp) {
     var selectedId: String? by mutableStateOf(null)
         private set
 
-    /** The archetype selected; null if none. */
-    var selected: ArchLibArchetype? by mutableStateOf(null)
-        private set
+    /** The tabs of the archetypes open (one per archetype). */
+    val archetypeTabs: ArchetypeTabs = ArchetypeTabs(this)
+
+    /** The archetype shown (of the tab selected); null if none. */
+    val selected: ArchLibArchetype?
+        get() = archetypeTabs.selected
 
     /**
      * The language in which to show archetypes, if they have it (else in their original
@@ -96,7 +99,7 @@ class LibraryState(app: AwbApp) {
     var language: String? by mutableStateOf(null)
 
     /** True to show the flat form of archetypes (inheritance-flattened), false for the differential form. */
-    var isFlatView: Boolean by mutableStateOf(false)
+    var isFlatView: Boolean by mutableStateOf(true)
 
     // ---- Compile ----
 
@@ -162,7 +165,7 @@ class LibraryState(app: AwbApp) {
                         libraryInterface = it
                         library = it.library
                         selectedId = null
-                        selected = null
+                        archetypeTabs.closeAll()
                         treeStates.clear()
                         showTree(treeMode)
                         status = libraryStatus()
@@ -298,7 +301,7 @@ class LibraryState(app: AwbApp) {
 
     fun select(item: TreeItem) {
         selectedId = item.id
-        (item.payload as? ArchLibArchetype)?.let { it -> selected = it }
+        (item.payload as? ArchLibArchetype)?.let { it -> archetypeTabs.open(it) }
     }
 
     /** A compile of the library, which can be stopped ([isCancelled]). */

@@ -1,0 +1,535 @@
+package org.splashform.awbGui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.unit.dp
+import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Assertion
+import org.splashform.aom2.model.archetype.MultiplicityInterval
+import org.splashform.aom2.model.constraint.ArchetypeConstraint
+import org.splashform.aom2.model.constraint.ArchetypeSlot
+import org.splashform.aom2.model.constraint.CArchetypeRoot
+import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.constraint.CComplexObjectProxy
+import org.splashform.aom2.model.constraint.CObject
+import org.splashform.aom2.model.constraint.SpecialisationStatus
+import org.splashform.aom2.model.primitive.CPrimitiveObject
+import org.splashform.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
+import org.splashform.archetypeLibrary.ArchLibArchetype
+import org.splashform.bmmModel.metaModel.feature.BmmProperty
+import org.splashform.bmmModel.metaModel.metaClass.BmmClass
+import org.splashform.bmmModel.metaModel.model.BmmModel
+import org.splashform.bmmUi.BmmIcons
+import org.splashform.bmmUi.ClosureClass
+import org.splashform.bmmUi.ClosureNode
+import org.splashform.bmmUi.ClosureProperty
+import org.splashform.bmmUi.ClosureTreeSource
+import org.splashform.bmmUi.RmIcons
+import org.splashform.workbenchUi.SvgIcons
+import org.splashform.workbenchUi.TableColumn
+import org.splashform.workbenchUi.TextPart
+import org.splashform.workbenchUi.TreeItem
+import org.splashform.workbenchUi.TreeSource
+import org.splashform.workbenchUi.TreeState
+import org.splashform.workbenchUi.TreeView
+
+/**
+ * The choices of a window as to how the definition of archetypes is shown, kept from one
+ * archetype to the next: in domain terms or RM terms ([isDomainView]), with the node ids, and
+ * with the properties of the RM classes not constrained.
+ */
+class DefinitionViewState {
+
+    /**
+     * True to show the nodes in domain terms: by the texts of their codes (the RM class only of
+     * the nodes with none), with the icons of their RM classes (domain icons, e.g. observation,
+     * quantity); false to show them in RM terms: by their RM classes, with the generic icons of
+     * the AOM.
+     */
+    var isDomainView: Boolean by mutableStateOf(true)
+
+    var isNodeIds: Boolean by mutableStateOf(false)
+
+    var isRmOverlay: Boolean by mutableStateOf(false)
+}
+
+/**
+ * A node of the definition of an archetype: [constraint], with its specialisation [status]; for
+ * an object, the [code] shown (its node id, if shown) and the [text] of its code (in the language
+ * shown), if any; for an attribute, the [rmProperty] it constrains, if known.
+ */
+data class ConstraintNode(
+    val constraint: ArchetypeConstraint,
+    val status: SpecialisationStatus,
+    val code: String? = null,
+    val text: String? = null,
+    val rmProperty: BmmProperty? = null
+)
+
+/** An assertion of a slot (an include if [isInclude], else an exclude), with the [status] of the slot. */
+data class SlotAssertionNode(val assertion: Assertion, val isInclude: Boolean, val status: SpecialisationStatus)
+
+/** A property of the RM class of an object that the archetype does not constrain, shown over it (see [DefinitionViewState.isRmOverlay]). */
+data class RmPropertyNode(val property: BmmProperty, val closure: ClosureProperty)
+
+/**
+ * The definition of [archetype] as a tree-table: differential or flat as chosen in [state] (flat
+ * only if valid); each node with its icon (by kind, occurrences and specialisation status), its
+ * occurrences or existence, cardinality, constraint, and the description of its code, in the
+ * language shown.
+ */
+@Composable
+fun DefinitionView(state: LibraryState, archetype: ArchLibArchetype, view: DefinitionViewState) {
+    val shown = shownArchetype(state, archetype)
+    val language = shownLanguage(state, archetype)
+    when {
+        shown == null || language == null ->
+            CentredText(if (archetype.compileAttempted) "Not parsed: ${archetype.compilationState.displayName.lowercase()} (see Validity)" else "Not compiled yet")
+        else -> {
+            val refModel = runCatching { archetype.refModel }.getOrNull()
+            val options = DefinitionOptions(language, view.isNodeIds, view.isRmOverlay)
+            // the texts of the codes inherited are in the terminology of the flat archetype only
+            val texts = (if (archetype.isValid) archetype.flatArchetype else null) ?: shown
+            val source = remember(shown, options) { DefinitionTreeSource(shown, texts, refModel, options) }
+            // the tree shown before for this archetype (with other options), whose nodes expanded are kept
+            val previous = remember(shown) { mutableStateOf<TreeState?>(null) }
+            val treeState = remember(source) {
+                TreeState(source, previous.value).also { it ->
+                    if (previous.value == null)
+                        expandStructure(it, source, parentClassMatcher(refModel))
+                    previous.value = it
+                }
+            }
+            val rmColour = RM_COLOUR
+            Column(Modifier.fillMaxSize()) {
+                DefinitionOptionsBar(view)
+                HorizontalDivider()
+                TreeView(
+                    state = treeState,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                    icon = { it -> definitionIcon(it, view.isDomainView, refModel) },
+                    labelParts = { it -> definitionLabel(it, view.isDomainView, rmColour) },
+                    columns = definitionColumns(texts, language),
+                    treeColumnTitle = "Node",
+                    treeColumnWeight = 0.52f
+                )
+            }
+        }
+    }
+}
+
+/** The choices of how the definition is shown, and the key of the colours of the specialisation statuses. */
+@Composable
+private fun DefinitionOptionsBar(view: DefinitionViewState) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        ToggleChip("Domain", view.isDomainView) { view.isDomainView = true }
+        ToggleChip("RM", !view.isDomainView) { view.isDomainView = false }
+        Spacer(Modifier.width(12.dp))
+        ToggleChip("Node ids", view.isNodeIds) { view.isNodeIds = !view.isNodeIds }
+        ToggleChip("RM properties", view.isRmOverlay) { view.isRmOverlay = !view.isRmOverlay }
+        Spacer(Modifier.width(16.dp))
+        StatusKey()
+        Text("RM", Modifier.padding(horizontal = 4.dp), color = RM_COLOUR, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** The colours of the specialisation statuses. */
+@Composable
+private fun StatusKey() {
+    listOf(SpecialisationStatus.ADDED, SpecialisationStatus.REDEFINED, SpecialisationStatus.INHERITED).forEach { status ->
+        Text(
+            status.name.lowercase(),
+            Modifier.padding(horizontal = 4.dp),
+            color = statusColour(status) ?: MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelMedium
+        )
+    }
+}
+
+// ---- Tree ----
+
+/** What the tree of a definition shows (beyond the archetype): its texts in [language], with node ids, with the RM properties not constrained. */
+data class DefinitionOptions(val language: String, val isNodeIds: Boolean, val isRmOverlay: Boolean)
+
+/**
+ * The definition of [archetype] as a tree: objects, with their attributes under them, and the
+ * objects of each attribute under it; the assertions of a slot under it; the texts of the codes
+ * from the terminology of [texts] (e.g. the flat form of [archetype], which has those inherited). If
+ * [DefinitionOptions.isRmOverlay], the properties of the RM class (in [refModel]) of each object
+ * that are not constrained are also under it, each expanding to its closure in the RM.
+ */
+class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: BmmModel?, options: DefinitionOptions) : TreeSource {
+
+    val archetype: Archetype = archetype
+
+    val texts: Archetype = texts
+
+    val refModel: BmmModel? = refModel
+
+    val options: DefinitionOptions = options
+
+    /** The specialisation depth of [archetype], by which the status of the nodes of a differential archetype is worked out. */
+    private val depth: Int = archetype.specialisationDepth
+
+    /** The closure trees of the RM classes, by class name, which expand the RM properties. */
+    private val closures: MutableMap<String, ClosureTreeSource> = mutableMapOf()
+
+    override fun roots(): List<TreeItem> =
+        listOf(objectItem("", archetype.definition, 0, null))
+
+    override fun children(item: TreeItem): List<TreeItem> =
+        when (val payload = item.payload) {
+            is ConstraintNode -> when (val node = payload.constraint) {
+                is CComplexObjectProxy -> emptyList()
+                is CComplexObject -> {
+                    val rmProperties = rmClass(node)?.asFlatProperties()?.features?.values?.filterIsInstance<BmmProperty>()?.associateBy { it -> it.name } ?: emptyMap()
+                    node.attributes.map { it -> attributeItem(item.id, it, payload.status, rmProperties[it.rmAttributeName].takeIf { _ -> it.differentialPath == null }) } +
+                        rmPropertyItems(item.id, node)
+                }
+                is CAttribute -> node.children.mapIndexed { index, it -> objectItem(item.id, it, index, payload.status) }
+                is ArchetypeSlot ->
+                    node.includes.map { it -> TreeItem("${item.id}/+${it.sourceText}", it.sourceText, "", false, SlotAssertionNode(it, true, payload.status)) } +
+                        node.excludes.map { it -> TreeItem("${item.id}/-${it.sourceText}", it.sourceText, "", false, SlotAssertionNode(it, false, payload.status)) }
+                else -> emptyList()
+            }
+            is RmPropertyNode -> closure(payload.closure.branch.first()).children(item.copy(payload = payload.closure))
+            is ClosureNode -> closure(payload.branch.first()).children(item)
+            else -> emptyList()
+        }
+
+    private fun objectItem(parentId: String, node: CObject, index: Int, parentStatus: SpecialisationStatus?): TreeItem {
+        val status = objectStatus(node, parentStatus)
+        val hasChildren = when (node) {
+            is CComplexObjectProxy -> false
+            is CComplexObject -> node.attributes.isNotEmpty() || (options.isRmOverlay && rmProperties(node).isNotEmpty())
+            is ArchetypeSlot -> node.includes.isNotEmpty() || node.excludes.isNotEmpty()
+            else -> false
+        }
+        val code = node.nodeId.takeIf { it -> options.isNodeIds && it.isNotEmpty() && node !is CPrimitiveObject }
+        val text = node.nodeId.takeIf { it -> node !is CPrimitiveObject && it.isNotEmpty() }
+            ?.let { it -> texts.terminology.definitionForCode(options.language, it)?.text }
+        return TreeItem("$parentId/[${node.nodeId}]#$index", node.rmTypeName, aomTypeName(node::class.simpleName ?: ""), hasChildren, ConstraintNode(node, status, code, text))
+    }
+
+    private fun attributeItem(parentId: String, node: CAttribute, parentStatus: SpecialisationStatus, rmProperty: BmmProperty?): TreeItem {
+        val name = node.differentialPath ?: node.rmAttributeName
+        val status = if (parentStatus == SpecialisationStatus.ADDED || !archetype.isDifferential) parentStatus else attributeStatus(node, parentStatus)
+        return TreeItem("$parentId/@$name", name, "C_ATTRIBUTE", node.children.isNotEmpty(), ConstraintNode(node, status, rmProperty = rmProperty))
+    }
+
+    /**
+     * The specialisation status of [node]: in a flat archetype, as set by the flattener; in a
+     * differential archetype, from its node id (that of a primitive object, from its attribute).
+     */
+    private fun objectStatus(node: CObject, parentStatus: SpecialisationStatus?): SpecialisationStatus {
+        val codeStatus = codeStatus(node)
+        return when {
+            depth == 0 -> SpecialisationStatus.ADDED
+            // a code added or redefined at this level says so, whatever the flattener set (e.g. the root)
+            codeStatus == SpecialisationStatus.ADDED || codeStatus == SpecialisationStatus.REDEFINED -> codeStatus
+            !archetype.isDifferential -> node.specialisationStatus.takeIf { it -> it != SpecialisationStatus.UNDEFINED } ?: parentStatus ?: SpecialisationStatus.ADDED
+            node is CPrimitiveObject -> parentStatus ?: SpecialisationStatus.ADDED
+            // a node of a differential archetype with an inherited code redefines it (e.g. its occurrences)
+            codeStatus == SpecialisationStatus.INHERITED -> SpecialisationStatus.REDEFINED
+            else -> parentStatus ?: SpecialisationStatus.ADDED
+        }
+    }
+
+    /** The specialisation status of [node] by its code, at the level of [archetype]; null if it has no code (e.g. a primitive object). */
+    private fun codeStatus(node: CObject): SpecialisationStatus? =
+        node.nodeId.takeIf { it -> node !is CPrimitiveObject && Adl2TermCodeTools.isValidCode(it) }
+            ?.let { it -> Adl2TermCodeTools.specialisationStatusFromCode(it, depth) }
+            ?.takeIf { it -> it != SpecialisationStatus.UNDEFINED }
+
+    /** In a differential archetype, an attribute under a redefined object is redefined, unless its objects are all added. */
+    private fun attributeStatus(node: CAttribute, parentStatus: SpecialisationStatus): SpecialisationStatus =
+        when {
+            node.children.isNotEmpty() && node.children.all { it -> objectStatus(it, null) == SpecialisationStatus.ADDED } -> SpecialisationStatus.ADDED
+            else -> SpecialisationStatus.REDEFINED
+        }
+
+    // ---- RM overlay ----
+
+    /** The RM class of [node]; null if none in the RM. */
+    private fun rmClass(node: CObject): BmmClass? =
+        refModel?.let { model -> runCatching { model.takeIf { it -> it.hasClassDefinition(node.rmTypeName) }?.classDefinition(node.rmTypeName) }.getOrNull() }
+
+    /** The properties of the RM class of [node] that it does not constrain. */
+    private fun rmProperties(node: CComplexObject): List<BmmProperty> {
+        val cls = rmClass(node) ?: return emptyList()
+        val constrained = node.attributes.map { it -> it.rmAttributeName }.toSet()
+        return cls.asFlatProperties().features.values.filterIsInstance<BmmProperty>().filter { it -> it.name !in constrained }
+    }
+
+    private fun rmPropertyItems(parentId: String, node: CComplexObject): List<TreeItem> {
+        if (!options.isRmOverlay)
+            return emptyList()
+        val cls = rmClass(node) ?: return emptyList()
+        return rmProperties(node).map { it ->
+            TreeItem("$parentId/~${it.name}", it.name, "", true, RmPropertyNode(it, ClosureProperty(it, listOf(cls), 1)))
+        }
+    }
+
+    private fun closure(rootClass: BmmClass): ClosureTreeSource =
+        closures.getOrPut(rootClass.name) { ClosureTreeSource(rootClass) }
+}
+
+/**
+ * The matcher of the RM types conforming to the archetype parent class of [refModel] (its AMM
+ * profile's `archetype_parent_class`, e.g. LOCATABLE for openEHR); null if it has none.
+ */
+private fun parentClassMatcher(refModel: BmmModel?): ((String) -> Boolean)? {
+    val model = refModel ?: return null
+    val parentClass = model.ammProfile?.archetypeParentClass?.takeIf { it -> it.isNotEmpty() } ?: return null
+    return { rmType -> runCatching { model.typeConformsTo(rmType, parentClass) }.getOrDefault(false) }
+}
+
+/**
+ * Expand the tree of [source] (in [state]) as far as the structure of the archetype: the
+ * attributes, and the objects of the archetype parent class of its RM ([isParentClass], e.g.
+ * LOCATABLE), except those with none under them (e.g. ELEMENTs), whose contents are only shown on
+ * demand; the root is expanded whatever its class. The RM properties shown over the constraints
+ * are not expanded. If [isParentClass] is null (no parent class), all the constraints are
+ * expanded. At most [maxRows] nodes are visited.
+ */
+fun expandStructure(state: TreeState, source: TreeSource, isParentClass: ((String) -> Boolean)?, maxRows: Int = MAX_EXPANDED_ROWS) {
+    var rows = 0
+    // true if [item] is an object of the parent class, or has one under it
+    fun visit(item: TreeItem, isRoot: Boolean): Boolean {
+        val node = (item.payload as? ConstraintNode)?.constraint ?: return false
+        rows++
+        val children = if (item.hasChildren && rows < maxRows) source.children(item) else emptyList()
+        // all are visited (not any), to expand the attributes under each
+        val hasParentClass = children.map { it -> visit(it, false) }.any { it -> it }
+        val isParentClassObject = node is CObject && isParentClass?.invoke(node.rmTypeName) == true
+        val isExpanded = when {
+            !item.hasChildren -> false
+            isParentClass == null || isRoot || node is CAttribute -> true
+            else -> isParentClassObject && hasParentClass
+        }
+        if (isExpanded)
+            state.expand(item)
+        return hasParentClass || isParentClassObject
+    }
+    source.roots().forEach { it -> visit(it, true) }
+}
+
+// ---- Rendering ----
+
+/**
+ * The label of a node: an object, if [isDomainView], as the text of its code (or its RM type if
+ * none), else as its RM type and the text of its code; with its node id if shown, in the form
+ * `id4.1|text|`; an attribute as its name; an RM property (not constrained) in [rmColour].
+ */
+private fun definitionLabel(item: TreeItem, isDomainView: Boolean, rmColour: Color): List<TextPart>? =
+    when (val payload = item.payload) {
+        is ConstraintNode -> {
+            val colour = statusColour(payload.status)?.takeIf { _ -> payload.status != SpecialisationStatus.ADDED }
+            when (val node = payload.constraint) {
+                is CObject -> {
+                    val rmType = TextPart(node.rmTypeName, color = colour).takeIf { _ -> !isDomainView || payload.text == null }
+                    val separator = TextPart(" ").takeIf { _ -> rmType != null && (payload.code != null || payload.text != null) }
+                    listOfNotNull(rmType, separator) + codedText(payload.code, payload.text, colour)
+                }
+                else -> listOf(TextPart(item.label, color = colour))
+            }
+        }
+        is SlotAssertionNode -> listOf(TextPart(if (payload.isInclude) "include" else "exclude", isSubdued = true))
+        is RmPropertyNode, is ClosureNode -> listOf(TextPart(item.label, color = rmColour))
+        else -> null
+    }
+
+/**
+ * [code] and [text] in the standard form `code|text|` (the code and bars subdued), or either
+ * alone if the other is null.
+ */
+private fun codedText(code: String?, text: String?, colour: Color?): List<TextPart> =
+    when {
+        code != null && text != null -> listOf(TextPart("$code|", isSubdued = true), TextPart(text, color = colour), TextPart("|", isSubdued = true))
+        code != null -> listOf(TextPart(code, isSubdued = true))
+        text != null -> listOf(TextPart(text, color = colour))
+        else -> emptyList()
+    }
+
+/**
+ * The icon of a node: if [isDomainIcons], that of its RM class (in [refModel]), if it has one;
+ * else by its AOM kind, occurrences and specialisation status.
+ */
+@Composable
+private fun definitionIcon(item: TreeItem, isDomainIcons: Boolean, refModel: BmmModel?): Painter? =
+    when (val payload = item.payload) {
+        is ConstraintNode -> (if (isDomainIcons) domainIcon(payload.constraint, refModel) else null) ?: aomIcon(payload)
+        is SlotAssertionNode -> amIcons.painter(if (payload.isInclude) "slot_include" else "slot_exclude")
+        is RmPropertyNode -> BmmIcons.painter(payload.property)
+        is ClosureProperty -> BmmIcons.painter(payload.property)
+        is ClosureClass -> payload.bmmClass?.let { it -> BmmIcons.painter(it) }
+        else -> null
+    }
+
+/**
+ * The domain icon of [node], an object of the definition of an archetype on [refModel]: that of
+ * its RM class published with the RM (see [RmIcons]; a slot or a reference to an archetype in its
+ * variant), else that of BMM classes (e.g. abstract or not); null if its class is not in [refModel].
+ */
+@Composable
+private fun domainIcon(node: ArchetypeConstraint, refModel: BmmModel?): Painter? {
+    val obj = node as? CObject ?: return null
+    val cls = refModel?.let { model -> runCatching { model.takeIf { it -> it.hasClassDefinition(obj.rmTypeName) }?.classDefinition(obj.rmTypeName) }.getOrNull() }
+    val source = refModel?.let { it -> AwbIcons.rmIconSource(it) }
+    val variant = when (obj) {
+        is ArchetypeSlot -> SLOT_VARIANT
+        is CArchetypeRoot -> REFERENCE_VARIANT
+        else -> null
+    }
+    return when (cls) {
+        null -> null
+        else -> source?.let { it -> RmIcons.painter(it, cls, obj.rmTypeName, variant) } ?: BmmIcons.painter(cls)
+    }
+}
+
+private const val SLOT_VARIANT: String = "slot"
+private const val REFERENCE_VARIANT: String = "reference"
+
+@Composable
+private fun aomIcon(node: ConstraintNode): Painter? {
+    val constraint = node.constraint
+    if (constraint is CAttribute)
+        // the same as the icons of the properties of BMM classes
+        return BmmIcons.propertyPainter(constraint.isMultiple, attributeIsMandatory(constraint, node.rmProperty))
+    val kind = when (constraint) {
+        is CArchetypeRoot -> "c_archetype_root"
+        is CComplexObjectProxy -> "c_complex_object_proxy"
+        is CComplexObject -> "c_complex_object"
+        is ArchetypeSlot -> "archetype_slot"
+        is CPrimitiveObject -> "c_primitive_object"
+        else -> return null
+    }
+    val status = when (node.status) {
+        SpecialisationStatus.REDEFINED -> "redefined"
+        SpecialisationStatus.INHERITED -> "inherited"
+        else -> "added"
+    }
+    return amIcons.painter("$kind-${multiplicityName(constraint)}-$status")
+}
+
+/** True if [node] is mandatory: by its existence, else by that of the RM property [rmProperty] it constrains, if known. */
+fun attributeIsMandatory(node: CAttribute, rmProperty: BmmProperty?): Boolean =
+    node.existence?.isMandatory ?: rmProperty?.isMandatory ?: false
+
+/** The multiplicity of [node] in the names of the icons: of the occurrences of an object, of the existence and cardinality of an attribute. */
+fun multiplicityName(node: ArchetypeConstraint): String {
+    val (isMultiple, isMandatory) = when (node) {
+        is CAttribute -> node.isMultiple to (node.existence?.isMandatory ?: false)
+        is CObject -> when (val occurrences = node.occurrences) {
+            null -> (node.parent as? CAttribute)?.isMultiple.let { it -> it == true } to ((node.parent as? CAttribute)?.isMultiple != true)
+            else -> occurrences.isMultiple to (occurrences.lower >= 1)
+        }
+        else -> false to false
+    }
+    return (if (isMultiple) "multiple" else "single") + "_" + (if (isMandatory) "mandatory" else "optional")
+}
+
+/** The colour of the specialisation [status] (as in the icons); null for none. */
+fun statusColour(status: SpecialisationStatus): Color? =
+    when (status) {
+        SpecialisationStatus.ADDED -> ADDED_COLOUR
+        SpecialisationStatus.REDEFINED -> REDEFINED_COLOUR
+        SpecialisationStatus.INHERITED -> INHERITED_COLOUR
+        SpecialisationStatus.UNDEFINED -> null
+    }
+
+/** The columns of the tree-table of the definition of [archetype], in [language]. */
+/**
+ * The columns of the tree-table of the definition of [archetype], in [language]: the existence of
+ * an attribute; the occurrences of an object, or the cardinality of an attribute (each a
+ * constraint of one kind of node only); and the constraint of a leaf node.
+ */
+private fun definitionColumns(archetype: Archetype, language: String): List<TableColumn<TreeItem>> =
+    listOf(
+        TableColumn("Existence", 0.08f, monospace = true, links = { it -> existenceParts(it) }) { it -> existenceParts(it).joinToString("") { part -> part.text } },
+        TableColumn("Occ./Card.", 0.1f, monospace = true) { it -> occurrencesOrCardinalityText(it) },
+        TableColumn("Constraint", 0.3f, monospace = true) { it -> constraintText(it, archetype, language) }
+    )
+
+/**
+ * The existence of an attribute: that of the archetype; else (in grey) that of the RM property
+ * it constrains; and that of an RM property shown over the definition.
+ */
+private fun existenceParts(item: TreeItem): List<TextPart> =
+    when (val payload = item.payload) {
+        is ConstraintNode -> when (val node = payload.constraint) {
+            is CAttribute -> when (val existence = node.existence) {
+                null -> payload.rmProperty?.let { it -> listOf(TextPart(rmExistence(it), color = RM_DEFAULT_COLOUR)) } ?: emptyList()
+                else -> listOf(TextPart(existence.asString()))
+            }
+            else -> emptyList()
+        }
+        is RmPropertyNode -> listOf(TextPart(rmExistence(payload.property), color = RM_DEFAULT_COLOUR))
+        else -> emptyList()
+    }
+
+/** The existence of [property] in its RM: 1 if mandatory, else 0..1. */
+private fun rmExistence(property: BmmProperty): String =
+    (if (property.isMandatory) MultiplicityInterval.makeMandatory() else MultiplicityInterval.makeOptional()).asString()
+
+/** The occurrences of an object, or the cardinality of an attribute. */
+private fun occurrencesOrCardinalityText(item: TreeItem): String =
+    when (val node = (item.payload as? ConstraintNode)?.constraint) {
+        is CAttribute -> node.cardinality?.asString() ?: ""
+        is CObject -> node.occurrences?.asString() ?: ""
+        else -> ""
+    }
+
+/** The constraint of a node other than its structure: of a primitive object, of a reference to an archetype, of a proxy, of a slot. */
+private fun constraintText(item: TreeItem, archetype: Archetype, language: String): String =
+    when (val payload = item.payload) {
+        is ConstraintNode -> when (val node = payload.constraint) {
+            is CTerminologyCode -> {
+                val text = archetype.terminology.definitionForCode(language, node.constraint)?.text
+                node.asString() + (text?.let { it -> "  ($it)" } ?: "")
+            }
+            is CPrimitiveObject -> node.asString()
+            is CArchetypeRoot -> node.archetypeRef
+            is CComplexObjectProxy -> "use_node ${node.targetPath}"
+            is ArchetypeSlot -> if (node.isClosed) "closed" else ""
+            else -> ""
+        }
+        is SlotAssertionNode -> payload.assertion.sourceText
+        else -> ""
+    }
+
+private val amIcons: SvgIcons = SvgIcons("icons/am")
+
+private const val MAX_EXPANDED_ROWS: Int = 5000
+/** The colour of the constraints of the RM that hold where the archetype has none (e.g. the existence of an attribute). */
+private val RM_DEFAULT_COLOUR: Color = Color(0xFF7A7F89)
+
+/** The colour of the properties of the RM shown over the definition. */
+private val RM_COLOUR: Color = Color(0xFF3FA39A)
+private val ADDED_COLOUR: Color = Color(0xFF3B7DDD)
+private val REDEFINED_COLOUR: Color = Color(0xFFE07B24)
+private val INHERITED_COLOUR: Color = Color(0xFF8C919B)

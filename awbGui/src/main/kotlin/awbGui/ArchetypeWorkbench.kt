@@ -196,14 +196,21 @@ private fun FrameWindowScope.ReloadConfigOnFocus(app: AwbApp) {
 
 @Composable
 private fun WindowContent(app: AwbApp, state: LibraryState) {
-    val tabs = remember(state) { archetypeTabs(state) }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             HorizontalSplitPane(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 initialFirstWidth = TREE_WIDTH.dp,
                 first = { LibraryPanel(app, state) },
-                second = { ArchetypePage(state, tabs, Modifier.fillMaxSize()) }
+                second = {
+                    Column(Modifier.fillMaxSize()) {
+                        ArchetypesToolBar(state) {
+                            state.treeSearch?.let { it -> TreeSearch(state, it, Modifier.width(SEARCH_WIDTH.dp)) }
+                        }
+                        HorizontalDivider()
+                        ArchetypeTabsPane(state, Modifier.fillMaxSize())
+                    }
+                }
             )
             ConsolePane(state.console, state.isConsoleExpanded, onToggle = { state.isConsoleExpanded = !state.isConsoleExpanded })
             HorizontalDivider()
@@ -213,7 +220,7 @@ private fun WindowContent(app: AwbApp, state: LibraryState) {
 }
 
 /**
- * The tree of the library of [state], with a search of its nodes over it, and the
+ * The tree of the library of [state], with the choice of the library over it, and the
  * progress of its compile under it; if no library is shown, the libraries that can be opened.
  */
 @Composable
@@ -222,9 +229,8 @@ private fun LibraryPanel(app: AwbApp, state: LibraryState) {
     Column(Modifier.fillMaxSize().padding(4.dp)) {
         when {
             treeState != null -> {
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     LibrarySelector(app, state)
-                    state.treeSearch?.let { it -> TreeSearch(state, it, Modifier.weight(1f)) }
                 }
                 TreeView(
                     state = treeState,
@@ -391,7 +397,8 @@ private fun AwbTheme(content: @Composable () -> Unit) {
 
 private const val WINDOW_TITLE: String = "Archetype Workbench"
 private const val SELECTOR_HEIGHT: Int = 30
-private const val SELECTOR_MAX_WIDTH: Int = 160
+private const val SEARCH_WIDTH: Int = 360
+private const val SELECTOR_MAX_WIDTH: Int = 360
 private const val SELECTOR_MENU_MIN_WIDTH: Int = 480
 private const val SELECTOR_MENU_MAX_WIDTH: Int = 640
 private const val DROP_DOWN_ARROW: String = "\u25BE"
