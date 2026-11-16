@@ -5,6 +5,7 @@ import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.archetypeLibrary.ArchetypeLibraries
 import org.splashform.archetypeLibrary.ArchetypeWorkspace
 import org.splashform.bmmModel.metaModel.model.BmmModel
+import java.io.File
 
 /**
  * Application-wide archetype environment: the default [workspace], for applications that use a
@@ -18,6 +19,24 @@ object ArchetypeEnv {
     /** The archetype libraries of the default [workspace], and the current one. */
     val libraries: ArchetypeLibraries
         get() = workspace.libraries
+
+    /**
+     * Load the reference models: the BMM repositories of the BMM config file [bmmConfigFile] (see
+     * [BmmEnv.readConfig]), each compiled (unless compiled already). Returns the problems found:
+     * why the file could not be read, the reference models that are not directories, those whose
+     * repository could not be compiled; empty if none.
+     */
+    fun loadReferenceModels(bmmConfigFile: File = BmmEnv.DEFAULT_CONFIG_FILE): List<String> {
+        val configError = BmmEnv.readConfig(bmmConfigFile)
+        val failed = BmmEnv.bmmRepositories.values.distinct()
+            .filter { it -> it.bmmModels.isEmpty() }
+            .mapNotNull { repository ->
+                repository.clear()
+                repository.bmmCompiler.loadRepository()
+                if (repository.bmmCompiler.phaseFailed) "${repository.key}: ${repository.absSrcRepoDir.path} does not contain a valid BMM repository" else null
+            }
+        return listOfNotNull(configError) + failed
+    }
 
     fun hasModelForArchetypeId(id: ArchetypeHrid): Boolean =
         BmmEnv.bmmModels.any { model -> model.hasClassDefinition(id.rmClass) }

@@ -232,10 +232,54 @@ class ArchetypeLibraryInterface(rootPath: String) {
     private fun <T> withCompiledLibrary(action: (ArchetypeLibrary) -> T): T {
         val library = library
         return synchronized(library) {
-            val compiler = ArchetypeLibraryCompiler()
-            compiler.setupBuild(ArchetypeCompilerBuildArgs(library, fromScratch = false))
-            compiler.buildAll()
+            compile()
             action(library)
+        }
+    }
+
+    // -------------------------------- Compile --------------------------------
+
+    /**
+     * Compile the archetypes of this library: all of them from scratch if [fromScratch], else
+     * those not compiled already. [onArchetype] is called with each archetype as its compile is
+     * attempted (possibly more than once), e.g. to show progress; the compile is stopped if
+     * [isCancelled] becomes true.
+     */
+    fun compile(fromScratch: Boolean = false, isCancelled: () -> Boolean = { false }, onArchetype: (ArchLibArchetype) -> Unit = { _ -> }) {
+        val library = library
+        synchronized(library) {
+            val compiler = ArchetypeLibraryCompiler()
+            compiler.setArchetypeVisualUpdateAgent { it ->
+                onArchetype(it)
+                if (isCancelled() && !compiler.isInterrupted)
+                    compiler.interruptBuild()
+            }
+            compiler.setupBuild(ArchetypeCompilerBuildArgs(library, fromScratch))
+            when {
+                compiler.executionState != BuildManager.ExecutionState.IS_SETUP -> {}
+                // a build reports its progress in proportion to the archetypes, so needs some
+                library.archetypeCount == 0 -> compiler.finaliseBuild()
+                else -> {
+                    compiler.buildAll()
+                    if (compiler.isInterrupted)
+                        compiler.finaliseBuild()
+                }
+            }
+        }
+    }
+
+    /**
+     * Compile [archetype] of this library, with its specialisation lineage and its suppliers, if
+     * not compiled already; [onArchetype] is called as for [compile].
+     */
+    fun compile(archetype: ArchLibArchetype, onArchetype: (ArchLibArchetype) -> Unit = { _ -> }) {
+        val library = library
+        synchronized(library) {
+            val compiler = ArchetypeLibraryCompiler()
+            compiler.setArchetypeVisualUpdateAgent { it -> onArchetype(it) }
+            compiler.setupBuild(ArchetypeCompilerBuildArgs(library, fromScratch = false))
+            compiler.buildArtefact(archetype)
+            compiler.finaliseBuild()
         }
     }
 

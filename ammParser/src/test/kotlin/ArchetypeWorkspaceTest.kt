@@ -85,6 +85,35 @@ class ArchetypeWorkspaceTest {
         assertTrue(global.isEmpty(), global.take(5).toString())
     }
 
+    @Test
+    fun compilingALibraryReportsEachArchetype() {
+        val libraryInterface = workspaceWithTemplates().libraries.single()
+        val attempted = mutableSetOf<String>()
+        libraryInterface.compile(fromScratch = true) { it -> attempted.add(it.qualifiedName) }
+        val library = libraryInterface.library
+        assertEquals(library.archetypeCount, attempted.size)
+        assertEquals(CompilationState.VALIDATED, library.archetypeWithId(TEMPLATE_ID).compilationState)
+    }
+
+    @Test
+    fun aCompileCancelledStops() {
+        val libraryInterface = workspaceWithTemplates().libraries.single()
+        val attempted = mutableSetOf<String>()
+        libraryInterface.compile(fromScratch = true, isCancelled = { attempted.isNotEmpty() }) { it -> attempted.add(it.qualifiedName) }
+        assertTrue(attempted.size < libraryInterface.library.archetypeCount, "${attempted.size} of ${libraryInterface.library.archetypeCount}")
+        // and the library can be compiled again
+        libraryInterface.compile()
+        assertEquals(CompilationState.VALIDATED, libraryInterface.library.archetypeWithId(TEMPLATE_ID).compilationState)
+    }
+
+    @Test
+    fun anArchetypeIsCompiledWithItsLineage() {
+        val libraryInterface = workspaceWithTemplates().libraries.single()
+        val ara = libraryInterface.library.archetypeWithId(TEMPLATE_ID)
+        libraryInterface.compile(ara)
+        assertEquals(CompilationState.VALIDATED, ara.compilationState)
+    }
+
     private fun workspaceWithTemplates(): ArchetypeWorkspace =
         ArchetypeWorkspace().also { it -> it.libraries.extend(TestRepositories.templateRepoPath.absolutePath) }
 

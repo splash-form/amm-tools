@@ -134,12 +134,8 @@ object AppConfig {
     const val AUTHOR_LICENCE    = "/author_info/licence"
 
     /**
-     * Map<String, String>, e.g.:
-     *
-     * "reference_models": {
-     *      "CKM": "/path/to/ckm/repo",
-     * 		"abc": "/path/to/abd"
-     * 	}
+     * No longer used: the reference models are those of the BMM config file (`bmmwb.cfg.json`,
+     * see `BmmEnv.readConfig`); this entry of the awb config file, if any, is ignored.
      */
     const val REFERENCE_MODELS = "/reference_models"
 

@@ -24,6 +24,9 @@ import org.splashform.grammarUtils.logger.CompilerOptions
 object AwbAppSettings {
     // location of App config file
     var cfgFileDir: String = "./awb.cfg"
+
+    // the BMM config file, of the reference models; if not set, BmmEnv.DEFAULT_CONFIG_FILE
+    var bmmCfgFile: String? = null
     var logging: String = "warn"
 
     // if set, compile the current library: COMPILE_ALL, or a regex matching archetype ids
@@ -51,6 +54,13 @@ fun parseArgs(args: Array<String>) {
         shortName = "c",
         description = "location of awb.cfg file"
     ).required()
+
+    val bmmCfgFile by parser.option(
+        type = ArgType.String,
+        fullName = "bmm-cfg",
+        shortName = "b",
+        description = "location of the BMM config file, of the reference models (default ~/.config/splash/bmmwb.cfg.json)"
+    )
 
     val logging by parser.option(
         type = ArgType.String,
@@ -83,6 +93,7 @@ fun parseArgs(args: Array<String>) {
 
     // set the global config
     AwbAppSettings.cfgFileDir = cfgFileDir
+    AwbAppSettings.bmmCfgFile = bmmCfgFile
     AwbAppSettings.logging = logging
     AwbAppSettings.compile = compile
     AwbAppSettings.adl2Coding = adl2Coding
@@ -96,7 +107,7 @@ fun parseOrFail(args: Array<String>) {
     try {
         parseArgs(args)
     } catch (e: Exception) {
-        val usage = "Usage:\n  $PROGRAM_NAME -c|--cfg <cfg file location> [--logging <debug | trace | info | warn | error>] " +
+        val usage = "Usage:\n  $PROGRAM_NAME -c|--cfg <cfg file location> [-b|--bmm-cfg <BMM config file>] [--logging <debug | trace | info | warn | error>] " +
             "[-k|--compile <${AwbAppSettings.COMPILE_ALL} | archetype id regex>] [-a|--adl2-coding]"
         System.err.println("Error: ${e.message}")
         System.err.println()

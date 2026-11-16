@@ -3,7 +3,6 @@ package awb
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.awb.AppConfig
 import org.splashform.awb.AppConfig.CURRENT_LIBRARY_NAME
-import org.splashform.awb.AppConfig.REFERENCE_MODELS
 import org.splashform.awb.AppConfig.REPOSITORY_LOCATIONS
 import org.splashform.awb.AppDefinitions.AWB_CFG_FILENAME
 import org.splashform.awb.AwbAppSettings
@@ -31,19 +30,11 @@ object AppShell {
             throw IllegalArgumentException("Error: '$cfgFilePath' is not a valid config file")
         AppConfig.init(cfgFileFile)
 
-        // -------------------- read RMs, and also profiles --------------------
-        if (AppConfig.hasPath(REFERENCE_MODELS)) {
-            val rms = AppConfig.getStringMap(REFERENCE_MODELS)
-            rms.forEach { (key, path) ->
-                val repository = BmmEnv.registerRepository(key, path)
-                    ?: throw RuntimeException("Error: '$path' is not a directory")
-                repository.clear()
-                repository.bmmCompiler.loadRepository()
-                if (repository.bmmCompiler.phaseFailed)
-                    throw RuntimeException("Error: '$path' does not contain a valid BMM repository")
-            }
-        } else
-            throw RuntimeException("Error: '$cfgFilePath' does not contain $REFERENCE_MODELS (Map<String, String>)")
+        // -------------------- read RMs: the repositories of the BMM config file --------------------
+        val bmmConfigFile = AwbAppSettings.bmmCfgFile?.let { it -> File(it) } ?: BmmEnv.DEFAULT_CONFIG_FILE
+        ArchetypeEnv.loadReferenceModels(bmmConfigFile).forEach { it -> Logger.warn { it } }
+        if (BmmEnv.bmmModels.isEmpty())
+            throw RuntimeException("Error: no reference models loaded from ${bmmConfigFile.path} (${BmmEnv.REFERENCE_MODELS})")
 
         // ---------- Read archetype libraries - each is a repository, usually a Git repository root point -----------
         if (AppConfig.hasPath(REPOSITORY_LOCATIONS)) {

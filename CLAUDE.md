@@ -37,7 +37,20 @@ includeBuild("../bmm-tools")
 ```
 
 (`includeBuild("../bmm-tools")` is also needed for `bmmModel`/`bmmParser`, consumed by the
-archetype-repository catalogue code — see its own entry in `settings.gradle.kts`.)
+archetype-repository catalogue code — see its own entry in `settings.gradle.kts` — and for
+`workbenchUi`, the UI components of the workbenches, used by `awbGui`.)
+
+## Applications
+
+* `awb`: the command-line archetype tool (compile, export, report a library).
+* `awbGui`: the archetype workbench, a desktop GUI (Compose Multiplatform) browsing archetype
+  libraries, one per window:
+  `./gradlew :awbGui:run --args="[--cfg <awb.cfg.json>] [--bmm-cfg <bmmwb.cfg.json>] [<library>]"`.
+  Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.
+
+Both read the archetype libraries from `~/.config/splash/awb.cfg.json` (`repository.locations`),
+and the reference models from the BMM tools' `~/.config/splash/bmmwb.cfg.json`
+(`reference_models`, see `ArchetypeEnv.loadReferenceModels`).
 
 `ammParser/build.gradle.kts` then references `grammar-core`/`testFixtures` (from `grammar-tools`),
 `elParser` (from `bmm-tools`), and `grammarUtils` (from `grammar-tools`) all by coordinate rather
