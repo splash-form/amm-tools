@@ -1,51 +1,55 @@
 package org.splashform.awbGui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.splashform.archetypeLibrary.ArchLibArchetype
-import org.splashform.grammarUtils.LogLevel
-import org.splashform.grammarUtils.logger.CompileStatus
-import org.splashform.workbenchUi.CodeCompletions
-import org.splashform.workbenchUi.CodeEditor
-import org.splashform.workbenchUi.CodeEditorState
-import org.splashform.workbenchUi.CodeLanguage
 import org.splashform.workbenchUi.IconImage
-import org.splashform.workbenchUi.StyledSpan
 import org.splashform.workbenchUi.Tab
 import org.splashform.workbenchUi.TabbedPane
-import org.splashform.workbenchUi.TableColumn
-import org.splashform.workbenchUi.TableView
 import org.splashform.workbenchUi.TabsState
 
 /** The tabs of the page of an archetype. */
 enum class ArchetypeTab(val title: String) {
+    DESCRIPTION("Description"),
+    TERMINOLOGY("Terminology"),
+    ANNOTATIONS("Annotations"),
     SOURCE("Source"),
-    VALIDITY("Validity")
+    FLAT("Flat"),
+    OPT("OPT"),
+    VALIDITY("Validity"),
+    ADL14_CODES("Adl14 codes")
 }
 
 /**
- * The page of the archetype selected in [state]: a tool bar with its id and compile state, over
- * its [ArchetypeTab]s (the tab selected kept from one archetype to the next).
+ * The page of the archetype selected in [state]: a tool bar with its id, compile state, the
+ * language and form (differential or flat) to show it in, over its [ArchetypeTab]s (the tab
+ * selected kept from one archetype to the next).
  */
 @Composable
 fun ArchetypePage(state: LibraryState, tabs: TabsState, modifier: Modifier = Modifier) {
@@ -55,24 +59,80 @@ fun ArchetypePage(state: LibraryState, tabs: TabsState, modifier: Modifier = Mod
         else -> Column(modifier) {
             // shown afresh as the library is compiled
             val revision = state.compileRevision
-            ArchetypeToolBar(archetype, revision)
+            ArchetypeToolBar(state, archetype, revision)
             HorizontalDivider()
             TabbedPane(tabs, Modifier.fillMaxSize(), closable = false)
         }
     }
 }
 
-/** The tabs of the page of the archetype selected in [state]. */
-fun archetypeTabs(state: LibraryState): TabsState =
+/**
+ * The tabs of the page of the archetype selected in [state]; those with sub-tabs keep the one
+ * selected while other tabs are shown.
+ */
+fun archetypeTabs(state: LibraryState): TabsState {
+    val terminologyTabs = subTabs(TerminologyTab.entries.map { it -> it.name to it.title })
+    val flatTabs = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
+    val optTabs = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
+    fun tab(tab: ArchetypeTab, content: @Composable (ArchLibArchetype) -> Unit): Tab =
+        Tab(tab.name, tab.title) { state.selected?.let { it -> content(it) } }
+    return TabsState().also { tabs ->
+        tabs.open(tab(ArchetypeTab.DESCRIPTION) { it -> DescriptionView(state, it) })
+        tabs.open(tab(ArchetypeTab.TERMINOLOGY) { it -> TerminologyView(state, it, terminologyTabs) })
+        tabs.open(tab(ArchetypeTab.ANNOTATIONS) { it -> AnnotationsView(state, it) })
+        tabs.open(tab(ArchetypeTab.SOURCE) { it -> SourceView(it) })
+        tabs.open(tab(ArchetypeTab.FLAT) { it -> FlatView(state, it, flatTabs) })
+        tabs.open(tab(ArchetypeTab.OPT) { it -> OptView(state, it, optTabs) })
+        tabs.open(tab(ArchetypeTab.VALIDITY) { it -> ValidityView(it, state.compileRevision) })
+        tabs.open(tab(ArchetypeTab.ADL14_CODES) { it -> Adl14CodesView(it) })
+        tabs.select(ArchetypeTab.DESCRIPTION.name)
+    }
+}
+
+/**
+ * The state of sub-tabs, with ids and titles [idsAndTitles], whose pages are drawn by the page of
+ * the tab holding them (see [SubTabbedPane]); the first selected.
+ */
+fun subTabs(idsAndTitles: List<Pair<String, String>>): TabsState =
     TabsState().also { tabs ->
-        tabs.open(Tab(ArchetypeTab.SOURCE.name, ArchetypeTab.SOURCE.title) { state.selected?.let { it -> SourceView(it) } })
-        tabs.open(Tab(ArchetypeTab.VALIDITY.name, ArchetypeTab.VALIDITY.title) { state.selected?.let { it -> ValidityView(it, state.compileRevision) } })
-        tabs.select(ArchetypeTab.SOURCE.name)
+        idsAndTitles.forEach { (id, title) -> tabs.open(Tab(id, title) {}) }
+        idsAndTitles.firstOrNull()?.let { (id, _) -> tabs.select(id) }
     }
 
-/** The tool bar of the page of [archetype]: its icon, id, and compile state. */
+/** The strip of sub-tabs [tabs], over the [page] of the one selected (by its id). */
 @Composable
-private fun ArchetypeToolBar(archetype: ArchLibArchetype, revision: Int) {
+fun SubTabbedPane(tabs: TabsState, page: @Composable (String) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            tabs.tabs.forEach { tab ->
+                ToggleChip(tab.title, tab.id == tabs.selectedId) { tabs.select(tab.id) }
+            }
+        }
+        HorizontalDivider()
+        tabs.selectedId?.let { it -> Box(Modifier.fillMaxSize()) { page(it) } }
+    }
+}
+
+/** A small button showing [text], highlighted if [isSelected]. */
+@Composable
+fun ToggleChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
+    Text(
+        text,
+        Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        style = MaterialTheme.typography.labelMedium
+    )
+}
+
+/**
+ * The tool bar of the page of [archetype]: its icon, id, and compile state (as of [revision]);
+ * the form (differential or flat) and language to show it in.
+ */
+@Composable
+private fun ArchetypeToolBar(state: LibraryState, archetype: ArchLibArchetype, revision: Int) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -81,7 +141,40 @@ private fun ArchetypeToolBar(archetype: ArchLibArchetype, revision: Int) {
         AwbIcons.painter(archetype)?.let { it -> IconImage(it) }
         Text(archetype.id.physicalId, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
         Text(compileSummary(archetype, revision), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.weight(1f))
+        ToggleChip("Differential", !state.isFlatView) { state.isFlatView = false }
+        ToggleChip("Flat", state.isFlatView) { state.isFlatView = true }
+        LanguageSelector(state, archetype)
     }
+}
+
+/** The choice of the language to show archetypes in, among those of [archetype]. */
+@Composable
+private fun LanguageSelector(state: LibraryState, archetype: ArchLibArchetype) {
+    val languages = archetype.differentialArchetype?.languagesAvailable?.sorted() ?: emptyList()
+    var isExpanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { isExpanded = true }, enabled = languages.isNotEmpty()) {
+            Text("Language: ${shownLanguage(state, archetype) ?: "-"} ▾", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+        }
+        DropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
+            languages.forEach { language ->
+                DropdownMenuItem(text = { Text(language) }, onClick = {
+                    state.language = language
+                    isExpanded = false
+                })
+            }
+        }
+    }
+}
+
+/**
+ * The language to show [archetype] in: that chosen in [state] if it has it, else its original
+ * language; null if it is not parsed.
+ */
+fun shownLanguage(state: LibraryState, archetype: ArchLibArchetype): String? {
+    val differential = archetype.differentialArchetype ?: return null
+    return state.language?.takeIf { it -> it in differential.languagesAvailable } ?: differential.originalLanguage
 }
 
 /** The compile state of [archetype], with its numbers of errors and warnings, as of [revision]. */
@@ -94,89 +187,6 @@ private fun compileSummary(archetype: ArchLibArchetype, revision: Int): String {
         else -> "${state.displayName} - ${errors.errorCount} errors, ${errors.warningCount} warnings"
     }
 }
-
-// ---- Source ----
-
-/**
- * The source of [archetype]: the files of its definition (in cADL), in the `model` directory of
- * its shredded form, read only.
- */
-@Composable
-private fun SourceView(archetype: ArchLibArchetype) {
-    val text by produceState<String?>(null, archetype) {
-        value = withContext(Dispatchers.IO) { sourceText(archetype) }
-    }
-    when (val source = text) {
-        null -> CentredText("")
-        else -> {
-            val editorState = remember(archetype, source) { CodeEditorState(source) }
-            CodeEditor(editorState, PlainText, Modifier.fillMaxSize(), readOnly = true)
-        }
-    }
-}
-
-/**
- * The text of the definition of [archetype]: its definition files, one after another (each
- * headed by its name if several); or why there is none.
- */
-fun sourceText(archetype: ArchLibArchetype): String {
-    val directory = File(archetype.sourcePath, MODEL_DIR)
-    val files = directory.listFiles()?.filter { it -> it.isFile }?.sortedBy { it -> it.name } ?: emptyList()
-    return when {
-        files.isEmpty() -> "-- no definition files in ${directory.path}"
-        files.size == 1 -> files.single().readText()
-        else -> files.joinToString("\n") { it -> "-- ${it.name}\n${it.readText()}" }
-    }
-}
-
-private const val MODEL_DIR: String = "model"
-
-/** Text shown as it is, not coloured, with no completions or links. */
-private object PlainText : CodeLanguage {
-    override fun spans(text: String): List<StyledSpan> = emptyList()
-    override fun completions(text: String, caret: Int, isExplicit: Boolean): CodeCompletions? = null
-    override fun linkAt(text: String, offset: Int): IntRange? = null
-    override fun openLink(text: String, offset: Int) {}
-}
-
-// ---- Validity ----
-
-/** The errors and warnings of the compile of [archetype], as of [revision]. */
-@Composable
-private fun ValidityView(archetype: ArchLibArchetype, revision: Int) {
-    val statuses = remember(archetype, revision) { compileStatuses(archetype) }
-    Column(Modifier.fillMaxSize().padding(8.dp)) {
-        Text(
-            when {
-                !archetype.compileAttempted -> "Not compiled yet"
-                else -> "${archetype.compilationState.displayName}: ${statuses.count { it -> it.level == LogLevel.ERROR }} errors, ${statuses.count { it -> it.level == LogLevel.WARN }} warnings"
-            },
-            Modifier.padding(bottom = 8.dp),
-            fontWeight = FontWeight.SemiBold
-        )
-        if (statuses.isNotEmpty())
-            TableView(
-                statuses,
-                listOf(
-                    TableColumn("Level", 0.08f) { it -> it.level.name.lowercase() },
-                    TableColumn("Path", 0.30f, monospace = true) { it -> it.sourceArtefactPath },
-                    TableColumn("Line", 0.06f) { it -> if (it.sourceLine > 0) it.sourceLine.toString() else "" },
-                    TableColumn("Message", 0.56f) { it -> it.message }
-                ),
-                Modifier.fillMaxSize()
-            )
-    }
-}
-
-/**
- * The errors and warnings of [archetype] (errors first); none if they cannot be read now (being
- * changed by its compile under way).
- */
-private fun compileStatuses(archetype: ArchLibArchetype): List<CompileStatus> =
-    runCatching { archetype.errors.statuses.values.flatMap { it -> it.toList() } }
-        .getOrDefault(emptyList())
-        .filter { it -> it.level != LogLevel.OFF }
-        .sortedBy { it -> it.level.ordinal }
 
 /** [text] in the middle of the space given. */
 @Composable

@@ -1,0 +1,248 @@
+package org.splashform.awbGui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.splashform.adl2Shredder.ShreddedArchetypeWriter
+import org.splashform.amm2Materializer.ArchetypeMaterializer
+import org.splashform.aom2.persistence.AomForm
+import org.splashform.aom2.persistence.AomFormat
+import org.splashform.archetypeCompiler.CompilationState
+import org.splashform.archetypeLibrary.ArchLibArchetype
+import org.splashform.archetypeLibrary.ArchLibTemplate
+import org.splashform.grammarUtils.LogLevel
+import org.splashform.grammarUtils.logger.CompileStatus
+import org.splashform.workbenchUi.CodeCompletions
+import org.splashform.workbenchUi.CodeEditor
+import org.splashform.workbenchUi.CodeEditorState
+import org.splashform.workbenchUi.CodeLanguage
+import org.splashform.workbenchUi.StyledSpan
+import org.splashform.workbenchUi.TableColumn
+import org.splashform.workbenchUi.TableView
+import org.splashform.workbenchUi.TabsState
+
+/** The formats in which the flat form and OPT of an archetype are shown. */
+enum class SerialisationFormat(val title: String) {
+    ADL2("ADL2"),
+    JSON("JSON")
+}
+
+// ---- Source ----
+
+/** The source of [archetype]: its definition (in cADL), of its shredded form, read only. */
+@Composable
+fun SourceView(archetype: ArchLibArchetype) {
+    val text by produceState<String?>(null, archetype) {
+        value = withContext(Dispatchers.IO) { sourceText(archetype) }
+    }
+    when (val source = text) {
+        null -> CentredText("")
+        else -> ReadOnlyText(source, archetype)
+    }
+}
+
+/** The text of the definition of [archetype] (its `definition.cdl` file); or why there is none. */
+fun sourceText(archetype: ArchLibArchetype): String {
+    val file = File(archetype.sourcePath, ArchetypeMaterializer.DEFINITION_FILE)
+    return when {
+        file.isFile -> file.readText()
+        else -> "-- no definition file ${file.path}"
+    }
+}
+
+// ---- ADL 1.4 codes ----
+
+/** A code of an archetype converted from ADL 1.4: its ADL 2 [code], and the ADL 1.4 code it had. */
+data class Adl14CodeRow(val code: String, val adl14Code: String)
+
+/**
+ * The ADL 1.4 codes of [archetype], if converted from ADL 1.4: each of its codes with the ADL 1.4
+ * code it had (from the code map of its shredded form).
+ */
+@Composable
+fun Adl14CodesView(archetype: ArchLibArchetype) {
+    val rows by produceState<Result<List<Adl14CodeRow>?>?>(null, archetype) {
+        value = withContext(Dispatchers.IO) { runCatching { adl14CodeRows(archetype) } }
+    }
+    when (val result = rows) {
+        null -> CentredText("")
+        else -> result.fold(
+            onSuccess = { it ->
+                when (it) {
+                    null -> CentredText("Not converted from ADL 1.4: no ADL 1.4 codes")
+                    else -> TableView(
+                        it,
+                        listOf(
+                            TableColumn("ADL 2 code", 0.5f, monospace = true) { row -> row.code },
+                            TableColumn("ADL 1.4 code", 0.5f, monospace = true) { row -> row.adl14Code }
+                        ),
+                        Modifier.fillMaxSize()
+                    )
+                }
+            },
+            onFailure = { it -> CentredText("Cannot read the ADL 1.4 codes: $it") }
+        )
+    }
+}
+
+/**
+ * The rows of the ADL 1.4 code map of [archetype] (by its ADL 2 codes, in order); null if it has
+ * none (not converted from ADL 1.4).
+ */
+fun adl14CodeRows(archetype: ArchLibArchetype): List<Adl14CodeRow>? {
+    val file = File(archetype.sourcePath, ShreddedArchetypeWriter.ADL14_CODES_FILE_PATH).takeIf { it -> it.isFile } ?: return null
+    return Json.parseToJsonElement(file.readText()).jsonObject
+        .map { (code, adl14Code) -> Adl14CodeRow(code, adl14Code.jsonPrimitive.content) }
+        .sortedWith { a, b -> compareCodes(a.code, b.code) }
+}
+
+// ---- Flat form and OPT ----
+
+/** The flat form of [archetype], in the format of the sub-tab selected of [tabs], in the language of [state]. */
+@Composable
+fun FlatView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState) {
+    SubTabbedPane(tabs) { format ->
+        when {
+            !archetype.isValid -> CentredText(notValidText(archetype, "flat form"))
+            else -> {
+                val language = shownLanguage(state, archetype)
+                GeneratedText(state, archetype, format, language) {
+                    when (format) {
+                        SerialisationFormat.JSON.name -> prettyJson(archetype.serialiseDto(AomForm.FLAT, AomFormat.JSON))
+                        else -> archetype.serialiseFlatAdl2(language)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The operational template of [archetype], if a template, in the format of the sub-tab selected
+ * of [tabs], in the language of [state].
+ */
+@Composable
+fun OptView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState) {
+    when {
+        archetype !is ArchLibTemplate -> CentredText("Only templates have an operational template")
+        archetype.compilationState != CompilationState.VALIDATED -> CentredText(notValidText(archetype, "operational template"))
+        else -> SubTabbedPane(tabs) { format ->
+            val language = shownLanguage(state, archetype)
+            GeneratedText(state, archetype, format, language) {
+                when (format) {
+                    SerialisationFormat.JSON.name -> prettyJson(archetype.serialiseDto(AomForm.OPT, AomFormat.JSON))
+                    else -> archetype.serialiseOptAdl2(language)
+                }
+            }
+        }
+    }
+}
+
+private fun notValidText(archetype: ArchLibArchetype, what: String): String =
+    when {
+        archetype.compileAttempted -> "No $what: ${archetype.compilationState.displayName.lowercase()} (see Validity)"
+        else -> "No $what yet: not compiled"
+    }
+
+/**
+ * The text made by [generate] (e.g. a serialisation of [archetype]), generated with the compiler
+ * (once no other window uses it, since it may build the flat form), off the UI thread, afresh
+ * when [archetype], its compile state, or [keys] change; read only.
+ */
+@Composable
+private fun GeneratedText(state: LibraryState, archetype: ArchLibArchetype, vararg keys: Any?, generate: () -> String) {
+    val compilationState = archetype.compilationState
+    val text by produceState<Result<String>?>(null, archetype, compilationState, *keys) {
+        value = null
+        value = state.app.useCompiler { withContext(Dispatchers.IO) { runCatching(generate) } }
+    }
+    when (val result = text) {
+        null -> CentredText("Generating...")
+        else -> result.fold(
+            onSuccess = { it -> ReadOnlyText(it, archetype, *keys) },
+            onFailure = { it -> CentredText("Cannot generate it: $it") }
+        )
+    }
+}
+
+/** [text] in a read-only editor, kept (e.g. its scroll position) while [keys] do not change. */
+@Composable
+private fun ReadOnlyText(text: String, vararg keys: Any?) {
+    val editorState = remember(text, *keys) { CodeEditorState(text) }
+    CodeEditor(editorState, PlainText, Modifier.fillMaxSize(), readOnly = true)
+}
+
+/** [bytes] of JSON, indented. */
+fun prettyJson(bytes: ByteArray): String {
+    val text = bytes.toString(Charsets.UTF_8)
+    return runCatching { prettyJson.encodeToString(JsonElement.serializer(), prettyJson.parseToJsonElement(text)) }.getOrDefault(text)
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+private val prettyJson: Json = Json {
+    prettyPrint = true
+    prettyPrintIndent = "  "
+}
+
+/** Text shown as it is, not coloured, with no completions or links. */
+private object PlainText : CodeLanguage {
+    override fun spans(text: String): List<StyledSpan> = emptyList()
+    override fun completions(text: String, caret: Int, isExplicit: Boolean): CodeCompletions? = null
+    override fun linkAt(text: String, offset: Int): IntRange? = null
+    override fun openLink(text: String, offset: Int) {}
+}
+
+// ---- Validity ----
+
+/** The errors and warnings of the compile of [archetype], as of [revision]. */
+@Composable
+fun ValidityView(archetype: ArchLibArchetype, revision: Int) {
+    val statuses = remember(archetype, revision) { compileStatuses(archetype) }
+    Column(Modifier.fillMaxSize().padding(8.dp)) {
+        Text(
+            when {
+                !archetype.compileAttempted -> "Not compiled yet"
+                else -> "${archetype.compilationState.displayName}: ${statuses.count { it -> it.level == LogLevel.ERROR }} errors, ${statuses.count { it -> it.level == LogLevel.WARN }} warnings"
+            },
+            Modifier.padding(bottom = 8.dp),
+            fontWeight = FontWeight.SemiBold
+        )
+        if (statuses.isNotEmpty())
+            TableView(
+                statuses,
+                listOf(
+                    TableColumn("Level", 0.08f) { it -> it.level.name.lowercase() },
+                    TableColumn("Path", 0.30f, monospace = true) { it -> it.sourceArtefactPath },
+                    TableColumn("Line", 0.06f) { it -> if (it.sourceLine > 0) it.sourceLine.toString() else "" },
+                    TableColumn("Message", 0.56f) { it -> it.message }
+                ),
+                Modifier.fillMaxSize()
+            )
+    }
+}
+
+/**
+ * The errors and warnings of [archetype] (errors first); none if they cannot be read now (being
+ * changed by its compile under way).
+ */
+private fun compileStatuses(archetype: ArchLibArchetype): List<CompileStatus> =
+    runCatching { archetype.errors.statuses.values.flatMap { it -> it.toList() } }
+        .getOrDefault(emptyList())
+        .filter { it -> it.level != LogLevel.OFF }
+        .sortedBy { it -> it.level.ordinal }

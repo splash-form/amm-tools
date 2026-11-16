@@ -134,3 +134,49 @@ object AwbIcons {
 @Composable
 fun libraryTreeIcon(item: TreeItem): Painter? =
     (item.payload as? ArchLibItem)?.let { it -> AwbIcons.painter(it) }
+
+// ---- Search ----
+
+/**
+ * The search of the nodes of a tree of a library: those whose text (the id of an archetype, else
+ * the name of the node) matches the text searched for anywhere in it, ignoring case. The text is
+ * a regular expression (e.g. `.*BP.*v1`), or, if not a valid one, taken literally.
+ */
+class LibraryTreeSearch(source: LibraryTreeSource) {
+
+    val source: LibraryTreeSource = source
+
+    /** The path (from a root) of each node of the tree, depth first. */
+    private val paths: List<List<TreeItem>> by lazy {
+        fun pathsUnder(path: List<TreeItem>): List<List<TreeItem>> =
+            listOf(path) + source.children(path.last()).flatMap { it -> pathsUnder(path + it) }
+        source.roots().flatMap { it -> pathsUnder(listOf(it)) }
+    }
+
+    /** The paths of the nodes matching [text] (see [LibraryTreeSearch]); at most [limit]. */
+    fun matches(text: String, limit: Int = MAX_MATCHES): List<List<TreeItem>> {
+        val pattern = pattern(text) ?: return emptyList()
+        return paths.asSequence().filter { it -> pattern.containsMatchIn(searchText(it.last())) }.take(limit).toList()
+    }
+
+    companion object {
+        /** The text of the node [item] searched in. */
+        fun searchText(item: TreeItem): String =
+            when (val payload = item.payload) {
+                is ArchLibArchetype -> payload.qualifiedName
+                is ArchLibItem -> payload.name
+                else -> item.label
+            }
+
+        /** The pattern of [text]: as a regular expression if one, else literally; null if blank. */
+        fun pattern(text: String): Regex? {
+            val key = text.trim()
+            return when {
+                key.isEmpty() -> null
+                else -> runCatching { Regex(key, RegexOption.IGNORE_CASE) }.getOrElse { _ -> Regex(Regex.escape(key), RegexOption.IGNORE_CASE) }
+            }
+        }
+
+        private const val MAX_MATCHES: Int = 200
+    }
+}

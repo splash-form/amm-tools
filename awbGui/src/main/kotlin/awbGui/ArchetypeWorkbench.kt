@@ -3,6 +3,18 @@
 package org.splashform.awbGui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +64,8 @@ import org.splashform.workbenchUi.ConsolePane
 import org.splashform.workbenchUi.HorizontalSplitPane
 import org.splashform.workbenchUi.IconImage
 import org.splashform.workbenchUi.PlacedWindowEffects
+import org.splashform.workbenchUi.SearchField
+import org.splashform.workbenchUi.ToolButton
 import org.splashform.workbenchUi.TreeView
 import org.splashform.workbenchUi.teeLoggerTo
 
@@ -199,7 +213,7 @@ private fun WindowContent(app: AwbApp, state: LibraryState) {
 }
 
 /**
- * The tree of the library of [state], with buttons to switch between its trees over it, and the
+ * The tree of the library of [state], with a search of its nodes over it, and the
  * progress of its compile under it; if no library is shown, the libraries that can be opened.
  */
 @Composable
@@ -208,7 +222,10 @@ private fun LibraryPanel(app: AwbApp, state: LibraryState) {
     Column(Modifier.fillMaxSize().padding(4.dp)) {
         when {
             treeState != null -> {
-                TreeModeBar(state)
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LibrarySelector(app, state)
+                    state.treeSearch?.let { it -> TreeSearch(state, it, Modifier.weight(1f)) }
+                }
                 TreeView(
                     state = treeState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -218,7 +235,8 @@ private fun LibraryPanel(app: AwbApp, state: LibraryState) {
                         // shown afresh as the library is compiled
                         state.compileRevision
                         libraryTreeIcon(it)
-                    }
+                    },
+                    toolBarEnd = { TreeModeToggle(state) }
                 )
                 state.compileProgress?.let { it -> CompileProgressBar(it) }
             }
@@ -228,26 +246,100 @@ private fun LibraryPanel(app: AwbApp, state: LibraryState) {
     }
 }
 
-/** The buttons switching between the trees of the library of [state]. */
+/**
+ * The search of the nodes of the tree of the library of [state] (see [LibraryTreeSearch]): the
+ * node chosen among those matching is selected and scrolled to; Enter selects the first one.
+ */
 @Composable
-private fun TreeModeBar(state: LibraryState) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        LibraryTreeMode.entries.forEach { mode ->
-            val isSelected = state.treeMode == mode
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
-                    .clickable { state.showTree(mode) }
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                AwbIcons.tool(if (mode == LibraryTreeMode.SEMANTIC) "archetype_catalog" else "file_system")?.let { it -> IconImage(it) }
-                Text(if (mode == LibraryTreeMode.SEMANTIC) "RM classes" else "Files", style = MaterialTheme.typography.labelMedium)
+private fun TreeSearch(state: LibraryState, search: LibraryTreeSearch, modifier: Modifier = Modifier) {
+    SearchField(
+        suggestions = { it -> search.matches(it) },
+        label = { it -> LibraryTreeSearch.searchText(it.last()) },
+        onChoose = { it -> state.reveal(it) },
+        onSubmit = { it ->
+            val path = search.matches(it, limit = 1).firstOrNull()
+            path?.let { found -> state.reveal(found) }
+            path != null
+        },
+        modifier = modifier,
+        placeholder = "Find (text or regex)",
+        minChars = 1,
+        icon = { it -> libraryTreeIcon(it.last()) }
+    )
+}
+
+/**
+ * A drop down of the archetype libraries of the config, by name, showing the one shown in the
+ * window of [state]; choosing one opens it in the window, or if another window shows it, brings
+ * that one to the front.
+ */
+@Composable
+private fun LibrarySelector(app: AwbApp, state: LibraryState) {
+    var isExpanded by remember { mutableStateOf(false) }
+    val libraries = app.config.libraries
+    Box {
+        OutlinedButton(
+            onClick = { isExpanded = true },
+            enabled = libraries.isNotEmpty() && !state.isLoading,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+            modifier = Modifier.height(SELECTOR_HEIGHT.dp).widthIn(max = SELECTOR_MAX_WIDTH.dp)
+        ) {
+            Text(
+                "${state.libraryName ?: "Library"} $DROP_DOWN_ARROW",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        DropdownMenu(
+            expanded = isExpanded,
+            onDismissRequest = { isExpanded = false },
+            modifier = Modifier.widthIn(min = SELECTOR_MENU_MIN_WIDTH.dp, max = SELECTOR_MENU_MAX_WIDTH.dp)
+        ) {
+            libraries.forEach { (name, path) ->
+                val other = app.windowShowing(name, except = state)
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(if (other != null) "$name (shown in another window)" else name, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                path,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    leadingIcon = {
+                        Text(
+                            when {
+                                name == state.libraryName -> CHECK_MARK
+                                other != null -> OTHER_WINDOW_MARK
+                                else -> ""
+                            },
+                            Modifier.width(12.dp)
+                        )
+                    },
+                    onClick = {
+                        isExpanded = false
+                        if (name != state.libraryName)
+                            openLibrary(app, state, name)
+                    }
+                )
             }
         }
     }
+}
+
+/** The button switching between the trees of the library of [state], showing the icon of the one shown. */
+@Composable
+private fun TreeModeToggle(state: LibraryState) {
+    val isSemantic = state.treeMode == LibraryTreeMode.SEMANTIC
+    ToolButton(
+        AwbIcons.tool(if (isSemantic) "archetype_catalog" else "file_system"),
+        "${state.treeMode.title} (click to show ${if (isSemantic) "by file" else "by RM class"})"
+    ) { state.toggleTreeMode() }
 }
 
 /** The progress of the compile of a library. */
@@ -298,6 +390,13 @@ private fun AwbTheme(content: @Composable () -> Unit) {
 }
 
 private const val WINDOW_TITLE: String = "Archetype Workbench"
+private const val SELECTOR_HEIGHT: Int = 30
+private const val SELECTOR_MAX_WIDTH: Int = 160
+private const val SELECTOR_MENU_MIN_WIDTH: Int = 480
+private const val SELECTOR_MENU_MAX_WIDTH: Int = 640
+private const val DROP_DOWN_ARROW: String = "\u25BE"
+private const val CHECK_MARK: String = "\u2713"
+private const val OTHER_WINDOW_MARK: String = "\u2197"
 private const val APP_ICON: String = "/icons/app/splash-logo.png"
 private const val CFG_OPTION: String = "--cfg"
 private const val BMM_CFG_OPTION: String = "--bmm-cfg"

@@ -77,6 +77,10 @@ class LibraryState(app: AwbApp) {
     var treeState: TreeState? by mutableStateOf(null)
         private set
 
+    /** The search of the nodes of the tree shown; null if none. */
+    var treeSearch: LibraryTreeSearch? by mutableStateOf(null)
+        private set
+
     /** Id of the node selected in the tree; null if none. */
     var selectedId: String? by mutableStateOf(null)
         private set
@@ -84,6 +88,15 @@ class LibraryState(app: AwbApp) {
     /** The archetype selected; null if none. */
     var selected: ArchLibArchetype? by mutableStateOf(null)
         private set
+
+    /**
+     * The language in which to show archetypes, if they have it (else in their original
+     * language); null for the original language of each.
+     */
+    var language: String? by mutableStateOf(null)
+
+    /** True to show the flat form of archetypes (inheritance-flattened), false for the differential form. */
+    var isFlatView: Boolean by mutableStateOf(false)
 
     // ---- Compile ----
 
@@ -140,6 +153,8 @@ class LibraryState(app: AwbApp) {
                     else -> {
                         libraryInterface = it
                         library = it.library
+                        selectedId = null
+                        selected = null
                         treeStates.clear()
                         showTree(treeMode)
                         status = libraryStatus()
@@ -239,11 +254,25 @@ class LibraryState(app: AwbApp) {
     fun showTree(mode: LibraryTreeMode) {
         val library = library ?: return
         treeMode = mode
+        val source = LibraryTreeSource(library, mode)
         val state = treeStates.getOrPut(mode) {
-            TreeState(LibraryTreeSource(library, mode)).also { it -> it.expandLevel() }
+            TreeState(source).also { it -> it.expandLevel() }
         }
         treeState = state
+        treeSearch = LibraryTreeSearch(source)
         selectedId?.let { id -> state.findPath { it -> it.id == id }?.let { it -> state.reveal(it) } }
+    }
+
+    /** Show the trees of the library in the other [LibraryTreeMode]. */
+    fun toggleTreeMode() {
+        showTree(if (treeMode == LibraryTreeMode.SEMANTIC) LibraryTreeMode.FILES else LibraryTreeMode.SEMANTIC)
+    }
+
+    /** Select the last node of [path] (from a root) of the tree shown, expanding the nodes above it, and scroll to it. */
+    fun reveal(path: List<TreeItem>) {
+        val item = path.lastOrNull() ?: return
+        treeState?.reveal(path)
+        select(item)
     }
 
     fun select(item: TreeItem) {
