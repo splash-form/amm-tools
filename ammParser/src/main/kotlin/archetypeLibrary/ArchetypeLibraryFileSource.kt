@@ -22,7 +22,7 @@ import java.io.File
  *  - ADL 1.4 (`.adl`) file handling in the directory walk, and the one-time `.vN.adls` →
  *    `.vN.M.P.adls` filename migration — both legacy, out of scope.
  *  - The error-collection side of `put_archetype_from_file`/the directory walk (`errors.add_*`)
- *    — logged via [Logger] instead.
+ *    — logged to the logger of the library ([ArchetypeLibrary.logger]) instead.
  */
 class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
 
@@ -60,7 +60,7 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
 //        val thumbnail = ArchetypeMiniParser.parse(fullPath)
 //
 //        if (thumbnail.hasErrors())
-//            Logger.warn{"failed to parse archetype header in $fullPath; errors:\n${thumbnail.parseErrors}"}
+//            library.logger.warn{"failed to parse archetype header in $fullPath; errors:\n${thumbnail.parseErrors}"}
 //        else {
 //            val physicalId = thumbnail.archetypeId.physicalId
 //            when {
@@ -103,10 +103,10 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
             val existing = archPhysIdIndex[ovlId.physicalId]
             when {
                 !ArchetypeEnv.hasModelForArchetypeId(ovlId) ->
-                    Logger.warn{"no RM model loaded for template overlay id '${ovlId.physicalId}' in ${overlayDir.path}"}
+                    library.logger.warn{"no RM model loaded for template overlay id '${ovlId.physicalId}' in ${overlayDir.path}"}
 
                 existing != null ->
-                    Logger.error{AdlMessages.message("duplicate_template_overlay_id_err_msg", ovlId.physicalId, template.id.physicalId,
+                    library.logger.error{AdlMessages.message("duplicate_template_overlay_id_err_msg", ovlId.physicalId, template.id.physicalId,
                         (existing as? ArchLibTemplateOverlay)?.template?.id?.physicalId ?: "Unknown owning template")}
 
                 else -> {
@@ -148,15 +148,15 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
                         // read full id from a file called 'id' in the version directory
                         val idFile = File(versionDir, "id")
                         if (!idFile.exists())
-                            Logger.error{"missing id file in archetype directory $dir"}
+                            library.logger.error{"missing id file in archetype directory $dir"}
                         else {
                             val archId = ArchetypeHrid.makeFromString(idFile.readText().trim())
                             when {
                                 !ArchetypeEnv.hasModelForArchetypeId(archId) ->
-                                    Logger.warn{"no RM model loaded for archetype id '${archId.physicalId}' in ${versionDir.path}"}
+                                    library.logger.warn{"no RM model loaded for archetype id '${archId.physicalId}' in ${versionDir.path}"}
 
                                 archPhysIdIndex.containsKey(archId.physicalId) ->
-                                    Logger.warn{"duplicate archetype id '$archId' at ${versionDir.path}"}
+                                    library.logger.warn{"duplicate archetype id '$archId' at ${versionDir.path}"}
 
                                 else -> {
                                     val ara = if (readArtefactType(versionDir) == AmmDefinitions.ARTEFACT_TYPE_TEMPLATE)

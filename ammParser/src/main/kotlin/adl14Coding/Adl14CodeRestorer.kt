@@ -14,7 +14,6 @@ import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchetypeLibrary
-import org.splashform.grammarUtils.Logger
 import java.io.File
 
 /**
@@ -218,9 +217,9 @@ class Adl14CodeRestorer(library: ArchetypeLibrary) {
                 if (reported.add(archetypeId))
                     when {
                         codeLookup(archetypeId).isEmpty ->
-                            Logger.warn { "ADL 1.4 codes not restored in $archetypeId: library is declared ADL 1.4-coded, but the archetype has no ADL 1.4 code map (ADL 2-coded source?)" }
+                            library.logger.warn { "ADL 1.4 codes not restored in $archetypeId: library is declared ADL 1.4-coded, but the archetype has no ADL 1.4 code map (ADL 2-coded source?)" }
                         else ->
-                            Logger.warn { "ADL 1.4 codes not restored in $archetypeId: ${codes.joinToString()}" }
+                            library.logger.warn { "ADL 1.4 codes not restored in $archetypeId: ${codes.joinToString()}" }
                     }
             }
         }

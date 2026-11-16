@@ -7,7 +7,6 @@ import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.archetypeLibrary.ArchetypeLibraryDefinition
 import org.splashform.bmmModel.metaModel.metaClass.BmmClass
 import org.splashform.bmmModel.definitions.BmmSyntaxDefinitions
-import org.splashform.grammarUtils.Logger
 
 /**
  * Form of each archetype a knowledge graph is generated from: differential or flat. OPTs are not
@@ -112,7 +111,7 @@ class KgLibraryView(library: ArchetypeLibrary, form: KgSourceForm, uriScheme: Kg
         selected = versions.mapValues { (_, alas) -> alas.first() }
         versionClashes = versions.filterValues { it -> it.size > 1 }.mapValues { (_, alas) -> alas.map { it -> it.id.physicalId } }
         versionClashes.forEach { (majorId, ids) ->
-            Logger.warn { "knowledge graph: several versions of $majorId; using ${ids.first()}, ignoring ${ids.drop(1)}" }
+            library.logger.warn { "knowledge graph: several versions of $majorId; using ${ids.first()}, ignoring ${ids.drop(1)}" }
         }
     }
 

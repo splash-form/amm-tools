@@ -1,5 +1,6 @@
 package org.splashform.archetypeLibrary
 
+import org.splashform.grammarUtils.LogLevel
 import org.splashform.aom2.common.AdlMessages
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.constraint.ArchetypeSlot
@@ -35,12 +36,32 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
 
     val libraryAccess: ArchetypeLibraryInterface = libraryAccess
 
+    /** Where the messages of this library go (see [ArchetypeLibraryInterface.logger]). */
+    val logger: Logger
+        get() = libraryAccess.logger
+
+    /** The level of the errors and warnings of the archetypes reported to the [logger]. */
+    val reportingLevel: LogLevel
+        get() = libraryAccess.reportingLevel
+
     /**
      * Index of archetype & class nodes, keyed by lower-case [ArchLibItem.qualifiedKey]. For
      * class nodes this is the bare RM class name; for archetypes, the physical archetype id.
      */
     private val itemIndex: MutableMap<String, ArchLibItem> = mutableMapOf()
+
+    /**
+     * Index of latest archetypes that match 'Archetype refs' which are ids will partial version info.
+     * This is used to find latest arechetype that matches a ref in e.g. specialises or use_archetype
+     * statement.
+     */
     private val archetypeRefIndex: MutableMap<String, ArchLibArchetype> = mutableMapOf()
+
+    /**
+     * Index of latest archetypes that match 'open Archetype refs' which are ids will NO version info.
+     * This is used to find latest archetype that matches an open ref in e.g. specialises or use_archetype
+     * statement. Typically used for cross domain referencing, e.g. clinical data to device.
+     */
     private val archetypeOpenRefIndex: MutableMap<String, ArchLibArchetype> = mutableMapOf()
 
     var archetypeCount: Int = 0
@@ -230,9 +251,9 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
                 parentItem.putChild(ala)
             else {
                 if (ala is ArchLibTemplateOverlay)
-                    Logger.error { AdlMessages.message("VTPIOV", ala.template.id.physicalId, ala.id.physicalId) }
+                    logger.error { AdlMessages.message("VTPIOV", ala.template.id.physicalId, ala.id.physicalId) }
                 else
-                    Logger.warn {
+                    logger.warn {
                         "no semantic parent '${ala.semanticParentKey}' found for archetype " +
                             "'${ala.id.physicalId}'; removing from index"
                     }

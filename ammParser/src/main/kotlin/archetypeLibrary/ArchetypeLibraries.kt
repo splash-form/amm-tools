@@ -59,11 +59,16 @@ class ArchetypeLibraries : Iterable<ArchetypeLibraryInterface> {
         ArchetypeLibraryInterface.validLibraryPath(path) && !hasPath(path) &&
             !has(ArchetypeLibraryDefinition.readFrom(ArchetypeLibraryInterface.definitionFile(path)).key)
 
-    /** Add the library at [path], shredding its legacy single-file archetypes first (if changed). */
-    fun extend(path: String) {
+    /**
+     * Add the library at [path], its messages going to [logger] (see
+     * [ArchetypeLibraryInterface.logger]), shredding its legacy single-file archetypes first (if
+     * changed).
+     */
+    fun extend(path: String, logger: Logger = Logger) {
         require(validCandidateLibrary(path)) { "not a valid new archetype library: $path" }
         Logger.trace { "    ---------- READ library at $path ---------" }
         val libIf = ArchetypeLibraryInterface(path)
+        libIf.logger = logger
         libIf.shred()
         interfaces[libIf.key] = libIf
     }

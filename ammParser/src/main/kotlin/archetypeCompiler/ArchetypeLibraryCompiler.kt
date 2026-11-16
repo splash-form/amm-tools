@@ -3,7 +3,6 @@ package org.splashform.archetypeCompiler
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.grammarUtils.compilerUtils.BuildManager
-import org.splashform.grammarUtils.logger.CompilerOptions
 import java.util.regex.PatternSyntaxException
 
 /**
@@ -186,7 +185,7 @@ class ArchetypeLibraryCompiler : BuildManager<ArchLibArchetype>() {
                             ara.compile()
                     }
 
-                    ara.logErrors(CompilerOptions.reportingLevel)
+                    ara.logErrors()
                 }
 
                 callArchetypeVisualUpdateAgent(ara)

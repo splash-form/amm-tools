@@ -29,17 +29,18 @@ object ArchetypeShredder {
     /**
      * Shred [sourceFile] into [targetParentDir]. If the archetype is ADL 1.4-coded, its codes are
      * converted (see [adl14Coding.Adl14CodeConverter]) if [convertAdl14Codes], using [lineageResolver], if given,
-     * to find the node ids of its specialisation parents; else it isn't shredded.
+     * to find the node ids of its specialisation parents; else it isn't shredded. Why a file is
+     * skipped goes to [logger] (e.g. that of its library).
      */
-    fun shred(sourceFile: File, targetParentDir: File, convertAdl14Codes: Boolean = false, lineageResolver: Adl14LineageResolver? = null) {
+    fun shred(sourceFile: File, targetParentDir: File, convertAdl14Codes: Boolean = false, lineageResolver: Adl14LineageResolver? = null, logger: Logger = Logger) {
         try {
-            shredOrThrow(sourceFile, targetParentDir, convertAdl14Codes, lineageResolver)
+            shredOrThrow(sourceFile, targetParentDir, convertAdl14Codes, lineageResolver, logger)
         } catch (e: Exception) {
-            Logger.warn { "skipping ${sourceFile.path}: ${e.message}" }
+            logger.warn { "skipping ${sourceFile.path}: ${e.message}" }
         }
     }
 
-    private fun shredOrThrow(sourceFile: File, targetParentDir: File, convertAdl14Codes: Boolean, lineageResolver: Adl14LineageResolver?) {
+    private fun shredOrThrow(sourceFile: File, targetParentDir: File, convertAdl14Codes: Boolean, lineageResolver: Adl14LineageResolver?, logger: Logger) {
         val text = String(Files.readAllBytes(sourceFile.toPath()), Charsets.UTF_8).removePrefix("﻿")
 
         val reader = Adl2Shredder(false, false)
@@ -49,23 +50,23 @@ object ArchetypeShredder {
         val adlObject = reader.resultTree
         when {
             adlObject == null || adlObject.authoredArchetype() == null && adlObject.template() == null ->
-                Logger.warn { "skipping ${sourceFile.path}: not a supported artefact (bad header?)" }
+                logger.warn { "skipping ${sourceFile.path}: not a supported artefact (bad header?)" }
 
             reader.errors.hasErrors() ->
                 reader.errors.errors().forEach { err ->
-                    Logger.warn { "skipping ${sourceFile.path}: ${err.qualifiedMessage()}" }
+                    logger.warn { "skipping ${sourceFile.path}: ${err.qualifiedMessage()}" }
                 }
 
             !listener.result.isValid ->
-                Logger.warn { "skipping ${sourceFile.path}: could not determine a valid archetype id" }
+                logger.warn { "skipping ${sourceFile.path}: could not determine a valid archetype id" }
 
             // a shredded archetype is only usable by the library if its RM is known
             !ArchetypeEnv.hasModelForArchetypeId(requireNotNull(listener.result.archetypeId)) ->
-                Logger.warn { "skipping ${sourceFile.path}: no reference model loaded for archetype id ${listener.result.archetypeId}" }
+                logger.warn { "skipping ${sourceFile.path}: no reference model loaded for archetype id ${listener.result.archetypeId}" }
 
             // ditto for the overlays of a template
             listener.result.overlays.any { it -> !ArchetypeEnv.hasModelForArchetypeId(requireNotNull(it.archetypeId)) } ->
-                Logger.warn { "skipping ${sourceFile.path}: no reference model loaded for an overlay archetype id" }
+                logger.warn { "skipping ${sourceFile.path}: no reference model loaded for an overlay archetype id" }
 
             else -> ShreddedArchetypeWriter.write(listener.result, targetParentDir)
         }

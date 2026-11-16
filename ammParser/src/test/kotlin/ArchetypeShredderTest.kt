@@ -6,6 +6,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.splashform.adl2Shredder.ArchetypeShredder
+import org.splashform.grammarUtils.LogLevel
+import org.splashform.grammarUtils.Logger
+import org.splashform.grammarUtils.LoggerSink
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,6 +27,23 @@ class ArchetypeShredderTest {
     @BeforeEach
     fun loadReferenceModel() {
         TestReferenceModels.load()
+    }
+
+    @Test
+    fun whyAFileIsSkippedGoesToTheLoggerGiven(@TempDir tempDir: File) {
+        val sourceFile = File(tempDir, "bad.adls").also { it -> it.writeText("not an archetype") }
+        val lines = mutableListOf<String>()
+        val logger = Logger(LoggerSink { level, message -> lines.add("$level ${message()}") })
+        val global = mutableListOf<String>()
+        val savedSink = Logger.sink
+        try {
+            Logger.sink = LoggerSink { level, message -> if (level == LogLevel.WARN || level == LogLevel.ERROR) global.add(message()) }
+            ArchetypeShredder.shred(sourceFile, File(tempDir, "out"), logger = logger)
+        } finally {
+            Logger.sink = savedSink
+        }
+        assertTrue(lines.isNotEmpty() && lines.all { it -> it.startsWith("WARN skipping ${sourceFile.path}") }, lines.toString())
+        assertTrue(global.isEmpty(), global.toString())
     }
 
     @Test

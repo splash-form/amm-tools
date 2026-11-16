@@ -2,7 +2,6 @@ package org.splashform.archetypeReporting
 
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
-import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.compilerUtils.BuildManager
 import java.io.File
 
@@ -146,7 +145,7 @@ class ArchetypeLibraryReporter : BuildManager<ArchLibArchetype>() {
                     try {
                         rpt.processArchetype(ara)
                     } catch (e: Exception) {
-                        Logger.error { "report ${rpt.id} on ${ara.id.physicalId} failed: ${e::class.simpleName}: ${e.message}" }
+                        ara.library.logger.error { "report ${rpt.id} on ${ara.id.physicalId} failed: ${e::class.simpleName}: ${e.message}" }
                         summary = summary.copy(failed = summary.failed + 1)
                     }
                 }

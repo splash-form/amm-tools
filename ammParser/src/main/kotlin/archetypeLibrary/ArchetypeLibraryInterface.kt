@@ -1,5 +1,8 @@
 package org.splashform.archetypeLibrary
 
+import org.splashform.grammarUtils.logger.CompilerOptions
+import org.splashform.grammarUtils.Logger
+import org.splashform.grammarUtils.LogLevel
 import org.splashform.adl14Coding.Adl14LineageResolver
 import org.splashform.adl2Shredder.ArchetypeShredder
 import org.splashform.adl2Shredder.ShreddedArchetypeWriter
@@ -85,6 +88,17 @@ class ArchetypeLibraryInterface(rootPath: String) {
 
     val definition: ArchetypeLibraryDefinition
         get() = definitionCache ?: ArchetypeLibraryDefinition.readFrom(definitionFile).also { it -> definitionCache = it }
+
+    /**
+     * Where the messages of this library go: the errors and warnings of its archetypes, at
+     * [reportingLevel], and the problems found reading, shredding, exporting or reporting on it.
+     * By default the process-wide [Logger], e.g. on the command line; in a GUI, e.g. the console
+     * of the window showing this library.
+     */
+    var logger: Logger = Logger
+
+    /** The level of the errors and warnings of the archetypes of this library reported to its [logger]. */
+    var reportingLevel: LogLevel = CompilerOptions.reportingLevel
 
     /** Key of the library (see [ArchetypeLibraryDefinition.key]). */
     val key: String
@@ -280,7 +294,7 @@ class ArchetypeLibraryInterface(rootPath: String) {
         // a source file whose archetype id can't be determined is always shredded
         val isAdl14 = definition.idCoding == IdCoding.ADL14
         unidentifiedSources.forEach { it ->
-            ArchetypeShredder.shred(it.file, it.targetParentDir, isAdl14, lineageResolver)
+            ArchetypeShredder.shred(it.file, it.targetParentDir, isAdl14, lineageResolver, logger)
         }
 
         // otherwise, it is only shredded if its target directory doesn't exist yet, is older than
@@ -291,7 +305,7 @@ class ArchetypeLibraryInterface(rootPath: String) {
             val shreddedId = File(target, ShreddedArchetypeWriter.ID_FILE_NAME).takeIf { it -> it.isFile }?.readText()?.trim()
             if (!target.exists() || source.file.lastModified() > target.lastModified() || shreddedId != source.id?.physicalId) {
                 target.deleteRecursively()
-                ArchetypeShredder.shred(source.file, source.targetParentDir, isAdl14, lineageResolver)
+                ArchetypeShredder.shred(source.file, source.targetParentDir, isAdl14, lineageResolver, logger)
                 // rewriting files in subdirectories of the target doesn't update its date, so
                 // set it explicitly
                 if (target.exists())

@@ -9,7 +9,6 @@ import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibAuthoredArchetype
 import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchetypeLibrary
-import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.compilerUtils.BuildManager
 import java.io.File
 
@@ -169,7 +168,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
                     try {
                         exportArchetype(ara)
                     } catch (e: Exception) {
-                        Logger.error { "export of ${ara.id.physicalId} failed: ${e.message}" }
+                        ara.library.logger.error { "export of ${ara.id.physicalId} failed: ${e.message}" }
                         summary = summary.copy(failed = summary.failed + 1)
                     }
                 else

@@ -4,11 +4,15 @@ import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchetypeWorkspace
+import org.splashform.grammarUtils.LogLevel
+import org.splashform.grammarUtils.Logger
+import org.splashform.grammarUtils.LoggerSink
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** Independence of workspaces: the same repository read in two workspaces gives two independent libraries. */
 class ArchetypeWorkspaceTest {
@@ -52,6 +56,33 @@ class ArchetypeWorkspaceTest {
             val ara = library.archetypeWithId(TEMPLATE_ID)
             assertEquals(CompilationState.VALIDATED, ara.compilationState, "${ara.id.physicalId} not validated")
         }
+    }
+
+    @Test
+    fun theMessagesOfALibraryGoToItsLogger() {
+        val lines = mutableListOf<String>()
+        val logger = Logger(LoggerSink { level, message -> lines.add("$level ${message()}") })
+        val global = mutableListOf<String>()
+        val savedSink = Logger.sink
+        try {
+            Logger.sink = LoggerSink { level, message -> if (level == LogLevel.WARN || level == LogLevel.ERROR) global.add(message()) }
+            val workspace = ArchetypeWorkspace().also { it -> it.libraries.extend(TestRepositories.templateRepoPath.absolutePath, logger) }
+            val libraryInterface = workspace.libraries.single()
+            assertSame(logger, libraryInterface.logger)
+            libraryInterface.reportingLevel = LogLevel.WARN
+            val compiler = ArchetypeLibraryCompiler()
+            compiler.setupBuild(ArchetypeCompilerBuildArgs(libraryInterface.library, fromScratch = true))
+            compiler.buildAll()
+
+            // (the library compiles without errors or warnings) a warning of an archetype
+            val ara = libraryInterface.library.archetypeWithId(TEMPLATE_ID)
+            ara.errors.reportWarning("archetype", ara.id.physicalId, 1, "a warning")
+            ara.logErrors()
+        } finally {
+            Logger.sink = savedSink
+        }
+        assertTrue(lines.any { it -> it.startsWith("WARN") && TEMPLATE_ID in it } && lines.any { it -> "a warning" in it }, lines.toString())
+        assertTrue(global.isEmpty(), global.take(5).toString())
     }
 
     private fun workspaceWithTemplates(): ArchetypeWorkspace =

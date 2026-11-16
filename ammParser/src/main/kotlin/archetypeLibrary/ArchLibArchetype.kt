@@ -346,14 +346,15 @@ abstract class ArchLibArchetype(library: ArchetypeLibrary) : ArchLibItem(library
     }
 
     /**
-     * Log all accumulated errors and warnings to the console (via [Logger]), headed by a line
-     * identifying this archetype. Does nothing if there are none.
+     * Log the accumulated errors and warnings of [level] not logged yet, to the logger of the
+     * library ([ArchetypeLibrary.logger]), headed by a line identifying this archetype. Does
+     * nothing if there are none.
      */
-    fun logErrors(level: LogLevel) {
+    fun logErrors(level: LogLevel = library.reportingLevel) {
         val header = "========== ${id.physicalId}: ${compilationState.displayName} " +
             "(${errors.errorCount} error(s), ${errors.warningCount} warning(s)) =========="
 
-        errors.logAll(level, header)
+        errors.logAll(level, header, library.logger)
     }
 
     // -------------------------------- Compilation (state machine actions) --------------------------------
