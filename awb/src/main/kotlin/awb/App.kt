@@ -11,6 +11,7 @@ import kotlinx.cli.default
 import kotlinx.cli.required
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
+import org.splashform.archetypeCompiler.ExportFileType
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeLibrary.ArchLibItem
@@ -130,28 +131,28 @@ fun main(args: Array<String>) {
 }
 
 /**
- * An export generated after the compile, in [form] and [syntax], to the directory [dirName] under
- * the library root, without RM multiplicities. If [adl2CodingOnly], it always has ADL 2 coding;
- * otherwise the library's own coding, unless ADL 2 coding is forced ([AwbAppSettings.adl2Coding]).
+ * An export generated after the compile, in [form] and [syntax], to the generated-files directory
+ * of [syntax] (e.g. `gen/json`, in the directory of the form, e.g. `gen/json/flat`; see
+ * [ArchetypeLibraryInterface.export]), without RM multiplicities. If [adl2CodingOnly], it always
+ * has ADL 2 coding; otherwise the library's own coding, unless ADL 2 coding is forced
+ * ([AwbAppSettings.adl2Coding]).
  */
 private data class LibraryExport(
     val form: ExportForm,
     val syntax: ExportSyntax,
-    val dirName: String,
     val adl2CodingOnly: Boolean = false
 )
 
 private val LIBRARY_EXPORTS: List<LibraryExport> = listOf(
-    // differential ADL2 (.adls), for round-trip checks
-    LibraryExport(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, ArchetypeLibraryInterface.GENERATED_DIFF_FILES_DIR),
-    // differential JSON, e.g. for use as a persistent tool cache, which must match the compiler's
-    // (ADL 2-coded) archetypes
-    LibraryExport(ExportForm.DIFFERENTIAL, ExportSyntax.JSON, ArchetypeLibraryInterface.GENERATED_DIFF_JSON_FILES_DIR, adl2CodingOnly = true),
-    // flat JSON, for use in operational systems
-    LibraryExport(ExportForm.FLAT, ExportSyntax.JSON, ArchetypeLibraryInterface.GENERATED_FLAT_JSON_FILES_DIR),
-    // operational templates only, in both syntaxes
-    LibraryExport(ExportForm.OPTS_ONLY, ExportSyntax.ADL2, ArchetypeLibraryInterface.GENERATED_OPT_FILES_DIR),
-    LibraryExport(ExportForm.OPTS_ONLY, ExportSyntax.JSON, ArchetypeLibraryInterface.GENERATED_OPT_JSON_FILES_DIR)
+    // differential ADL2 (.adls), for round-trip checks: gen/adl2/diff
+    LibraryExport(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2),
+    // differential JSON (.diff.json), e.g. for use as a persistent tool cache, which must match the
+    // compiler's (ADL 2-coded) archetypes: gen/json/diff
+    LibraryExport(ExportForm.DIFFERENTIAL, ExportSyntax.JSON, adl2CodingOnly = true),
+    // flat JSON (.flat.json), for use in operational systems, with the OPTs (.opt.json): gen/json/flat, gen/json/opt
+    LibraryExport(ExportForm.FLAT, ExportSyntax.JSON),
+    // operational templates (.opt.adl) in ADL2: gen/adl2/opt
+    LibraryExport(ExportForm.OPTS_ONLY, ExportSyntax.ADL2)
 )
 
 /**
@@ -165,20 +166,26 @@ private fun generateLibraryOutputs() {
     val kgForm = kgSourceForm()
     ArchetypeEnv.libraries.forEach { library ->
         println("\n\n================== library ${library.key} (${library.rootPath}) =================\n")
-        LIBRARY_EXPORTS.forEach { (form, syntax, dirName, adl2CodingOnly) ->
+        LIBRARY_EXPORTS.forEach { (form, syntax, adl2CodingOnly) ->
             val idCoding = if (adl2Coding || adl2CodingOnly) IdCoding.ADL2 else null
-            val summary = library.export(form, syntax, includeRm = false, outputDirName = dirName, idCoding = idCoding)
-            println("  export %-12s %-4s -> %-14s files: %5d  invalid skipped: %5d  failed: %5d".format(
-                form, syntax, dirName, summary.filesWritten, summary.invalidSkipped, summary.failed))
+            val summary = library.export(form, syntax, includeRm = false, idCoding = idCoding)
+            println("  export %-12s %-4s -> %-27s files: %5d  invalid skipped: %5d  failed: %5d".format(
+                form, syntax, exportDirNames(form, syntax), summary.filesWritten, summary.invalidSkipped, summary.failed))
         }
         val reportSummary = library.report()
-        println("  reports -> %-29s files: %5d  archetypes: %5d  failed: %5d".format(
+        println("  reports -> %-44s files: %5d  archetypes: %5d  failed: %5d".format(
             ArchetypeLibraryInterface.REPORTS_DIR, reportSummary.filesWritten, reportSummary.archetypesProcessed, reportSummary.failed))
         val kgSummary = library.exportKnowledgeGraph(kgForm)
-        println("  knowledge graph (%-12s) -> %-11s files: %5d  archetypes: %5d  failed: %5d".format(
+        println("  knowledge graph (%-12s) -> %-21s files: %5d  archetypes: %5d  failed: %5d".format(
             kgForm, ArchetypeLibraryInterface.KG_DIR, kgSummary.filesWritten, kgSummary.archetypesProcessed, kgSummary.failed))
     }
 }
+
+/** The directories of the forms an export in [form] and [syntax] writes to, e.g. `gen/json/flat, gen/json/opt`. */
+private fun exportDirNames(form: ExportForm, syntax: ExportSyntax): String =
+    ExportFileType.ofExport(form, syntax, includeRm = false).joinToString(", ") { it ->
+        "${ArchetypeLibraryInterface.generatedDirName(syntax)}/${it.kind.dirName}"
+    }
 
 /** The knowledge graph source form set by [AppConfig.KG_FORM]; differential if not set or not valid. */
 private fun kgSourceForm(): KgSourceForm {

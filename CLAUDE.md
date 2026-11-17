@@ -47,6 +47,7 @@ trees, both used by `awbGui`.)
 * `awbGui`: the archetype workbench, a desktop GUI (Compose Multiplatform) browsing archetype
   libraries, one per window:
   `./gradlew :awbGui:run --args="[--cfg <awb.cfg.json>] [--bmm-cfg <bmmwb.cfg.json>] [<library>]"`.
+  Its Tools menu exports a library, and writes its reports and knowledge graph (as `awb` does).
   Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.
 
 Both read the archetype libraries from `~/.config/splash/awb.cfg.json` (`repository.locations`),

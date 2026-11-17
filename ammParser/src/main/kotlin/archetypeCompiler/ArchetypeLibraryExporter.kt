@@ -9,6 +9,7 @@ import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibAuthoredArchetype
 import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchetypeLibrary
+import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.grammarUtils.compilerUtils.BuildManager
 import java.io.File
 
@@ -30,6 +31,84 @@ enum class ExportForm {
     DIFFERENTIAL,
     FLAT,
     OPTS_ONLY
+}
+
+/**
+ * The kinds of the files of an export: the differential and flat forms of archetypes, and the
+ * operational templates of templates, each in its own directory ([dirName]) of the export
+ * directory, and each the serialisation of an [aomForm] in JSON.
+ */
+enum class ExportFileKind(val dirName: String, val aomForm: AomForm) {
+    DIFF(ArchetypeLibraryInterface.DIFF_FILES_DIR, AomForm.SRC),
+    FLAT(ArchetypeLibraryInterface.FLAT_FILES_DIR, AomForm.FLAT),
+    OPT(ArchetypeLibraryInterface.OPT_FILES_DIR, AomForm.OPT)
+}
+
+/**
+ * The type of the files of an export of [kind], in [syntax], with RM multiplicities if
+ * [includeRm]: its files are named `<archetype id><extension>`, with the [extension]
+ * - in ADL2: `.adls` (differential), `.adl` (flat), `.opt.adl` (operational template);
+ * - in JSON: `.diff.json`, `.flat.json`, `.opt.json`;
+ *
+ * with `+rm` before the syntax extension if the RM is included, e.g. `.opt+rm.json`, `+rm.adl`.
+ */
+data class ExportFileType(val kind: ExportFileKind, val syntax: ExportSyntax, val includeRm: Boolean) {
+
+    /** The end of the names of the files of this type, after the archetype id, e.g. `.opt+rm.json`. */
+    val extension: String
+        get() = formSuffix + (if (includeRm) RM_TAG else "") + syntaxExtension
+
+    private val formSuffix: String
+        get() = when (syntax) {
+            ExportSyntax.ADL2 -> if (kind == ExportFileKind.OPT) AomForm.OPT.fileSuffix else ""
+            ExportSyntax.JSON -> kind.aomForm.fileSuffix
+        }
+
+    private val syntaxExtension: String
+        get() = when (syntax) {
+            ExportSyntax.ADL2 -> if (kind == ExportFileKind.DIFF) AmmDefinitions.FILE_EXTENSION_ARCHETYPE_SOURCE else AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT
+            ExportSyntax.JSON -> AomFormat.JSON.fileExtension
+        }
+
+    /** The name of the file of this type of the archetype whose id, as a file name, is [idFileName]. */
+    fun fileName(idFileName: String): String = idFileName + extension
+
+    /** True if [name] is the name of a file of this type (not of the same type with or without the RM). */
+    fun isFileOfType(name: String): Boolean =
+        name.endsWith(extension) && (includeRm || !name.removeSuffix(extension).endsWith(RM_TAG))
+
+    /**
+     * Remove the files of this type from the directory of its [kind] in [exportDir] (e.g. those of
+     * an earlier export, of since renamed archetypes), and the directories left empty; the other
+     * files are kept.
+     */
+    fun removeFiles(exportDir: File) {
+        val dir = File(exportDir, kind.dirName)
+        if (dir.isDirectory) {
+            dir.walkTopDown().filter { it -> it.isFile && isFileOfType(it.name) }.toList().forEach { it -> it.delete() }
+            dir.walkBottomUp().filter { it -> it.isDirectory && it.list().isNullOrEmpty() }.forEach { it -> it.delete() }
+        }
+    }
+
+    companion object {
+        /** Marks the names of files with RM multiplicities included. */
+        const val RM_TAG: String = "+rm"
+
+        /**
+         * The types of the files of an export in [form] and [syntax], with RM multiplicities if
+         * [includeRm]: these apply to the flat forms in ADL2, and to the OPTs (see
+         * [ArchetypeExporterBuildArgs]).
+         */
+        fun ofExport(form: ExportForm, syntax: ExportSyntax, includeRm: Boolean): List<ExportFileType> =
+            when (form) {
+                ExportForm.DIFFERENTIAL -> listOf(ExportFileType(ExportFileKind.DIFF, syntax, false))
+                ExportForm.FLAT -> listOf(
+                    ExportFileType(ExportFileKind.FLAT, syntax, includeRm && syntax == ExportSyntax.ADL2),
+                    ExportFileType(ExportFileKind.OPT, syntax, includeRm)
+                )
+                ExportForm.OPTS_ONLY -> listOf(ExportFileType(ExportFileKind.OPT, syntax, includeRm))
+            }
+    }
 }
 
 /**
@@ -82,8 +161,8 @@ data class ArchetypeExportSummary(
  *
  * Only valid archetypes and templates are exported; template overlays are not exported on their
  * own, since a template's differential form includes its overlays, and its flat and operational
- * forms have them applied. Files are named from the archetype id, with the extension of the form
- * (ADL2: `.adls`, `.adl`, `.opt2`; JSON: `.src.json`, `.flat.json`, `.opt.json`).
+ * forms have them applied. Each form goes in its own directory of the export directory, with
+ * files named from the archetype id, with the extension of the form (see [ExportFileType]).
  *
  * As in the Eiffel original (`rescue`/`retry`), an exception in the export of an archetype is
  * caught, logged and counted in [summary], and the export goes on with the next archetype.
@@ -110,6 +189,9 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     /** True if exporting flat forms with the RM included. */
     private var exportWithRm: Boolean = false
 
+    /** The types of the files written. */
+    private var fileTypes: List<ExportFileType> = emptyList()
+
     /** Restorer of ADL 1.4 codes, if they are restored in this export (applied to the serialised output). */
     var adl14CodeRestorer: Adl14CodeRestorer? = null
         private set
@@ -134,6 +216,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
         syntax = exportArgs.syntax
         form = exportArgs.form
         exportWithRm = exportArgs.exportWithRm
+        fileTypes = ExportFileType.ofExport(form, syntax, exportWithRm)
         adl14CodeRestorer = if (exportArgs.restoreAdl14Codes) Adl14CodeRestorer(library) else null
         summary = ArchetypeExportSummary()
 
@@ -178,67 +261,36 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
         }
     }
 
-    /** Write the files of the form being exported for [ara]. */
+    /** Write the files of the [fileTypes] for [ara]: those of the operational templates only for a template. */
     private fun exportArchetype(ara: ArchLibAuthoredArchetype) {
-        when (syntax) {
-            ExportSyntax.ADL2 -> exportArchetypeAdl2(ara)
-            ExportSyntax.JSON -> exportArchetypeDto(ara, AomFormat.JSON)
+        fileTypes.filter { it -> it.kind != ExportFileKind.OPT || ara is ArchLibTemplate }.forEach { it ->
+            writeFile(ara, it, serialise(ara, it))
         }
     }
 
-    private fun exportArchetypeAdl2(ara: ArchLibAuthoredArchetype) {
-        when (form) {
-            ExportForm.DIFFERENTIAL ->
-                writeFile(ara, AmmDefinitions.FILE_EXTENSION_ARCHETYPE_SOURCE, ara.serialiseDifferentialAdl2())
-
-            ExportForm.FLAT -> {
-                writeFile(ara, AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT, ara.serialiseFlatAdl2(includeRm = exportWithRm))
-                if (ara is ArchLibTemplate)
-                    writeFile(ara, AmmDefinitions.FILE_EXTENSION_OPERATIONAL_TEMPLATE, ara.serialiseOptAdl2(includeRm = exportWithRm))
+    /** [ara] serialised as a file of [type], with the ADL 1.4 codes restored if requested. */
+    private fun serialise(ara: ArchLibAuthoredArchetype, type: ExportFileType): ByteArray =
+        when (type.syntax) {
+            ExportSyntax.ADL2 -> {
+                val text = when (type.kind) {
+                    ExportFileKind.DIFF -> ara.serialiseDifferentialAdl2()
+                    ExportFileKind.FLAT -> ara.serialiseFlatAdl2(includeRm = type.includeRm)
+                    ExportFileKind.OPT -> (ara as ArchLibTemplate).serialiseOptAdl2(includeRm = type.includeRm)
+                }
+                (adl14CodeRestorer?.restoreAdl(text, ara) ?: text).toByteArray(Charsets.UTF_8)
             }
 
-            ExportForm.OPTS_ONLY ->
-                if (ara is ArchLibTemplate)
-                    writeFile(ara, AmmDefinitions.FILE_EXTENSION_OPERATIONAL_TEMPLATE, ara.serialiseOptAdl2(includeRm = exportWithRm))
-        }
-    }
-
-    /** Export in [format]; the source and flat forms never include the RM, only the OPTs can. */
-    private fun exportArchetypeDto(ara: ArchLibAuthoredArchetype, format: AomFormat) {
-        when (form) {
-            ExportForm.DIFFERENTIAL ->
-                writeDtoFile(ara, AomForm.SRC, format, false)
-
-            ExportForm.FLAT -> {
-                writeDtoFile(ara, AomForm.FLAT, format, false)
-                if (ara is ArchLibTemplate)
-                    writeDtoFile(ara, AomForm.OPT, format, exportWithRm)
+            ExportSyntax.JSON -> {
+                val content = ara.serialiseDto(type.kind.aomForm, AomFormat.JSON, type.includeRm)
+                adl14CodeRestorer?.restoreJson(content, ara) ?: content
             }
-
-            ExportForm.OPTS_ONLY ->
-                if (ara is ArchLibTemplate)
-                    writeDtoFile(ara, AomForm.OPT, format, exportWithRm)
         }
-    }
 
-    private fun writeDtoFile(ara: ArchLibArchetype, dtoForm: AomForm, format: AomFormat, includeRm: Boolean) {
-        val content = ara.serialiseDto(dtoForm, format, includeRm)
-        writeFile(ara, dtoForm.fileSuffix + format.fileExtension, adl14CodeRestorer?.restoreJson(content, ara) ?: content)
-    }
-
-    /**
-     * Write [text], ADL2, to the file for [ara] with [extension], in the directory mirroring its
-     * source location, with the ADL 1.4 codes restored if requested.
-     */
-    private fun writeFile(ara: ArchLibArchetype, extension: String, text: String) {
-        writeFile(ara, extension, (adl14CodeRestorer?.restoreAdl(text, ara) ?: text).toByteArray(Charsets.UTF_8))
-    }
-
-    /** Write [content] to the file for [ara] with [extension], in the directory mirroring its source location. */
-    private fun writeFile(ara: ArchLibArchetype, extension: String, content: ByteArray) {
-        val targetDir = File(outputDir, mirroredRelativeDir(ara))
+    /** Write [content] to the file of [type] for [ara], in the directory of [type] mirroring its source location. */
+    private fun writeFile(ara: ArchLibArchetype, type: ExportFileType, content: ByteArray) {
+        val targetDir = File(File(outputDir, type.kind.dirName), mirroredRelativeDir(ara))
         targetDir.mkdirs()
-        File(targetDir, ara.id.asFilename() + extension).writeBytes(content)
+        File(targetDir, type.fileName(ara.id.asFilename())).writeBytes(content)
         summary = summary.copy(filesWritten = summary.filesWritten + 1)
     }
 

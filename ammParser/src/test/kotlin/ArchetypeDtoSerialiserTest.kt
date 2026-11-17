@@ -18,6 +18,7 @@ import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibAuthoredArchetype
 import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -137,13 +138,15 @@ class ArchetypeDtoSerialiserTest {
         listOf(false, true).forEach { includeRm ->
             val summary = TestRepositories.libraryInterface(TestRepositories.templateRepoPath).export(ExportForm.FLAT, ExportSyntax.JSON, includeRm)
             assertEquals(0, summary.failed, summary.toString())
-            val genDir = ArchetypeLibraryInterface.libraryGeneratedDir(repoPath, includeRm, ExportSyntax.JSON)
-            assertEquals(if (includeRm) ArchetypeLibraryInterface.GENERATED_JSON_FILES_WITH_RM_DIR else ArchetypeLibraryInterface.GENERATED_JSON_FILES_DIR, genDir.name)
-            val files = genDir.walkTopDown().filter { it -> it.isFile && it.name.endsWith(".json") }.toList()
-            assertEquals(summary.filesWritten, files.size)
-            assertTrue(files.all { it -> it.name.endsWith(".flat.json") || it.name.endsWith(".opt.json") }, files.map { it -> it.name }.toString())
+            // the flat forms (never with the RM) in gen/json/flat, the OPTs in gen/json/opt, named apart with the RM
+            val genDir = ArchetypeLibraryInterface.libraryGeneratedDir(repoPath, ExportSyntax.JSON)
+            val optExtension = if (includeRm) ".opt+rm.json" else ".opt.json"
+            val flatFiles = jsonFiles(File(genDir, ArchetypeLibraryInterface.FLAT_FILES_DIR))
+            val optFiles = jsonFiles(File(genDir, ArchetypeLibraryInterface.OPT_FILES_DIR)).filter { it -> it.name.endsWith(optExtension) }
+            assertTrue(flatFiles.all { it -> it.name.endsWith(".flat.json") }, flatFiles.map { it -> it.name }.toString())
+            assertEquals(summary.filesWritten, flatFiles.size + optFiles.size)
 
-            val optFile = files.single { it -> it.name == "$CLINICAL_INFO_ID.opt.json" }
+            val optFile = optFiles.single { it -> it.name == "$CLINICAL_INFO_ID$optExtension" }
             val archive = assertNotNull(materialise(optFile.readBytes()))
             assertIs<OperationalTemplate>(archive.archetype)
             assertEquals(includeRm, archive.rmIncluded)
@@ -151,6 +154,8 @@ class ArchetypeDtoSerialiserTest {
     }
 
     // ---------------- Implementation ----------------
+
+    private fun jsonFiles(dir: File): List<File> = dir.walkTopDown().filter { it -> it.isFile && it.name.endsWith(".json") }.toList()
 
     /** Serialise [ara] in [form], materialise it again, and check the result; return the materialised archive. */
     private fun assertRoundTrips(ara: ArchLibArchetype, form: AomForm, includeRm: Boolean): AomArchive {

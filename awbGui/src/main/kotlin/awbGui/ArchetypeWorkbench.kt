@@ -127,6 +127,7 @@ private fun AwbWindowView(app: AwbApp, awbWindow: AwbWindow, icon: Painter) {
             WindowContent(app, state)
         }
     }
+    LibraryToolWindows(state, icon)
 }
 
 /** The icon of the application (the SPLASH logo), shown by the window manager. */
@@ -155,6 +156,10 @@ private fun FrameWindowScope.AwbMenuBar(app: AwbApp, awbWindow: AwbWindow) {
             Item("Compile", enabled = state.library != null && state.compileProgress == null) { state.compileLibrary(fromScratch = false) }
             Item("Compile from scratch", enabled = state.library != null && state.compileProgress == null) { state.compileLibrary(fromScratch = true) }
             Item("Stop compiling", enabled = state.compileProgress != null) { state.cancelCompile() }
+        }
+        Menu("Tools", mnemonic = 'T') {
+            Item("Export...", enabled = state.library != null) { state.exportTool.open() }
+            Item("Reports...", enabled = state.library != null) { state.reportsTool.open() }
         }
         Menu("View", mnemonic = 'V') {
             LibraryTreeMode.entries.forEach { mode ->
@@ -391,7 +396,7 @@ private fun StatusBar(state: LibraryState) {
 }
 
 @Composable
-private fun AwbTheme(content: @Composable () -> Unit) {
+fun AwbTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(), content = content)
 }
 

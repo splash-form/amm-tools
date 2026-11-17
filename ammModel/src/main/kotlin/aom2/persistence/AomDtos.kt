@@ -37,9 +37,13 @@ enum class AomForm {
     @SerialName("opt")
     OPT;
 
-    /** File name suffix for this form, before the format extension, e.g. `.flat`. */
+    /** File name suffix for this form, before the format extension: `.diff`, `.flat` or `.opt`. */
     val fileSuffix: String
-        get() = "." + name.lowercase()
+        get() = when (this) {
+            SRC -> ".diff"
+            FLAT -> ".flat"
+            OPT -> ".opt"
+        }
 }
 
 /** Identification of the source an archetype was compiled from. */

@@ -85,6 +85,11 @@ class LibraryState(app: AwbApp) {
     var selectedId: String? by mutableStateOf(null)
         private set
 
+    /** The tools of the library, each in a window of its own. */
+    val exportTool: LibraryToolState = LibraryToolState(this, LibraryTool.EXPORT)
+
+    val reportsTool: LibraryToolState = LibraryToolState(this, LibraryTool.REPORTS)
+
     /** The tabs of the archetypes open (one per archetype). */
     val archetypeTabs: ArchetypeTabs = ArchetypeTabs(this)
 

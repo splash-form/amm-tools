@@ -80,7 +80,7 @@ class Adl14RepositoryTest {
     @Test
     fun roundTripsToDifferentialAdl2() {
         // the library's coding is ADL 1.4, so its codes are restored by default
-        val genDir = export(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, ArchetypeLibraryInterface.GENERATED_DIFF_FILES_DIR, null)
+        val genDir = File(export(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, null, null), ArchetypeLibraryInterface.DIFF_FILES_DIR)
         assertNoUnrestoredCodes()
 
         // the codes of each definition are those of the source
@@ -95,7 +95,7 @@ class Adl14RepositoryTest {
             assertFalse(exportSummary.adl14CodesRestored)
 
             // the codes of each definition are those of the source, converted
-            val mismatches = definitionMismatches(genDir) { src, gen -> gen in conversions(src) }
+            val mismatches = definitionMismatches(File(genDir, ArchetypeLibraryInterface.DIFF_FILES_DIR)) { src, gen -> gen in conversions(src) }
             assertTrue(mismatches.isEmpty(), "definitions not matching their source: ${mismatches.take(5)}")
         } finally {
             genDir.deleteRecursively()
@@ -156,13 +156,14 @@ class Adl14RepositoryTest {
     private var exportSummary: ArchetypeExportSummary = ArchetypeExportSummary()
 
     /** Export the library in [form] and [syntax] to [dirName], with [idCoding]; return the output directory. */
-    private fun export(form: ExportForm, syntax: ExportSyntax, dirName: String, idCoding: IdCoding?): File {
+    /** Export to [dirName] under the library root, else to the generated-files directory of [syntax]; return that directory. */
+    private fun export(form: ExportForm, syntax: ExportSyntax, dirName: String?, idCoding: IdCoding?): File {
         val repoPath = TestRepositories.ckmAdl2RepoPath
         val summary = TestRepositories.libraryInterface(repoPath).export(form, syntax, includeRm = false,
             outputDirName = dirName, idCoding = idCoding)
         assertEquals(0, summary.failed, "export failures: $summary")
         exportSummary = summary
-        return File(repoPath, dirName)
+        return dirName?.let { it -> File(repoPath, it) } ?: ArchetypeLibraryInterface.libraryGeneratedDir(repoPath.path, syntax)
     }
 
     private fun assertNoUnrestoredCodes() {

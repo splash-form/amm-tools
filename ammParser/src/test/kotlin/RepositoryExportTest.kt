@@ -2,6 +2,8 @@ import org.junit.jupiter.api.Test
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.archetypeCompiler.ArchetypeExportSummary
+import org.splashform.archetypeCompiler.ExportFileKind
+import org.splashform.archetypeCompiler.ExportFileType
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeLibrary.ArchLibTemplate
@@ -13,7 +15,8 @@ import kotlin.test.assertTrue
 
 /**
  * Export of a whole library (the SPLASH demonstration templates, and the archetypes they use) via
- * [ArchetypeLibraryInterface.export], to the library's `adl2-gen` / `adl2-gen+rm` directories.
+ * [ArchetypeLibraryInterface.export], to the library's `gen/adl2` directory: the flat forms in
+ * `flat`, the OPTs in `opt`.
  */
 class RepositoryExportTest {
 
@@ -21,38 +24,61 @@ class RepositoryExportTest {
 
     private val adl2Dir: File = ArchetypeLibraryInterface.libraryLegacyDir(repoPath.absolutePath)
 
+    private val genDir: File = ArchetypeLibraryInterface.libraryGeneratedDir(repoPath.absolutePath, ExportSyntax.ADL2)
+
+    private val flatDir: File = File(genDir, ArchetypeLibraryInterface.FLAT_FILES_DIR)
+
+    private val optDir: File = File(genDir, ArchetypeLibraryInterface.OPT_FILES_DIR)
+
+    @Test
+    fun generatedDirectoryIsThatOfTheSyntax() {
+        assertEquals(File(File(repoPath.absolutePath, "gen"), "adl2"), genDir)
+        assertEquals("gen/json", ArchetypeLibraryInterface.generatedDirName(ExportSyntax.JSON))
+    }
+
     @Test
     fun optsOnlyThenFlatExportMirrorsAdl2Structure() {
         TestRepositories.registerTemplates()
-        val genDir = ArchetypeLibraryInterface.libraryGeneratedDir(repoPath.absolutePath, false)
 
-        // a file left over from an earlier export must not survive
-        val staleFile = File(genDir, "stale/old-name.v1.0.0.adl")
+        // an OPT left over from an earlier export must not survive; other files must
+        val staleFile = File(optDir, "stale/old-name.v1.0.0$OPT_EXTENSION")
         staleFile.parentFile.mkdirs()
         staleFile.writeText("stale")
+        val otherFile = File(genDir, "${ArchetypeLibraryInterface.DIFF_FILES_DIR}/kept/other.v1.0.0.adls")
+        otherFile.parentFile.mkdirs()
+        otherFile.writeText("kept")
 
         // OPTs only
-        val optsSummary = export(ExportForm.OPTS_ONLY, false)
-        assertFalse(staleFile.exists(), "stale file not removed")
-        val optsFiles = generatedFiles(genDir)
-        assertTrue(optsFiles.isNotEmpty())
-        assertTrue(optsFiles.all { it -> it.name.endsWith(AmmDefinitions.FILE_EXTENSION_OPERATIONAL_TEMPLATE) }, optsFiles.toString())
-        assertEquals(validTemplateCount(), optsSummary.filesWritten)
+        try {
+            val optsSummary = export(ExportForm.OPTS_ONLY, false)
+            assertFalse(staleFile.exists(), "stale file not removed")
+            assertFalse(staleFile.parentFile.exists(), "empty directory not removed")
+            assertTrue(otherFile.isFile, "file of another form removed")
+            val optsFiles = generatedFiles(optDir)
+            assertTrue(optsFiles.isNotEmpty())
+            assertTrue(optsFiles.all { it -> it.name.endsWith(OPT_EXTENSION) }, optsFiles.toString())
+            assertEquals(validTemplateCount(), optsSummary.filesWritten)
+            assertEquals(validTemplateCount(), optsFiles.size)
+        } finally {
+            otherFile.parentFile.deleteRecursively()
+            otherFile.parentFile.parentFile.delete()  // the diff directory, if now empty
+        }
 
         // flat, with an OPT for each template
         val flatSummary = export(ExportForm.FLAT, false)
-        val files = generatedFiles(genDir)
-        assertEquals(flatSummary.filesWritten, files.size)
-        assertTrue(files.none { it -> it.name.endsWith(AmmDefinitions.FILE_EXTENSION_ARCHETYPE_SOURCE) })
-        assertEquals(validTemplateCount(), files.count { it -> it.name.endsWith(AmmDefinitions.FILE_EXTENSION_OPERATIONAL_TEMPLATE) })
-        assertTrue(files.count { it -> it.name.endsWith(AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT) } > validTemplateCount())
+        val flatFiles = generatedFiles(flatDir)
+        val optFiles = generatedFiles(optDir)
+        assertEquals(flatSummary.filesWritten, flatFiles.size + optFiles.size)
+        assertTrue(flatFiles.all { it -> it.name.endsWith(AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT) && !it.name.endsWith(OPT_EXTENSION) }, flatFiles.toString())
+        assertEquals(validTemplateCount(), optFiles.size)
+        assertTrue(flatFiles.size > validTemplateCount())
 
-        assertMirrorsAdl2(genDir, files)
+        assertMirrorsAdl2(flatDir, flatFiles)
+        assertMirrorsAdl2(optDir, optFiles)
 
         // the template is in the directory corresponding to its source file, under its id-based name
-        val templateDir = File(genDir, TEMPLATE_SOURCE_DIR)
-        val flatTemplate = File(templateDir, CLINICAL_INFO_ID + AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT)
-        val opt = File(templateDir, CLINICAL_INFO_ID + AmmDefinitions.FILE_EXTENSION_OPERATIONAL_TEMPLATE)
+        val flatTemplate = File(File(flatDir, TEMPLATE_SOURCE_DIR), CLINICAL_INFO_ID + AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT)
+        val opt = File(File(optDir, TEMPLATE_SOURCE_DIR), CLINICAL_INFO_ID + OPT_EXTENSION)
         assertTrue(flatTemplate.isFile, "missing $flatTemplate")
         assertTrue(opt.isFile, "missing $opt")
         val flatTemplateText = flatTemplate.readText()
@@ -63,20 +89,45 @@ class RepositoryExportTest {
     }
 
     @Test
-    fun flatExportWithRmGoesToSeparateDirectory() {
+    fun flatExportWithRmIsNamedApart() {
         TestRepositories.registerTemplates()
-        val genRmDir = ArchetypeLibraryInterface.libraryGeneratedDir(repoPath.absolutePath, true)
-        assertEquals(ArchetypeLibraryInterface.GENERATED_FILES_WITH_RM_DIR, genRmDir.name)
-
+        export(ExportForm.FLAT, false)
         val summary = export(ExportForm.FLAT, true)
-        val files = generatedFiles(genRmDir)
-        assertEquals(summary.filesWritten, files.size)
-        assertMirrorsAdl2(genRmDir, files)
+
+        // the files with RM multiplicities are named apart from (and leave) those without
+        val rmFiles = generatedFiles(flatDir, withRm = true) + generatedFiles(optDir, withRm = true)
+        assertEquals(summary.filesWritten, rmFiles.size)
+        assertMirrorsAdl2(flatDir, generatedFiles(flatDir))
+        val templateFlatDir = File(flatDir, TEMPLATE_SOURCE_DIR)
+        val templateOptDir = File(optDir, TEMPLATE_SOURCE_DIR)
+        assertTrue(File(templateFlatDir, "$CLINICAL_INFO_ID$RM_TAG${AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT}").isFile)
+        assertTrue(File(templateFlatDir, "$CLINICAL_INFO_ID${AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT}").isFile)
+        assertTrue(File(templateOptDir, "$CLINICAL_INFO_ID$OPT_EXTENSION").isFile)
 
         // RM multiplicities are included: there are more existence constraints than in the source
-        val optRm = File(File(genRmDir, TEMPLATE_SOURCE_DIR), CLINICAL_INFO_ID + AmmDefinitions.FILE_EXTENSION_OPERATIONAL_TEMPLATE).readText()
+        val optRm = File(templateOptDir, "$CLINICAL_INFO_ID.opt$RM_TAG${AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT}").readText()
         val source = File(adl2Dir, "$TEMPLATE_SOURCE_DIR/$CLINICAL_INFO_ID${AmmDefinitions.FILE_EXTENSION_ARCHETYPE_SOURCE}").readText()
         assertTrue(EXISTENCE.findAll(optRm).count() > EXISTENCE.findAll(source).count())
+    }
+
+    @Test
+    fun exportFilesAreNamedByFormSyntaxAndRm() {
+        val id = "openEHR-EHR-OBSERVATION.x.v1.0.0"
+        fun names(form: ExportForm, syntax: ExportSyntax, includeRm: Boolean): List<String> =
+            ExportFileType.ofExport(form, syntax, includeRm).map { it -> "${it.kind.dirName}/${it.fileName(id)}" }
+
+        assertEquals(listOf("diff/$id.adls"), names(ExportForm.DIFFERENTIAL, ExportSyntax.ADL2, true))
+        assertEquals(listOf("flat/$id.adl", "opt/$id.opt.adl"), names(ExportForm.FLAT, ExportSyntax.ADL2, false))
+        assertEquals(listOf("flat/$id+rm.adl", "opt/$id.opt+rm.adl"), names(ExportForm.FLAT, ExportSyntax.ADL2, true))
+        assertEquals(listOf("diff/$id.diff.json"), names(ExportForm.DIFFERENTIAL, ExportSyntax.JSON, false))
+        assertEquals(listOf("flat/$id.flat.json", "opt/$id.opt+rm.json"), names(ExportForm.FLAT, ExportSyntax.JSON, true))
+        assertEquals(listOf("opt/$id.opt.json"), names(ExportForm.OPTS_ONLY, ExportSyntax.JSON, false))
+
+        // a type recognises only its own files, with or without the RM
+        val flatAdl = ExportFileType(ExportFileKind.FLAT, ExportSyntax.ADL2, false)
+        assertTrue(flatAdl.isFileOfType("$id.adl"))
+        assertFalse(flatAdl.isFileOfType("$id+rm.adl"))
+        assertTrue(ExportFileType(ExportFileKind.FLAT, ExportSyntax.ADL2, true).isFileOfType("$id+rm.adl"))
     }
 
     // ---------------- Implementation ----------------
@@ -88,16 +139,16 @@ class RepositoryExportTest {
         return summary
     }
 
-    /** All generated artefact files under [dir]. */
-    private fun generatedFiles(dir: File): List<File> =
+    /** The generated artefact files under [dir], without RM multiplicities (or with them, if [withRm]). */
+    private fun generatedFiles(dir: File, withRm: Boolean = false): List<File> =
         dir.walkTopDown()
-            .filter { it -> it.isFile }
+            .filter { it -> it.isFile && it.name.contains("$RM_TAG.") == withRm }
             .toList()
 
-    /** Every generated file is in a directory that also exists in `adl2`. */
-    private fun assertMirrorsAdl2(genDir: File, files: List<File>) {
+    /** Every generated file is in a directory (relative to the directory [formDir] of its form) that also exists in `adl2`. */
+    private fun assertMirrorsAdl2(formDir: File, files: List<File>) {
         files.forEach { file ->
-            val relDir = file.parentFile.relativeTo(genDir).path
+            val relDir = file.parentFile.relativeTo(formDir).path
             assertTrue(File(adl2Dir, relDir).isDirectory, "$file has no corresponding directory in $adl2Dir")
         }
     }
@@ -115,6 +166,8 @@ class RepositoryExportTest {
         private const val CLINICAL_INFO_ID = "openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1.0.0"
         private const val CLINICAL_INFO_OVERLAY_COUNT = 8
         private const val TEMPLATE_SOURCE_DIR = "templates"
+        private const val OPT_EXTENSION = ".opt.adl"
+        private const val RM_TAG = "+rm"
         private val EXISTENCE = Regex("""\bexistence matches \{""")
     }
 }
