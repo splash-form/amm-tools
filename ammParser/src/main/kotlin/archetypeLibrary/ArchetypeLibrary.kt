@@ -11,7 +11,7 @@ import org.splashform.bmmModel.definitions.BasicDefinitions
 import org.splashform.bmmModel.definitions.BmmSyntaxDefinitions
 import org.splashform.bmmModel.metaModel.metaClass.BmmClass
 import org.splashform.bmmModel.metaModel.model.BmmModel
-import bmmCompiler.BmmEnv
+import org.splashform.bmmCompiler.BmmEnv
 import org.splashform.grammarUtils.Logger
 import java.time.Instant
 import kotlin.String
@@ -312,9 +312,9 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
                     compClosure.add(cl.name)
                 }
 
-                val topPkgNode = ArchLibPackage(this, model.publisher, key.uppercase())
+                val topPkgNode = ArchLibPackage(this, model.issuer, key.uppercase())
                 domainNode.putChild(topPkgNode)
-                putClassNode(ancClassDef, topPkgNode, model.publisher, topPkgNode.name, compClosure)
+                putClassNode(ancClassDef, topPkgNode, model.issuer, topPkgNode.name, compClosure)
             }
         }
     }

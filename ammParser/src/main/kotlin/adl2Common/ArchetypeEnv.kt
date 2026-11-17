@@ -1,6 +1,6 @@
 package org.splashform.adl2Common
 
-import bmmCompiler.BmmEnv
+import org.splashform.bmmCompiler.BmmEnv
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.archetypeLibrary.ArchetypeLibraries
 import org.splashform.archetypeLibrary.ArchetypeWorkspace

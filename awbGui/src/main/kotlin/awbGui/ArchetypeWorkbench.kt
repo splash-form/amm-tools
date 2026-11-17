@@ -56,7 +56,7 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
 import kotlinx.coroutines.launch
-import bmmCompiler.BmmEnv
+import org.splashform.bmmCompiler.BmmEnv
 import org.jetbrains.skia.Image as SkiaImage
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.LoggerConfig

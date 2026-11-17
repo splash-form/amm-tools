@@ -2,7 +2,7 @@ import org.splashform.adl2Common.ArchetypeEnv
 import org.junit.jupiter.api.Test
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibClass
-import bmmCompiler.BmmEnv
+import org.splashform.bmmCompiler.BmmEnv
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

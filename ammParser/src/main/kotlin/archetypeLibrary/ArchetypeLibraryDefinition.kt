@@ -27,9 +27,6 @@ import java.io.File
  *
  * [idCoding] (`id_coding`) is the coding of the library's source archetypes (see [IdCoding]); if absent, ADL 2.
  *
- * The Eiffel originals' `make_template` (placeholder-valued constructor for a "new repository"
- * editing dialog) and `make_dt` (DT-building constructor), and the library's `remote`, are not
- * converted — GUI/DT and version-control concerns outside this toolchain's scope.
  */
 @Serializable
 data class ArchetypeLibraryDefinition(

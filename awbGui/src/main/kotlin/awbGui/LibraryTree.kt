@@ -2,8 +2,8 @@ package org.splashform.awbGui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
-import bmmCompiler.BmmEnv
-import bmmCompiler.BmmRepository
+import org.splashform.bmmCompiler.BmmEnv
+import org.splashform.bmmRepository.BmmRepository
 import java.io.File
 import java.util.IdentityHashMap
 import org.splashform.archetypeCompiler.CompilationState

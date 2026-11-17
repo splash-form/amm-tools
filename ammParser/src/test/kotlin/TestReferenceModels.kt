@@ -1,4 +1,4 @@
-import bmmCompiler.BmmEnv
+import org.splashform.bmmCompiler.BmmEnv
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.LoggerConfig
 import java.io.File

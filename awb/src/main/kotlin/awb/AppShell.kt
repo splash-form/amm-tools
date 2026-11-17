@@ -6,7 +6,7 @@ import org.splashform.awb.AppConfig.CURRENT_LIBRARY_NAME
 import org.splashform.awb.AppConfig.REPOSITORY_LOCATIONS
 import org.splashform.awb.AppDefinitions.AWB_CFG_FILENAME
 import org.splashform.awb.AwbAppSettings
-import bmmCompiler.BmmEnv
+import org.splashform.bmmCompiler.BmmEnv
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.LoggerConfig
