@@ -1,14 +1,11 @@
 package org.splashform.awbGui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import bmmCompiler.BmmEnv
 import bmmCompiler.BmmRepository
 import java.io.File
 import java.util.IdentityHashMap
-import org.jetbrains.skia.Image as SkiaImage
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibArtefactTypeItem
@@ -77,22 +74,21 @@ class LibraryTreeSource(library: ArchetypeLibrary, mode: LibraryTreeMode) : Tree
 }
 
 /**
- * The icons of the archetype workbench (from the ADL Workbench): of the nodes of the trees of
+ * The icons of the archetype workbench (redrawn after those of the ADL Workbench): of the nodes of the trees of
  * libraries, by kind and, for archetypes, compile state; and the sources of the icons of the RM
  * classes (see [RmIcons]).
  */
 object AwbIcons {
 
-    private val painters: MutableMap<String, Painter?> = mutableMapOf()
-
     /** The icon of [item] in the tree of a library. */
+    @Composable
     fun painter(item: ArchLibItem): Painter? =
         when (item) {
-            is ArchLibArchetype -> icon(ARCHETYPE_DIR, archetypeIconName(item))
-            is ArchLibClass -> icon(ARCHETYPE_DIR, "model")
-            is ArchLibPackage, is ArchLibDomain -> icon(ARCHETYPE_DIR, "model_group")
-            is ArchLibFilesysItem -> icon(ARCHETYPE_DIR, "file_folder")
-            is ArchLibArtefactTypeItem -> icon(ARCHETYPE_DIR, "archetype_category")
+            is ArchLibArchetype -> icon(archetypeIcons, archetypeIconName(item))
+            is ArchLibClass -> icon(archetypeIcons, "model")
+            is ArchLibPackage, is ArchLibDomain -> icon(archetypeIcons, "model_group")
+            is ArchLibFilesysItem -> icon(archetypeIcons, "file_folder")
+            is ArchLibArtefactTypeItem -> icon(archetypeIcons, "archetype_category")
             else -> null
         }
 
@@ -122,7 +118,8 @@ object AwbIcons {
     private val classSources: MutableMap<BmmClass, RmIconSource?> = IdentityHashMap()
 
     /** The icon [name] of the tools. */
-    fun tool(name: String): Painter? = icon(ARCHETYPE_DIR, name)
+    @Composable
+    fun tool(name: String): Painter? = icon(archetypeIcons, name)
 
     /**
      * The name of the icon of [archetype]: by kind (archetype, template, template overlay) and
@@ -145,16 +142,11 @@ object AwbIcons {
         return kind + suffix
     }
 
-    private fun icon(directory: String, name: String): Painter? {
-        val path = "/$directory/$name.png"
-        return painters.getOrPut(path) {
-            AwbIcons::class.java.getResourceAsStream(path)?.use { it ->
-                BitmapPainter(SkiaImage.makeFromEncoded(it.readBytes()).toComposeImageBitmap())
-            }
-        }
-    }
+    @Composable
+    private fun icon(icons: SvgIcons, name: String): Painter? = icons.painter(name)
 
-    private const val ARCHETYPE_DIR: String = "icons/archetype"
+    /** The icons of archetypes and of the nodes of the trees of libraries (see `iconsrc/make_archetype_icons.py`). */
+    private val archetypeIcons: SvgIcons = SvgIcons("icons/archetype")
 }
 
 /**
