@@ -73,6 +73,12 @@ class DefinitionViewState {
     var isRmOverlay: Boolean by mutableStateOf(false)
 }
 
+/** The sub-tabs of the definition of an archetype: its tree, and its source (cADL). */
+enum class DefinitionTab(val title: String) {
+    TREE("Tree"),
+    SOURCE("Source")
+}
+
 /**
  * A node of the definition of an archetype: [constraint], with its specialisation [status]; for
  * an object, the [code] shown (its node id, if shown) and the [text] of its code (in the language

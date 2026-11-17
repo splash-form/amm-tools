@@ -323,7 +323,8 @@ private fun ExportSettings(tool: LibraryToolState) {
     Choices("Syntax", ExportSyntax.entries, tool.syntax, { it -> it.name }) { it -> tool.syntax = it }
     Choices("Coding", ExportCoding.entries, tool.coding, { it -> it.title }) { it -> tool.coding = it }
     SettingRow("Reference model") {
-        ToggleChip("Include RM multiplicities", tool.isIncludeRm && tool.form != ExportForm.DIFFERENTIAL) {
+        // in JSON, only the OPTs can have the RM multiplicities; in ADL2, the flat forms too
+        ToggleChip(if (tool.syntax == ExportSyntax.JSON) "Include RM on OPTs" else "Include RM multiplicities", tool.isIncludeRm && tool.form != ExportForm.DIFFERENTIAL) {
             if (tool.form != ExportForm.DIFFERENTIAL)
                 tool.isIncludeRm = !tool.isIncludeRm
         }

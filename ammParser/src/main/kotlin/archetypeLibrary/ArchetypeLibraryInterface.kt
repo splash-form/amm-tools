@@ -397,6 +397,25 @@ class ArchetypeLibraryInterface(rootPath: String) {
         }
     }
 
+    /**
+     * The source file in the `adl2` directory of the archetype [id], whose shredded form is in
+     * [shreddedArchetypeDir] (`<shredded dir>/<relative dir>/<archetype id root>/vN`): in
+     * `adl2/<relative dir>`, the file named after [id] if there is one, else the source file there
+     * whose archetype is [id]; null if none.
+     */
+    fun legacySourceFile(shreddedArchetypeDir: File, id: ArchetypeHrid): File? {
+        val shreddedParentDir = shreddedArchetypeDir.canonicalFile.parentFile?.parentFile ?: return null
+        val relativeDir = shreddedParentDir.relativeToOrNull(shreddedDir.canonicalFile) ?: return null
+        val dir = File(legacyDir, relativeDir.path)
+        val named = File(dir, id.asFilename() + AmmDefinitions.FILE_EXTENSION_ARCHETYPE_SOURCE)
+        return when {
+            named.isFile -> named
+            else -> dir.listFiles { it -> it.isFile && it.name.endsWith(AmmDefinitions.FILE_EXTENSION_ARCHETYPE_SOURCE, ignoreCase = true) }
+                ?.sortedBy { it -> it.name }
+                ?.firstOrNull { it -> sourceFileArchetypeId(it)?.physicalId == id.physicalId }
+        }
+    }
+
     /** An archetype source [file] to shred into [targetParentDir], with its [id] if known. */
     private data class ShredSource(val file: File, val targetParentDir: File, val id: ArchetypeHrid?) {
         /** Shredded directory of the archetype, if [id] is known. */

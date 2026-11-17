@@ -26,6 +26,7 @@ import org.splashform.aom2.persistence.AomFormat
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibTemplate
+import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.logger.CompileStatus
 import org.splashform.workbenchUi.CodeCompletions
@@ -45,11 +46,33 @@ enum class SerialisationFormat(val title: String) {
 
 // ---- Source ----
 
-/** The source of [archetype]: its definition (in cADL), of its shredded form, read only. */
+/** The source of [archetype]: its source file in the `adl2` directory of the library of [state], read only. */
 @Composable
-fun SourceView(archetype: ArchLibArchetype) {
+fun SourceView(state: LibraryState, archetype: ArchLibArchetype) {
+    val libraryInterface = state.libraryInterface
+    val text by produceState<String?>(null, archetype, libraryInterface) {
+        value = withContext(Dispatchers.IO) { sourceText(libraryInterface, archetype) }
+    }
+    when (val source = text) {
+        null -> CentredText("")
+        else -> ReadOnlyText(source, archetype)
+    }
+}
+
+/** The text of the source file of [archetype] in the `adl2` directory of [libraryInterface]; or why there is none. */
+fun sourceText(libraryInterface: ArchetypeLibraryInterface?, archetype: ArchLibArchetype): String {
+    val file = libraryInterface?.legacySourceFile(File(archetype.sourcePath), archetype.id)
+    return when {
+        file != null -> file.readText()
+        else -> "-- no source file of ${archetype.id.physicalId} in ${ArchetypeLibraryInterface.LEGACY_FILES_DIR}"
+    }
+}
+
+/** The source of the definition of [archetype] (in cADL), of its shredded form, read only. */
+@Composable
+fun DefinitionSourceView(archetype: ArchLibArchetype) {
     val text by produceState<String?>(null, archetype) {
-        value = withContext(Dispatchers.IO) { sourceText(archetype) }
+        value = withContext(Dispatchers.IO) { definitionSourceText(archetype) }
     }
     when (val source = text) {
         null -> CentredText("")
@@ -58,7 +81,7 @@ fun SourceView(archetype: ArchLibArchetype) {
 }
 
 /** The text of the definition of [archetype] (its `definition.cdl` file); or why there is none. */
-fun sourceText(archetype: ArchLibArchetype): String {
+fun definitionSourceText(archetype: ArchLibArchetype): String {
     val file = File(archetype.sourcePath, ArchetypeMaterializer.DEFINITION_FILE)
     return when {
         file.isFile -> file.readText()

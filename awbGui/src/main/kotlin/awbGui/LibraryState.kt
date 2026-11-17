@@ -17,6 +17,7 @@ import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.grammarUtils.Logger
 import org.splashform.workbenchUi.ConsoleLog
 import org.splashform.workbenchUi.TreeItem
+import org.splashform.workbenchUi.TreeSource
 import org.splashform.workbenchUi.TreeState
 import org.splashform.workbenchUi.consoleLogger
 
@@ -274,11 +275,34 @@ class LibraryState(app: AwbApp) {
         treeMode = mode
         val source = LibraryTreeSource(library, mode)
         val state = treeStates.getOrPut(mode) {
-            TreeState(source).also { it -> it.expandLevel() }
+            TreeState(source).also { it ->
+                when (mode) {
+                    LibraryTreeMode.SEMANTIC -> expandClassHierarchy(it, source)
+                    LibraryTreeMode.FILES -> it.expandLevel()
+                }
+            }
         }
         treeState = state
         treeSearch = LibraryTreeSearch(source)
         selectedId?.let { id -> state.findPath { it -> it.id == id }?.let { it -> state.reveal(it) } }
+    }
+
+    /**
+     * Expand the nodes of the tree of [source] (by RM class) down to the classes, so that the
+     * hierarchy of the classes is shown but not the archetypes: each node that is not an archetype
+     * is expanded, unless it is a leaf class (one with only archetypes under it).
+     */
+    private fun expandClassHierarchy(state: TreeState, source: TreeSource) {
+        fun visit(item: TreeItem) {
+            if (item.hasChildren && item.payload !is ArchLibArchetype) {
+                val inner = source.children(item).filter { it -> it.payload !is ArchLibArchetype }
+                if (inner.isNotEmpty()) {
+                    state.expand(item)
+                    inner.forEach { it -> visit(it) }
+                }
+            }
+        }
+        source.roots().forEach { it -> visit(it) }
     }
 
     /** Show the trees of the library in the other [LibraryTreeMode]. */

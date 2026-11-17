@@ -34,20 +34,21 @@ import org.splashform.workbenchUi.IconImage
 import org.splashform.workbenchUi.Tab
 import org.splashform.workbenchUi.TabbedPane
 import org.splashform.workbenchUi.TabsState
+import org.splashform.bmmModel.modelAccess.AmmProfile
 
 /** The tabs of the page of an archetype. */
 enum class ArchetypeTab(val title: String) {
     DESCRIPTION("Description"),
     TERMINOLOGY("Terminology"),
-    ANNOTATIONS("Annotations"),
     DEFINITION("Definition"),
     INTERFACE("Interface"),
     SLOTS("Slots"),
     SOURCE("Source"),
     FLAT("Flat"),
     OPT("OPT"),
-    VALIDITY("Validity"),
-    ADL14_CODES("Adl14 codes")
+    ADL14_CODES("Adl14 codes"),
+    ANNOTATIONS("Annotations"),
+    VALIDITY("Validity")
 }
 
 /** An archetype open in a tab of a window: [archetype], and the state of its [pages] (its [ArchetypeTab]s). */
@@ -74,6 +75,8 @@ class ArchetypeTabs(state: LibraryState) {
     private val interfaceView: InterfaceViewState = InterfaceViewState()
 
     private val definitionView: DefinitionViewState = DefinitionViewState()
+
+    private val definitionTabs: TabsState = subTabs(DefinitionTab.entries.map { it -> it.name to it.title })
 
     /** The archetype of the tab selected; null if none. */
     val selected: ArchLibArchetype?
@@ -112,28 +115,44 @@ class ArchetypeTabs(state: LibraryState) {
     private fun pages(archetype: ArchLibArchetype, selected: String): TabsState {
         fun page(tab: ArchetypeTab, content: @Composable () -> Unit): Tab = Tab(tab.name, tab.title) { content() }
         return TabsState().also { pages ->
-            pages.open(page(ArchetypeTab.DESCRIPTION) { DescriptionView(state, archetype) })
-            pages.open(page(ArchetypeTab.TERMINOLOGY) { TerminologyView(state, archetype, terminologyTabs) })
-            pages.open(page(ArchetypeTab.ANNOTATIONS) { AnnotationsView(state, archetype) })
-            pages.open(page(ArchetypeTab.DEFINITION) { DefinitionView(state, archetype, definitionView) })
-            pages.open(page(ArchetypeTab.INTERFACE) { InterfaceView(state, archetype, interfaceView) })
-            pages.open(page(ArchetypeTab.SLOTS) { SlotsView(state, archetype, state.slotRevision) })
-            pages.open(page(ArchetypeTab.SOURCE) { SourceView(archetype) })
-            pages.open(page(ArchetypeTab.FLAT) { FlatView(state, archetype, flatTabs) })
-            pages.open(page(ArchetypeTab.OPT) { OptView(state, archetype, optTabs) })
-            pages.open(page(ArchetypeTab.VALIDITY) { ValidityView(archetype, state.compileRevision) })
-            pages.open(page(ArchetypeTab.ADL14_CODES) { Adl14CodesView(archetype) })
+            ArchetypeTab.entries.forEach { tab ->
+                pages.open(page(tab) {
+                    when (tab) {
+                        ArchetypeTab.DESCRIPTION -> DescriptionView(state, archetype)
+                        ArchetypeTab.TERMINOLOGY -> TerminologyView(state, archetype, terminologyTabs)
+                        ArchetypeTab.DEFINITION -> SubTabbedPane(definitionTabs) { it ->
+                            when (it) {
+                                DefinitionTab.SOURCE.name -> DefinitionSourceView(archetype)
+                                else -> DefinitionView(state, archetype, definitionView)
+                            }
+                        }
+                        ArchetypeTab.INTERFACE -> InterfaceView(state, archetype, interfaceView)
+                        ArchetypeTab.SLOTS -> SlotsView(state, archetype, state.slotRevision)
+                        ArchetypeTab.SOURCE -> SourceView(state, archetype)
+                        ArchetypeTab.FLAT -> FlatView(state, archetype, flatTabs)
+                        ArchetypeTab.OPT -> OptView(state, archetype, optTabs)
+                        ArchetypeTab.ADL14_CODES -> Adl14CodesView(archetype)
+                        ArchetypeTab.ANNOTATIONS -> AnnotationsView(state, archetype)
+                        ArchetypeTab.VALIDITY -> ValidityView(archetype, state.compileRevision)
+                    }
+                })
+            }
             pages.select(selected)
         }
     }
 
     companion object {
         /**
-         * The title of the tab of [archetype]: its RM class and the start of its concept, e.g.
-         * OBSERVATION-blood_pressu (its full id is the tooltip of the tab).
+         * The title of the tab of [archetype]: the short name of its RM class (from the AMM
+         * profile of its RM, else the start of the class name; see [AmmProfile.rmShortName]) and
+         * the start of its concept, e.g. OBS-blood_pressu (its full id is the tooltip of the tab).
          */
-        fun tabTitle(archetype: ArchLibArchetype): String =
-            "${archetype.id.rmClass}$TITLE_DELIMITER${archetype.id.conceptId.take(TITLE_CONCEPT_LENGTH)}"
+        fun tabTitle(archetype: ArchLibArchetype): String {
+            val rmClass = archetype.id.rmClass
+            val profile = runCatching { archetype.refModel.ammProfile }.getOrNull()
+            val shortName = profile?.rmShortName(rmClass) ?: AmmProfile.defaultRmShortName(rmClass)
+            return "$shortName$TITLE_DELIMITER${archetype.id.conceptId.take(TITLE_CONCEPT_LENGTH)}"
+        }
 
         private const val TITLE_DELIMITER: String = "-"
         private const val TITLE_CONCEPT_LENGTH: Int = 12
