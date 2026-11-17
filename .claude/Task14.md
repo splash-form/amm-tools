@@ -67,12 +67,22 @@ I will initially test manually with the Protege tool.
 * Checked on openehr-bmm: the three files (healthcare 593 individuals, languages 858, test 476) are well-formed, and every `ikmopenehr:` IRI referred to is an individual of the file. The healthcare model includes the foundation types (e.g. `DV_TEXT`), so an openEHR archetype needs only that one RM file.
 * The BMM builder now gives a property typed `T` the class's own parameter type (with its constraint); a type id that is not a parameter of the class is an error (a placeholder is pushed, so the compile carries on).
 
+## Done: phase 1 (prerequisites)
+
+* New bmm-tools module `bmmOntology` (package `org.splashform.bmmOntology`, coordinate `org.splashform:bmmOntology`, depends on `bmmModel`):
+  * `IkmIriScheme`: the URI root (default `http://bki.skane.se/ikm`), the namespaces of the IKM terms (`…/ont/`) and of the catalogue (`…/ont/ikmopenehr:`), the IRIs of individuals (`…/id/ikmopenehr:<type>/<segment>/…`, each segment percent-encoded: `/content[id2.1]` → `%2Fcontent%5Bid2.1%5D`), ontologies and their versions, and modules; the catalogue version imported (`20261110-openehr1`);
+  * `RmOntologyIris`: the IRIs of the ontology of a BMM model (from a `BmmModel`, or a safe model id and release): ontology and its version, reference model, RM types, RM attributes (under their declaring class). A model without a release has none (`IllegalArgumentException`).
+* The bmm-tools IKM publisher uses them (`IkmBmmOntologyMetadata` is gone); its output is unchanged, except for the header below.
+* A BMM repository without a `_repo.json`, or whose `_repo.json` gives no release, cannot be published (`BmmRepository.publishingProblem`): the bmmPublish CLI stops with that error, a workbench publishing job fails with it.
+* RM ontology header: `owl:versionIRI` `…/ontology/ikm-<safe model id>/_history/<release>`, `owl:versionInfo` the release (was `0.5.0`), the English label without its leading space.
+* amm-tools `ammParser` depends on `org.splashform:bmmOntology`, and on Eclipse RDF4J 5.3.2 (`rdf4j-model`, `rdf4j-rio-api`, `rdf4j-rio-rdfxml`; `rdf4jVersion` in `gradle.properties`). RDF4J 6.x needs Java 25; the toolchain is Java 17.
+
 ## Problems remaining in the inputs
 
-1. **The RM IRI scheme is not reachable from amm-tools.** The RM IRIs (`IkmBmmOntologyMetadata`, `IkmClassTemplate`) are in the `bmmPublish` application; amm-tools depends only on `bmmModel`/`bmmParser`. The scheme (base URIs, the rmtype/rmattribute/referencemodel IRIs of a model, the ontology name) must move to a library module both can use (e.g. `bmmModel`, package `…ikm`), so that the archetype IRIs and the RM IRIs are minted by the same code.
+1. *(Solved in phase 1: the RM IRI scheme is in `bmmOntology`.)*
 2. **RM attribute IRIs use the class that declares the attribute** (e.g. `translations` is under `AUTHORED_RESOURCE`, not `COMPOSITION`; `DV_INTERVAL.lower` under `Interval`). Each `C_ATTRIBUTE` must be resolved to its declaring class in the BMM (the flat properties of the RM class of its parent object).
-3. **Module:** every individual of the RM files has `openehrobject.op.module` `…/kg__module/openehr-draft-example`, hard-coded, and no `kg__module` individual is defined (only in the example). The module of the archetype file should be one per library, defined in it; the RM files should have their own (e.g. per BMM repository), from `_repo.json`.
-4. **Other hard-coded header values in the RM ontology:** `owl:versionInfo` `0.5.0`, and the `ikmopenehr` version imported. The English label has a leading space (`" org.openehr_healthcare in IKM"`).
+3. **Module (deferred: external guidance needed):** every individual of the RM files has `openehrobject.op.module` `…/kg__module/openehr-draft-example`, hard-coded, and no `kg__module` individual is defined (only in the example). The module of the archetype file should be one per library, defined in it; the RM files should have their own (e.g. per BMM repository), from `_repo.json`.
+4. *(Solved in phase 1, except the `ikmopenehr` version imported, `IkmIriScheme.CATALOGUE_VERSION`, still a constant.)*
 5. **Names in the example and guide differ from the generated files:** the example uses the RM id `openEHR-RM/1.1.0`, the RM files `org.openehr_healthcare/1.1.0`; the model guide says `archetypeoccurrence`, the ontology and example `archetypeuse`. We follow the generated RM files and the ontology.
 6. **Archetype identity.** The TIRS importer's keys are library + id + SHA-256 of the content; the example uses synthetic UUIDs. Proposed: readable, deterministic IRIs, the same on every run:
    * archetype: `…/id/ikmopenehr:archetype/<lib>/<physical id>` (`template`, `operationaltemplate` alike);
@@ -117,7 +127,7 @@ Every individual gets `rdfs:label`, `ikm:thing.dp.kgdisplay`, `ikm:thing.dp.kgur
 
 ## Phases
 
-1. **Prerequisites (bmm-tools):** move the IKM IRI scheme to a library module; the module and header values of the RM ontologies (problems 3, 4); RDF4J dependency in amm-tools.
+1. **Prerequisites (bmm-tools):** *done* (see above), except the module of the RM ontologies (problem 3), deferred.
 2. **Archetypes:** each archetype as a resource, with its definition tree of object and attribute constraints linked to the RM types and attributes; ontology header and imports; library module; streamed RDF/XML writer. Test on the tpl library: each RM IRI written exists in the generated RM ontology; the file parses back.
 3. **Templates:** templates, overlays, archetype uses, slots, specialisation, OPTs (OPT definition optional).
 4. **Descriptions and terminology:** descriptions, terminology, term bindings, value sets, lifecycle state.
@@ -127,5 +137,4 @@ Every individual gets `rdfs:label`, `ikm:thing.dp.kgdisplay`, `ikm:thing.dp.kgur
 
 1. Identity: the readable IRIs above, or the importer's content-hash keys?
 2. Archetypes from the differential or flat form? OPT definitions included, or only the OPT resource and its links?
-3. Where the shared IKM IRI scheme goes: `bmmModel`, or a new small bmm-tools module (e.g. `ikmModel`)?
-4. Module of the RM ontologies: one per BMM repository (from `_repo.json`), or one per BMM model?
+3. Module of the RM ontologies and of the archetype ontologies (`kg__module`): awaiting external guidance; `IkmOntologyTemplate.MODULE_ID` (`openehr-draft-example`) meanwhile.
