@@ -86,10 +86,23 @@ I will initially test manually with the Protege tool.
   * `ArchetypeIkmMapper`: an archetype → its `ehr:archetype` resource (identifier, version, ADL version, uid, build uid, serialisation format, source lifecycle state, library, source file, reference model, specializes, definition, elements) and an element for each constraint of its definition: `objectconstraint` (C_COMPLEX_OBJECT, proxies, primitive objects with their constraint as `expression`), `attributeconstraint`, `archetypeslot`, `archetypeuse` (their specific properties in phase 3); each with owner, parent, children, local id, source path, AOM type, RM type or attribute, occurrences, existence, cardinality. Labels: the term text of the node id in the original language (else the RM type; an attribute by its name);
   * `IkmLibraryExporter`: one file per BMM model, `ikm-<safe model id>-<library>.owl`, plain RDF/XML (an `rdf:Description` per individual; the RDF4J pretty writer nests individuals), streamed one archetype at a time; the ontology imports `ikm-<safe model id>`; replaces only the library's IKM files in the output directory.
 * `ArchetypeLibraryInterface.exportIkm(form, outputDir)` (default: differential form, `kg/`); `ikmLibraryName` (the library name, else its key).
-* Archetypes are from the differential form (path-compressed attributes are resolved in the flat form for their RM types; the texts of terms are from the flat form). Templates, overlays and OPTs are not exported yet (phase 3).
+* Archetypes are from the differential form (path-compressed attributes are resolved in the flat form for their RM types; the texts of terms are from the flat form). Templates, overlays and OPTs: see phase 3.
 * Module: `IkmLibraryExporter.MODULE_ID`, as that of the RM ontologies (`openehr-draft-example`), pending the decision on modules.
 * Test `IkmExportTest` (the tpl library, 21 archetypes, 10791 statements): the file reads back; one archetype resource per selected archetype; the import of the RM ontology; every RM type and attribute linked to is one the IKM publisher writes; every element owned by an archetype, with parent and children in the same archetype; `problem-diagnosis` specialises `problem`.
 * Checked on the openEHR CKM (646 valid archetypes): exported in about 1 s after compiling, 80 MB, 36803 individuals (646 archetypes, 22434 object constraints, 12743 attribute constraints, 979 slots); every reference is to an individual of the file or of the published RM ontology.
+
+## Done: phase 3 (templates, overlays, uses, slots, OPTs)
+
+* `IkmArtefactKind` (archetype, template, template overlay, OPT); `IkmArtefact`: an artefact to map (its kind, forms, links to other artefacts, whether with metadata and definition); `IkmRefTarget`: what an archetype reference stands for.
+* Templates (`ehr:template`): `rootarchetype` (the archetype they specialise), `usesarchetypes` and `usestemplates` (from the `use_archetype` nodes of the template and its overlays; an overlay stands for the archetype it specialises), `overlays`.
+* Template overlays (`ehr:templateoverlay`, a resource, as in `ikmopenehr.owl`): `specializes` (`templateoverlay.op.specializes`), their definition and elements; no metadata of their own (no description, uid…).
+* Archetype uses (`ehr:archetypeuse`): `archetype` or `template` used, `overlay` if the reference is to an overlay (with the archetype it specialises), `sourcenodes` the root of the definition used; `expression` the `use_archetype` clause.
+* Slots (`ehr:archetypeslot`): `includes`, `excludes` (the assertions as text), `isclosed`.
+* OPTs (`ehr:operationaltemplate`), for each fully valid template: `generatedfrom` the template, `sourcearchetypes` (the root archetype of the template, and the archetypes of its `use_archetype` nodes: an overlay's archetype, a used template's root archetype). Their definitions only on request (`exportIkm(optDefinitions = true)`): elements `…/<template id>/opt/<path tag>` (told apart from the template's `…/definition/…`), labelled with the terms of the component archetypes (a use node by the terminology enclosing it).
+* References are to the artefacts in the ontologies: a reference to a version not exported resolves to the one exported of its major version.
+* Test `IkmExportTest` (4 tests): also templates, overlays, uses (and their source nodes), slots, OPTs with and without definitions, and no references to individuals not described.
+* Checked: tpl library: 21 archetypes, 4 templates, 15 overlays, 4 OPTs, no unresolved references; 1.9 MB, 3.8 MB with OPT definitions. CKM (646 archetypes): 76 MB. Reference library: two files, one per BMM model (`org.openehr_healthcare`, `org.openehr_test`).
+* Constraints on RM functions (not properties: `DV_QUANTITY.property`, `DV_PROPORTION.is_integral`, `POINT_EVENT.offset`) have no `rmattribute` link: the RM ontologies have attributes for properties only.
 
 ## Problems remaining in the inputs
 
@@ -143,7 +156,7 @@ Every individual gets `rdfs:label`, `ikm:thing.dp.kgdisplay`, `ikm:thing.dp.kgur
 
 1. **Prerequisites (bmm-tools):** *done* (see above), except the module of the RM ontologies (problem 3), deferred.
 2. **Archetypes:** *done* (see above): each archetype as a resource, with its definition tree of object and attribute constraints linked to the RM types and attributes; ontology header and imports; library module; streamed RDF/XML writer. Test on the tpl library: each RM IRI written exists in the generated RM ontology; the file parses back.
-3. **Templates:** templates, overlays, archetype uses, slots, specialisation, OPTs (OPT definition optional).
+3. **Templates:** *done* (see above): templates, overlays, archetype uses, slots, specialisation, OPTs (OPT definition optional).
 4. **Descriptions and terminology:** descriptions, terminology, term bindings, value sets, lifecycle state.
 5. **Integration:** awb CLI (a kg option; config for base URIs, OPTs, and the locations of the RM ontologies and `ikmopenehr.owl`); awbGui reports window, next to the knowledge graph; the `kg/` cleanup change; the catalogue; docs; a run on CKM (size, time); check in Protégé.
 

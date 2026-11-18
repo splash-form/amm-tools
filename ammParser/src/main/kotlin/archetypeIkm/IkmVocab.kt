@@ -31,7 +31,7 @@ class IkmVocab(scheme: IkmIriScheme = IkmIriScheme.default) {
 
     // ---- Classes ----
 
-    val archetype: IRI = ehr(ArchetypeIkmMapper.ARCHETYPE_CLASS)
+    val archetype: IRI = artefactClass(IkmArtefactKind.ARCHETYPE)
 
     // ---- IKM properties ----
 
@@ -61,6 +61,16 @@ class IkmVocab(scheme: IkmIriScheme = IkmIriScheme.default) {
     val sourceLifecycleState: IRI = ehr("modelartifact.dp.sourcelifecyclestate")
     val specializes: IRI = ehr("archetype.op.specializes")
 
+    // ---- Templates, overlays and OPTs ----
+
+    val rootArchetype: IRI = ehr("template.op.rootarchetype")
+    val usesArchetypes: IRI = ehr("template.op.usesarchetypes")
+    val usesTemplates: IRI = ehr("template.op.usestemplates")
+    val overlays: IRI = ehr("template.op.overlays")
+    val overlaySpecializes: IRI = ehr("templateoverlay.op.specializes")
+    val generatedFrom: IRI = ehr("operationaltemplate.op.generatedfrom")
+    val sourceArchetypes: IRI = ehr("operationaltemplate.op.sourcearchetypes")
+
     // ---- Model elements ----
 
     val owner: IRI = ehr("modelelement.op.owner")
@@ -78,9 +88,32 @@ class IkmVocab(scheme: IkmIriScheme = IkmIriScheme.default) {
     val rmAttribute: IRI = ehr("attributeconstraint.op.rmattribute")
     val existence: IRI = ehr("attributeconstraint.dp.existence")
     val cardinality: IRI = ehr("attributeconstraint.dp.cardinality")
+    val sourceNodes: IRI = ehr("constraintnode.op.sourcenodes")
+
+    // ---- Archetype uses and slots ----
+
+    val useArchetype: IRI = ehr("archetypeuse.op.archetype")
+    val useTemplate: IRI = ehr("archetypeuse.op.template")
+    val useOverlay: IRI = ehr("archetypeuse.op.overlay")
+    val slotIncludes: IRI = ehr("archetypeslot.dp.includes")
+    val slotExcludes: IRI = ehr("archetypeslot.dp.excludes")
+    val slotIsClosed: IRI = ehr("archetypeslot.dp.isclosed")
 
     /** The class of the elements of [kind]. */
     fun elementClass(kind: IkmElementKind): IRI = ehr(kind.className)
+
+    /** The class of the artefacts of [kind]. */
+    fun artefactClass(kind: IkmArtefactKind): IRI = ehr(kind.className)
+}
+
+/** The kinds of artefact of a library (resources of its ontology), by their catalogue class. */
+enum class IkmArtefactKind(val className: String) {
+    ARCHETYPE("archetype"),
+    TEMPLATE("template"),
+    /** A template overlay (a resource of its own in the catalogue, not an element of its template). */
+    OVERLAY("templateoverlay"),
+    /** An operational template, generated from a template. */
+    OPT("operationaltemplate")
 }
 
 /** The kinds of model element of the definition of an archetype, by their catalogue class. */

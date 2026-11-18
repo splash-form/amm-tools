@@ -12,6 +12,7 @@ import org.eclipse.rdf4j.model.vocabulary.RDFS
 import org.eclipse.rdf4j.model.vocabulary.XSD
 import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.AuthoredArchetype
+import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
@@ -21,29 +22,62 @@ import org.splashform.aom2.model.constraint.CComplexObjectProxy
 import org.splashform.aom2.model.constraint.CObject
 import org.splashform.aom2.model.primitive.CPrimitiveObject
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
+import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.grammarUtils.Logger
 import java.util.IdentityHashMap
 
-/** What an archetype was mapped to: its [statements], the number of its [elements], and the RM types and attributes not found ([unresolvedRm]). */
+/**
+ * An artefact of a library to map to the IKM ontology: the artefact of [kind] with [physicalId],
+ * of which [archetype] is the form mapped (e.g. differential, or the OPT), and [flat] the flat
+ * form (for the texts of its terms, the RM types of path-compressed attributes, and its metadata,
+ * if [hasMetadata]); [links] are links of the artefact to others (property, IRI), e.g. to the
+ * archetype it specialises; [sourceFile] is its source file, if known. If not [withDefinition],
+ * the elements of its definition are left out (e.g. those of an OPT, a whole flattened tree).
+ */
+data class IkmArtefact(
+    val kind: IkmArtefactKind,
+    val physicalId: String,
+    val archetype: Archetype,
+    val flat: AuthoredArchetype,
+    val links: List<Pair<IRI, String>> = emptyList(),
+    val sourceFile: String? = null,
+    val hasMetadata: Boolean = true,
+    val withDefinition: Boolean = true
+)
+
+/**
+ * What an archetype reference of a `use_archetype` node (or of an OPT) stands for in the
+ * ontology: the [archetypeIri] or [templateIri] used, the [overlayIri] if the reference is to a
+ * template overlay (of which [archetypeIri] is then the archetype it specialises), and the
+ * [rootIri] of the definition referred to (the source node of the use).
+ */
+data class IkmRefTarget(val archetypeIri: String?, val templateIri: String?, val overlayIri: String?, val rootIri: String?)
+
+/** What an artefact was mapped to: its [statements], the number of its [elements], and the RM types and attributes not found ([unresolvedRm]). */
 data class ArchetypeIkmResult(val statements: List<Statement>, val elements: Int, val unresolvedRm: List<String>)
 
 /**
- * Mapper of an archetype to the individuals of the IKM ontology of its library: an `ehr:archetype`
- * resource, and a model element for each object and attribute constraint of its definition
- * (`ehr:objectconstraint`, `ehr:attributeconstraint`, and for slots and archetype uses
- * `ehr:archetypeslot`, `ehr:archetypeuse`), each owned by the archetype, with its parent and
- * children, and linked to the RM type or attribute it constrains (see [RmLinks]). Primitive object
- * constraints are object constraints with their constraint as `expression`.
+ * Mapper of an artefact (archetype, template, template overlay or OPT, see [IkmArtefact]) to the
+ * individuals of the IKM ontology of its library: a resource of the class of the artefact, and a
+ * model element for each object and attribute constraint of its definition
+ * (`ehr:objectconstraint`, `ehr:attributeconstraint`, `ehr:archetypeslot`, `ehr:archetypeuse`),
+ * each owned by the artefact, with its parent and children, and linked to the RM type or
+ * attribute it constrains (see [RmLinks]). Primitive object constraints are object constraints
+ * with their constraint as `expression`; an archetype use is linked to the archetype, template
+ * or overlay it uses (by [resolveRef]), and a slot has its includes and excludes.
  *
- * The individuals of an archetype are made in order, each with all its statements, so that a
+ * The individuals of an artefact are made in order, each with all its statements, so that a
  * writer can stream them; the IRIs are those of [iris]; each individual is in the module [moduleIri].
  */
-class ArchetypeIkmMapper(vocab: IkmVocab, iris: ArchetypeIkmIris, rmLinks: RmLinks, moduleIri: String) {
+class ArchetypeIkmMapper(
+    vocab: IkmVocab,
+    iris: ArchetypeIkmIris,
+    rmLinks: RmLinks,
+    moduleIri: String,
+    resolveRef: (String) -> IkmRefTarget? = { _ -> null }
+) {
 
     companion object {
-        /** Catalogue class of archetypes. */
-        const val ARCHETYPE_CLASS: String = "archetype"
-
         /** Serialisation format of the archetypes of a library. */
         const val SERIALISATION_FORMAT: String = "ADL2"
 
@@ -63,15 +97,15 @@ class ArchetypeIkmMapper(vocab: IkmVocab, iris: ArchetypeIkmIris, rmLinks: RmLin
 
     val moduleIri: IRI = SimpleValueFactory.getInstance().createIRI(moduleIri)
 
-    /**
-     * The individuals of the archetype with [physicalId]: [archetype] is the form mapped (e.g.
-     * differential), [flat] its flat form (for the texts of its terms, and the RM types of
-     * path-compressed attributes); [parentIri] is that of the archetype it specialises, if in the
-     * ontology, and [sourceFile] its source file.
-     */
-    fun map(physicalId: String, archetype: Archetype, flat: AuthoredArchetype, parentIri: String?, sourceFile: String?): ArchetypeIkmResult {
-        val mapping = Mapping(physicalId, archetype, flat)
-        mapping.writeArchetype(parentIri, sourceFile)
+    val resolveRef: (String) -> IkmRefTarget? = resolveRef
+
+    /** Archetype references of `use_archetype` nodes not found by the mappings so far. */
+    val unresolvedRefs: MutableSet<String> = sortedSetOf()
+
+    /** The individuals of [artefact]. */
+    fun map(artefact: IkmArtefact): ArchetypeIkmResult {
+        val mapping = Mapping(artefact)
+        mapping.writeArtefact()
         mapping.nodes.forEach { it -> mapping.writeNode(it) }
         return ArchetypeIkmResult(mapping.statements, mapping.nodes.size, mapping.unresolvedRm)
     }
@@ -83,14 +117,16 @@ class ArchetypeIkmMapper(vocab: IkmVocab, iris: ArchetypeIkmIris, rmLinks: RmLin
     /** A constraint of the definition, the model element of [kind] made of it, with [iri]. */
     private data class Node(val constraint: ArchetypeConstraint, val kind: IkmElementKind, val iri: IRI, val path: String)
 
-    /** The mapping of one archetype. */
-    private inner class Mapping(physicalId: String, archetype: Archetype, flat: AuthoredArchetype) {
+    /** The mapping of one artefact. */
+    private inner class Mapping(artefact: IkmArtefact) {
 
-        val physicalId: String = physicalId
+        val artefact: IkmArtefact = artefact
 
-        val archetype: Archetype = archetype
+        val physicalId: String = artefact.physicalId
 
-        val flat: AuthoredArchetype = flat
+        val archetype: Archetype = artefact.archetype
+
+        val flat: AuthoredArchetype = artefact.flat
 
         val statements: MutableList<Statement> = mutableListOf()
 
@@ -99,7 +135,7 @@ class ArchetypeIkmMapper(vocab: IkmVocab, iris: ArchetypeIkmIris, rmLinks: RmLin
         /** Language of the labels: the original language of the archetype. */
         val language: String = flat.originalLanguage
 
-        val archetypeIri: IRI = valueFactory.createIRI(iris.artefactIri(ARCHETYPE_CLASS, physicalId))
+        val artefactIri: IRI = valueFactory.createIRI(iris.artefactIri(artefact.kind, physicalId))
 
         /** The constraints of the definition, in depth-first order, each with its element. */
         val nodes: List<Node>
@@ -113,10 +149,10 @@ class ArchetypeIkmMapper(vocab: IkmVocab, iris: ArchetypeIkmIris, rmLinks: RmLin
                 // the tags of the paths are unique in a definition but for unnamed alternatives
                 // (e.g. primitive objects), or paths giving the same tag
                 var index = 1
-                var iri = iris.elementIri(kind, physicalId, path)
+                var iri = iris.elementIri(kind, physicalId, path, index, artefact.kind)
                 while (!elementIris.add(iri)) {
                     index++
-                    iri = iris.elementIri(kind, physicalId, path, index)
+                    iri = iris.elementIri(kind, physicalId, path, index, artefact.kind)
                 }
                 if (index > 1)
                     Logger.debug { "IKM: $physicalId: several constraints with the tag of $path; the IRI of this one ends in _$index" }
@@ -132,26 +168,29 @@ class ArchetypeIkmMapper(vocab: IkmVocab, iris: ArchetypeIkmIris, rmLinks: RmLin
                         attr.children.forEach { it -> visit(it) }
                     }
             }
-            visit(archetype.definition)
+            if (artefact.withDefinition)
+                visit(archetype.definition)
             nodes = result
         }
 
-        // ---- Archetype ----
+        // ---- Artefact ----
 
-        fun writeArchetype(parentIri: String?, sourceFile: String?) {
-            val s = archetypeIri
-            individual(s, vocab.archetype, termText(archetype.definition.nodeId) ?: physicalId)
+        fun writeArtefact() {
+            val s = artefactIri
+            individual(s, vocab.artefactClass(artefact.kind), termText(archetype.definition) ?: physicalId)
             text(s, vocab.identifier, physicalId)
             text(s, vocab.version, archetype.archetypeId.releaseVersion)
-            text(s, vocab.adlVersion, flat.adlVersion)
-            text(s, vocab.uid, flat.uid)
-            text(s, vocab.buildUid, flat.buildUid)
-            text(s, vocab.serializationFormat, SERIALISATION_FORMAT)
-            text(s, vocab.sourceLifecycleState, flat.description.lifecycleState)
+            if (artefact.hasMetadata) {
+                text(s, vocab.adlVersion, flat.adlVersion)
+                text(s, vocab.uid, flat.uid)
+                text(s, vocab.buildUid, flat.buildUid)
+                text(s, vocab.serializationFormat, SERIALISATION_FORMAT)
+                text(s, vocab.sourceLifecycleState, flat.description.lifecycleState)
+            }
             text(s, vocab.library, iris.library)
-            text(s, vocab.sourceFile, sourceFile)
+            text(s, vocab.sourceFile, artefact.sourceFile)
             link(s, vocab.referenceModel, rmLinks.rmIris.referenceModelIri)
-            link(s, vocab.specializes, parentIri)
+            artefact.links.forEach { (p, o) -> link(s, p, o) }
             nodes.firstOrNull()?.let { it -> add(s, vocab.definition, it.iri) }
             nodes.forEach { it -> add(s, vocab.elements, it.iri) }
         }
@@ -162,7 +201,7 @@ class ArchetypeIkmMapper(vocab: IkmVocab, iris: ArchetypeIkmIris, rmLinks: RmLin
             val s = node.iri
             val constraint = node.constraint
             individual(s, vocab.elementClass(node.kind), nodeLabel(constraint))
-            add(s, vocab.owner, archetypeIri)
+            add(s, vocab.owner, artefactIri)
             constraint.parent?.let { it -> nodesByConstraint[it] }?.let { it -> add(s, vocab.parent, it.iri) }
             text(s, vocab.sourcePath, node.path)
             text(s, vocab.aomType, aomTypeName(constraint))
@@ -180,10 +219,32 @@ class ArchetypeIkmMapper(vocab: IkmVocab, iris: ArchetypeIkmIris, rmLinks: RmLin
             when (obj) {
                 is CPrimitiveObject -> text(s, vocab.expression, obj.asString())
                 is CComplexObjectProxy -> text(s, vocab.expression, "use_node ${obj.rmTypeName}[${obj.nodeId}] ${obj.targetPath}")
+                is CArchetypeRoot -> writeUse(s, obj)
+                is ArchetypeSlot -> writeSlot(s, obj)
                 else -> {}
             }
             if (obj is CComplexObject)
                 obj.attributes.forEach { it -> nodesByConstraint[it]?.let { child -> add(s, vocab.children, child.iri) } }
+        }
+
+        /** The archetype, template or overlay a `use_archetype` node uses, and its root as source node; if found. */
+        private fun writeUse(s: IRI, root: CArchetypeRoot) {
+            text(s, vocab.expression, "use_archetype ${root.rmTypeName}[${root.nodeId}, ${root.archetypeRef}]")
+            when (val target = resolveRef(root.archetypeRef)) {
+                null -> unresolvedRefs.add(root.archetypeRef)
+                else -> {
+                    link(s, vocab.useArchetype, target.archetypeIri)
+                    link(s, vocab.useTemplate, target.templateIri)
+                    link(s, vocab.useOverlay, target.overlayIri)
+                    link(s, vocab.sourceNodes, target.rootIri)
+                }
+            }
+        }
+
+        private fun writeSlot(s: IRI, slot: ArchetypeSlot) {
+            slot.includes.forEach { it -> text(s, vocab.slotIncludes, it.asString()) }
+            slot.excludes.forEach { it -> text(s, vocab.slotExcludes, it.asString()) }
+            add(s, vocab.slotIsClosed, valueFactory.createLiteral(slot.isClosed))
         }
 
         private fun writeAttribute(s: IRI, attr: CAttribute, path: String) {
@@ -229,15 +290,38 @@ class ArchetypeIkmMapper(vocab: IkmVocab, iris: ArchetypeIkmIris, rmLinks: RmLin
 
         // ---- Texts and paths ----
 
-        /** Text of the term [code] in the original language, if defined. */
-        private fun termText(code: String): String? =
-            flat.terminology.takeIf { it -> it.hasTermDefinition(language, code) }?.termDefinition(language, code)?.text
+        /**
+         * Text of the node id of [obj] in the original language, if defined: in the terminology of
+         * the flat form, or in an OPT, in that of the archetype [obj] is part of, that of its
+         * nearest enclosing `use_archetype` root (for a root itself, the one enclosing it: the node
+         * id of a root is a code of the archetype using it), else the OPT's own.
+         */
+        private fun termText(obj: CObject): String? {
+            val terminology = when (archetype) {
+                is OperationalTemplate -> enclosingRoot(if (obj is CArchetypeRoot) obj.parent else obj)
+                    ?.let { it -> componentTerminology(archetype, it.archetypeRef) } ?: archetype.terminology
+                else -> flat.terminology
+            }
+            val code = obj.nodeId
+            return terminology.takeIf { it -> it.hasTermDefinition(language, code) }?.termDefinition(language, code)?.text
+        }
+
+        private fun componentTerminology(opt: OperationalTemplate, archetypeRef: String): ArchetypeTerminology? =
+            runCatching { opt.componentTerminology(archetypeRef) }.getOrNull()
+
+        /** [constraint] if a `use_archetype` root, else the nearest one enclosing it, if any. */
+        private fun enclosingRoot(constraint: ArchetypeConstraint?): CArchetypeRoot? {
+            var csr: ArchetypeConstraint? = constraint
+            while (csr != null && csr !is CArchetypeRoot)
+                csr = csr.parent
+            return csr as? CArchetypeRoot
+        }
 
         /** Label of [constraint]: an attribute by its RM name; an object by the text of its node id, else by its RM type. */
         private fun nodeLabel(constraint: ArchetypeConstraint): String =
             when (constraint) {
                 is CAttribute -> constraint.rmAttributeName
-                is CObject -> termText(constraint.nodeId) ?: constraint.rmTypeName
+                is CObject -> termText(constraint) ?: constraint.rmTypeName
                 else -> aomTypeName(constraint)
             }
 
@@ -256,10 +340,13 @@ class ArchetypeIkmMapper(vocab: IkmVocab, iris: ArchetypeIkmIris, rmLinks: RmLin
         /**
          * RM type of the object that [attr] (at [path]) is an attribute of: that of the object at
          * its path in the flat form (for a path-compressed attribute, the last object of its
-         * path), else that of its parent.
+         * path), else that of its parent. In an OPT (which is flat), that of its parent.
          */
         private fun ownerRmTypeName(attr: CAttribute, path: String): String? =
-            runCatching { flat.attributeAtPath(path).parent?.rmTypeName }.getOrNull() ?: attr.parent?.rmTypeName
+            when {
+                archetype is OperationalTemplate || attr.differentialPath == null -> attr.parent?.rmTypeName
+                else -> runCatching { flat.attributeAtPath(path).parent?.rmTypeName }.getOrNull() ?: attr.parent?.rmTypeName
+            }
     }
 
     private fun kindOf(obj: CObject): IkmElementKind =
