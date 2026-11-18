@@ -15,6 +15,7 @@ import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.ArchetypeLibraryExporter
 import org.splashform.archetypeCompiler.ExportFileType
 import org.splashform.archetypeCompiler.ExportForm
+import org.splashform.archetypeCompiler.ExportOutput
 import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeIkm.IkmCatalogue
 import org.splashform.archetypeIkm.IkmLibraryExporter
@@ -26,8 +27,9 @@ import org.splashform.archetypeGraph.StandardKgExportProfile
 import org.splashform.archetypeReporting.ArchetypeLibraryReporter
 import org.splashform.archetypeReporting.ArchetypeReportSummary
 import org.splashform.archetypeReporting.ArchetypeReporterBuildArgs
-import org.splashform.archetypeReporting.BindingTerminology
+import org.splashform.archetypeReporting.ReportOutput
 import org.splashform.archetypeStatistics.ArchetypeLibraryStatsReporter
+import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.grammarUtils.compilerUtils.BuildManager
 import java.io.File
 
@@ -47,7 +49,9 @@ import java.io.File
  *   |      |      +--- diff/       (differential, i.e. source form files)
  *   |      |             +--- <archetype-name>.adls
  *   |      |      +--- opt/        (templates only - OPT2 in ADL2 format, good for human review)
- *   |      |             +--- <template-name>.opt.adl
+ *   |      |      |      +--- <template-name>.opt.adl
+ *   |      |      +--- opt+rm/     (the same with the RM multiplicities, e.g. for diffs of OPTs)
+ *   |      |             +--- <template-name>.opt+rm.adl
  *   |      |
  *   |      +--- json/              (JSON syntax)
  *   |             +--- diff/       (differential sources in JSON for quick materialisation)
@@ -55,7 +59,9 @@ import java.io.File
  *   |             +--- flat/       (flat JSON, potential use in operational systems)
  *   |             |      +--- <archetype-name>.flat.json
  *   |             +--- opt/        (templates only - flat JSON use in operational systems)
- *   |                    +--- <template-name>.opt.json
+ *   |             |      +--- <template-name>.opt.json
+ *   |             +--- opt+rm/     (the same with the RM included)
+ *   |                    +--- <template-name>.opt+rm.json
  *   |
  *   +--- reports/                  (reports and statistics)
  *   +--- kg/                       (knowledge graph tables; IKM ontologies, ikm-*.owl, and their catalog-v001.xml)
@@ -186,44 +192,81 @@ class ArchetypeLibraryInterface(rootPath: String) {
     fun export(form: ExportForm, syntax: ExportSyntax, includeRm: Boolean, outputDirName: String? = null,
                idCoding: IdCoding? = null, tracker: BuildTracker? = null): ArchetypeExportSummary {
         val outputDir = outputDirName?.let { it -> File(rootPath, it) } ?: libraryGeneratedDir(rootPath, syntax)
-        ExportFileType.ofExport(form, syntax, includeRm).forEach { it -> it.removeFiles(outputDir) }
-        outputDir.mkdirs()
-
         return withCompiledLibrary { library ->
-            val exporter = ArchetypeLibraryExporter()
-            val outputIdCoding = idCoding ?: definition.idCoding
-            exporter.setupBuild(ArchetypeExporterBuildArgs(library, outputDir.path,
-                shreddedDir.path, syntax, form, includeRm, outputIdCoding == IdCoding.ADL14))
-            tracker?.follow(exporter)
-            check(exporter.executionState == BuildManager.ExecutionState.IS_SETUP) { "could not set up export to $outputDir" }
-            exporter.buildAll()
-            val restorer = exporter.adl14CodeRestorer
-            exporter.summary.copy(adl14CodesRestored = restorer != null, unrestoredCodes = restorer?.unrestoredCodes ?: emptyMap())
+            exportFileTypes(library, ExportFileType.ofExport(form, syntax, includeRm), syntax, outputDir, idCoding, tracker)
         }
     }
 
     /**
-     * Generate the reports ([org.splashform.archetypeReporting.ArchetypeLibraryReporter]) and
-     * statistics ([ArchetypeLibraryStatsReporter]) of this library, after compiling it, in
-     * `reports/` under the library root, with [bindingTerminology] as the terminology of the
-     * binding reports. The reports directory is deleted and regenerated. If [tracker] is given, it
-     * follows the reports, and can stop them (the statistics are then not written).
+     * Export the [outputs] of this library, after compiling it, each in its own directory under
+     * the generated-files directory of its syntax (see [ExportOutput.dirName]), with the coding
+     * [idCoding] if given, else the library's own (but ADL 2 for the outputs always ADL 2-coded,
+     * see [ExportOutput.isAlwaysAdl2Coded]); as [export] otherwise. The outputs are exported in
+     * a pass over the library for each syntax and coding. If [tracker] is given, it follows each
+     * pass, and can stop the export.
      */
-    fun report(bindingTerminology: BindingTerminology = BindingTerminology.SNOMED_CT, tracker: BuildTracker? = null): ArchetypeReportSummary {
+    fun export(outputs: Collection<ExportOutput>, idCoding: IdCoding? = null, tracker: BuildTracker? = null): ArchetypeExportSummary =
+        withCompiledLibrary { library ->
+            val passes = outputs.sortedBy { it -> it.ordinal }
+                .groupBy { it -> Pair(it.syntax, if (it.isAlwaysAdl2Coded) IdCoding.ADL2 else idCoding) }
+            passes.entries.fold(ArchetypeExportSummary()) { summary, (pass, passOutputs) ->
+                val (syntax, passCoding) = pass
+                val passSummary = if (tracker?.isCancelled?.invoke() == true)
+                    ArchetypeExportSummary()
+                else
+                    exportFileTypes(library, passOutputs.map { it -> it.fileType }, syntax, libraryGeneratedDir(rootPath, syntax), passCoding, tracker)
+                // the archetypes skipped as invalid are the same in each pass
+                (summary + passSummary).copy(invalidSkipped = maxOf(summary.invalidSkipped, passSummary.invalidSkipped))
+            }
+        }
+
+    /**
+     * Export the files of [fileTypes] (all in [syntax]) of [library] to [outputDir], with the
+     * coding [idCoding] if given, else the library's own, after removing those of an earlier export.
+     */
+    private fun exportFileTypes(library: ArchetypeLibrary, fileTypes: List<ExportFileType>, syntax: ExportSyntax,
+                                outputDir: File, idCoding: IdCoding?, tracker: BuildTracker?): ArchetypeExportSummary {
+        fileTypes.forEach { it -> it.removeFiles(outputDir) }
+        outputDir.mkdirs()
+        val exporter = ArchetypeLibraryExporter()
+        val outputIdCoding = idCoding ?: definition.idCoding
+        exporter.setupBuild(ArchetypeExporterBuildArgs(library, outputDir.path, shreddedDir.path, syntax, ExportForm.FLAT,
+            fileTypes.any { it -> it.includeRm }, outputIdCoding == IdCoding.ADL14, fileTypes))
+        tracker?.follow(exporter)
+        check(exporter.executionState == BuildManager.ExecutionState.IS_SETUP) { "could not set up export to $outputDir" }
+        exporter.buildAll()
+        val restorer = exporter.adl14CodeRestorer
+        return exporter.summary.copy(adl14CodesRestored = restorer != null, unrestoredCodes = restorer?.unrestoredCodes ?: emptyMap())
+    }
+
+    /**
+     * Generate the [outputs] of the reports ([org.splashform.archetypeReporting.ArchetypeLibraryReporter])
+     * and statistics ([ArchetypeLibraryStatsReporter]) of this library (by default all), after
+     * compiling it, in `reports/` under the library root. The files of the [outputs] are written
+     * afresh; the other files there (e.g. those of the reports not chosen this time) are kept. If
+     * [tracker] is given, it follows the reports, and can stop them (the statistics are then not
+     * written).
+     */
+    fun report(outputs: Collection<ReportOutput> = ReportOutput.defaults, tracker: BuildTracker? = null): ArchetypeReportSummary {
         val reportsDir = libraryReportsDir(rootPath)
-        reportsDir.deleteRecursively()
         reportsDir.mkdirs()
+        reportsDir.listFiles()?.filter { file -> file.isFile && outputs.any { it -> it.isOutputFile(file.name) } }?.forEach { it -> it.delete() }
 
         return withCompiledLibrary { library ->
+            val reports = ReportOutput.entries.filter { it -> it in outputs }.mapNotNull { it -> it.report() }
             val reporter = ArchetypeLibraryReporter()
-            reporter.setupBuild(ArchetypeReporterBuildArgs(library, reportsDir.path, bindingTerminology))
-            check(reporter.executionState == BuildManager.ExecutionState.IS_SETUP) { "could not set up reports in $reportsDir" }
-            tracker?.follow(reporter)
-            reporter.buildAll()
+            if (reports.isNotEmpty()) {
+                reporter.setupBuild(ArchetypeReporterBuildArgs(library, reportsDir.path, reports = reports))
+                check(reporter.executionState == BuildManager.ExecutionState.IS_SETUP) { "could not set up reports in $reportsDir" }
+                tracker?.follow(reporter)
+                reporter.buildAll()
+            }
+            val summary = reporter.summary
             if (reporter.isInterrupted)
-                return@withCompiledLibrary reporter.summary
-            val statsFiles = ArchetypeLibraryStatsReporter.writeReport(library, key, reportsDir)
-            reporter.summary.copy(filesWritten = reporter.summary.filesWritten + statsFiles.size)
+                return@withCompiledLibrary summary
+            val statsFiles = ArchetypeLibraryStatsReporter.writeReport(library, key, reportsDir,
+                ReportOutput.STATS_JSON in outputs, ReportOutput.STATS_MARKDOWN in outputs)
+            summary.copy(filesWritten = summary.filesWritten + statsFiles.size)
         }
     }
 
@@ -280,6 +323,17 @@ class ArchetypeLibraryInterface(rootPath: String) {
                 legacySourceFile(File(ala.sourcePath), ala.id)?.relativeTo(root)?.path
             }, optDefinitions, languages).export()
         }
+
+    /**
+     * The names of the files of the IKM ontologies of [library], the in-memory form of this
+     * library: one per BMM model its archetypes are based on (those of models whose IRIs cannot be
+     * made, e.g. with no release, are left out), e.g. `ikm-org.openehr_healthcare-splash-adl2-tpl.owl`.
+     */
+    fun ikmFileNames(library: ArchetypeLibrary): List<String> {
+        val models = linkedSetOf<BmmModel>()
+        library.doAllArchetypes { ala -> runCatching { ala.refModel }.getOrNull()?.let { it -> models.add(it) } }
+        return models.mapNotNull { it -> runCatching { IkmLibraryExporter.ontologyFileName(ikmLibraryName, it) }.getOrNull() }.sorted()
+    }
 
     /** Name of this library in its IKM ontologies: its name, else its key. */
     val ikmLibraryName: String

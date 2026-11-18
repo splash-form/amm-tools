@@ -75,6 +75,10 @@ class IkmLibraryExporter(
          */
         fun parseLanguages(text: String): List<String> = text.split(',', ' ', ';').map { it -> it.trim() }.filter { it -> it.isNotEmpty() }
 
+        /** The name of the file of the IKM ontology of the archetypes based on [model] of the library with [libraryName]. */
+        fun ontologyFileName(libraryName: String, model: BmmModel): String =
+            ArchetypeIkmIris(libraryName).ontologyName(RmOntologyIris(model)) + FILE_EXTENSION
+
         /** True if [file] is an IKM ontology file of the library with [libraryName]. */
         fun isOntologyFile(file: File, libraryName: String): Boolean =
             file.isFile && file.name.startsWith(RmOntologyIris.ONTOLOGY_NAME_PREFIX) &&

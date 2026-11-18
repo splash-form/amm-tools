@@ -220,7 +220,7 @@ class ArchetypeDtoSerialiserTest {
 
     private fun useCkmLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.libraries.useLibrary(CKM_LIBRARY_KEY, true)
+        ArchetypeEnv.libraries.useLibrary(TestRepositories.ckmLibraryKey, true)
     }
 
     private fun useTemplateLibrary() {
@@ -239,8 +239,6 @@ class ArchetypeDtoSerialiserTest {
     }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
-
         private const val PROBLEM_DIAGNOSIS_ID: String = "openEHR-EHR-EVALUATION.problem_diagnosis.v1.1.1"
         private const val CERVIX_INSPECTION_ID: String = "openEHR-EHR-CLUSTER.exam-inspection-cervix.v0.0.1-alpha"
         private const val CLINICAL_INFO_ID: String = "openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1.0.0"

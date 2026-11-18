@@ -33,7 +33,8 @@ class ArchetypeLibraryTest {
 
         TestRepositories.registerCkm()
         val repositoryInterface = ArchetypeEnv.libraries.itemAtPath(TestRepositories.ckmRepoPath.absolutePath)
-        assertEquals("openEHR-CKM-mirror", repositoryInterface.key)
+        // the key is the issuer and name of its _repo.json
+        assertEquals("openEHR-CKM-AWB-snapshot", repositoryInterface.key)
         assertEquals(repositoryInterface, ArchetypeEnv.libraries.item(repositoryInterface.key))
 
         ArchetypeEnv.libraries.currentLibraryName = repositoryInterface.key

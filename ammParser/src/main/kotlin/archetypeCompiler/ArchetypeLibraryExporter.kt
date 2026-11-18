@@ -46,7 +46,9 @@ enum class ExportFileKind(val dirName: String, val aomForm: AomForm) {
 
 /**
  * The type of the files of an export of [kind], in [syntax], with RM multiplicities if
- * [includeRm]: its files are named `<archetype id><extension>`, with the [extension]
+ * [includeRm], in the directory [dirName] of the export directory: that of the [kind], e.g.
+ * `opt`, or with the RM, its own, e.g. `opt+rm`. Its files are named
+ * `<archetype id><extension>`, with the [extension]
  * - in ADL2: `.adls` (differential), `.adl` (flat), `.opt.adl` (operational template);
  * - in JSON: `.diff.json`, `.flat.json`, `.opt.json`;
  *
@@ -70,6 +72,10 @@ data class ExportFileType(val kind: ExportFileKind, val syntax: ExportSyntax, va
             ExportSyntax.JSON -> AomFormat.JSON.fileExtension
         }
 
+    /** The directory of the files of this type in an export directory, e.g. `opt`, `opt+rm`. */
+    val dirName: String
+        get() = kind.dirName + (if (includeRm) RM_TAG else "")
+
     /** The name of the file of this type of the archetype whose id, as a file name, is [idFileName]. */
     fun fileName(idFileName: String): String = idFileName + extension
 
@@ -78,12 +84,12 @@ data class ExportFileType(val kind: ExportFileKind, val syntax: ExportSyntax, va
         name.endsWith(extension) && (includeRm || !name.removeSuffix(extension).endsWith(RM_TAG))
 
     /**
-     * Remove the files of this type from the directory of its [kind] in [exportDir] (e.g. those of
+     * Remove the files of this type from its directory ([dirName]) in [exportDir] (e.g. those of
      * an earlier export, of since renamed archetypes), and the directories left empty; the other
      * files are kept.
      */
     fun removeFiles(exportDir: File) {
-        val dir = File(exportDir, kind.dirName)
+        val dir = File(exportDir, dirName)
         if (dir.isDirectory) {
             dir.walkTopDown().filter { it -> it.isFile && isFileOfType(it.name) }.toList().forEach { it -> it.delete() }
             dir.walkBottomUp().filter { it -> it.isDirectory && it.list().isNullOrEmpty() }.forEach { it -> it.delete() }
@@ -112,6 +118,36 @@ data class ExportFileType(val kind: ExportFileKind, val syntax: ExportSyntax, va
 }
 
 /**
+ * The outputs of an export that can be chosen (e.g. in the export dialog of the workbench), each
+ * of the [fileType] of [kind], [syntax], with the RM or not ([includeRm]). If
+ * [isAlwaysAdl2Coded], the output has ADL 2 coding whatever the coding asked for: the
+ * differential JSON is the compiler cache, so must match the compiler's (ADL 2-coded)
+ * archetypes. [isDefault] if chosen by default.
+ */
+enum class ExportOutput(val kind: ExportFileKind, val syntax: ExportSyntax, val includeRm: Boolean,
+                        val isAlwaysAdl2Coded: Boolean, val isDefault: Boolean) {
+    ADL2_DIFF(ExportFileKind.DIFF, ExportSyntax.ADL2, false, false, true),
+    ADL2_FLAT(ExportFileKind.FLAT, ExportSyntax.ADL2, false, false, false),
+    ADL2_OPT(ExportFileKind.OPT, ExportSyntax.ADL2, false, false, true),
+    ADL2_OPT_RM(ExportFileKind.OPT, ExportSyntax.ADL2, true, false, true),
+    JSON_DIFF(ExportFileKind.DIFF, ExportSyntax.JSON, false, true, true),
+    JSON_FLAT(ExportFileKind.FLAT, ExportSyntax.JSON, false, false, true),
+    JSON_OPT(ExportFileKind.OPT, ExportSyntax.JSON, false, false, false),
+    JSON_OPT_RM(ExportFileKind.OPT, ExportSyntax.JSON, true, false, true);
+
+    val fileType: ExportFileType
+        get() = ExportFileType(kind, syntax, includeRm)
+
+    /** The directory of the files of this output, relative to the library root, e.g. `gen/json/opt+rm`. */
+    val dirName: String
+        get() = "${ArchetypeLibraryInterface.generatedDirName(syntax)}/${fileType.dirName}"
+
+    companion object {
+        val defaults: Set<ExportOutput> = entries.filter { it -> it.isDefault }.toSet()
+    }
+}
+
+/**
  * Build-setup arguments for [ArchetypeLibraryExporter]. Converted from Eiffel's
  * `TUPLE[export_dir, syntax: STRING; export_flat, export_with_rm, opts_only: BOOLEAN]`, with
  * the syntax as an [ExportSyntax], `export_flat` and `opts_only` replaced by [form], and the
@@ -125,6 +161,9 @@ data class ExportFileType(val kind: ExportFileKind, val syntax: ExportSyntax, va
  *
  * If [restoreAdl14Codes], the ADL 1.4 codes of the archetypes that were ADL 1.4-coded in their
  * source are restored in the output (see [Adl14CodeRestorer]).
+ *
+ * If [fileTypes] is given, the files written are of those types (all in [syntax]), rather than
+ * those of [form] and [exportWithRm] (see [ExportFileType.ofExport]).
  */
 data class ArchetypeExporterBuildArgs(
     val library: ArchetypeLibrary,
@@ -133,7 +172,8 @@ data class ArchetypeExporterBuildArgs(
     val syntax: ExportSyntax,
     val form: ExportForm,
     val exportWithRm: Boolean,
-    val restoreAdl14Codes: Boolean = false
+    val restoreAdl14Codes: Boolean = false,
+    val fileTypes: List<ExportFileType>? = null
 )
 
 /** Counts of the outcomes of an export run, and the ADL 1.4 code restoration done, if any. */
@@ -216,7 +256,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
         syntax = exportArgs.syntax
         form = exportArgs.form
         exportWithRm = exportArgs.exportWithRm
-        fileTypes = ExportFileType.ofExport(form, syntax, exportWithRm)
+        fileTypes = exportArgs.fileTypes ?: ExportFileType.ofExport(form, syntax, exportWithRm)
         adl14CodeRestorer = if (exportArgs.restoreAdl14Codes) Adl14CodeRestorer(library) else null
         summary = ArchetypeExportSummary()
 
@@ -235,7 +275,8 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
         library.doAllArchetypes { ara -> processArchetype(ara) }
     }
 
-    override fun consoleStartProgressMessage(): String = "Exporting archetypes as $syntax ($form) to $outputDir"
+    override fun consoleStartProgressMessage(): String =
+        "Exporting archetypes as $syntax (${fileTypes.joinToString(", ") { it -> it.dirName }}) to $outputDir"
 
     override fun consoleFinishProgressMessage(): String = "Finished exporting archetypes"
 
@@ -246,7 +287,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     /** Generate serialised output under [outputDir] from [ara]. */
     private fun processArchetype(ara: ArchLibArchetype) {
         if (!isInterrupted) {
-            if (ara is ArchLibAuthoredArchetype && (form != ExportForm.OPTS_ONLY || ara is ArchLibTemplate)) {
+            if (ara is ArchLibAuthoredArchetype && (fileTypes.any { it -> it.kind != ExportFileKind.OPT } || ara is ArchLibTemplate)) {
                 if (ara.isValid)
                     try {
                         exportArchetype(ara)
@@ -288,7 +329,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
 
     /** Write [content] to the file of [type] for [ara], in the directory of [type] mirroring its source location. */
     private fun writeFile(ara: ArchLibArchetype, type: ExportFileType, content: ByteArray) {
-        val targetDir = File(File(outputDir, type.kind.dirName), mirroredRelativeDir(ara))
+        val targetDir = File(File(outputDir, type.dirName), mirroredRelativeDir(ara))
         targetDir.mkdirs()
         File(targetDir, type.fileName(ara.id.asFilename())).writeBytes(content)
         summary = summary.copy(filesWritten = summary.filesWritten + 1)

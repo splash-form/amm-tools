@@ -177,7 +177,7 @@ class ArchetypeGraphTest {
         const val RELATION_FILE: String = "relation.csv"
         val IDENTIFIER_REGEX: Regex = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
-        const val CKM_URI: String = "http://openEHR.org/CKM-mirror"
+        const val CKM_URI: String = "http://openEHR.org/CKM-AWB-snapshot"
         const val BMM_URI: String = "http://openEHR.org/bmm"
         const val BLOOD_PRESSURE_URI: String = "$CKM_URI/openEHR-EHR-OBSERVATION.blood_pressure.v2"
         const val SYSTOLIC_VALUE_PATH: String = "/data[id2]/events[id7]/data[id4]/items[id5]/value[id1061]"
@@ -186,6 +186,6 @@ class ArchetypeGraphTest {
         const val ADL14_SYSTOLIC_VALUE_PATH: String = "/data[at0001]/events[at0006]/data[at0003]/items[at0004]/value[at9010]"
         val ADL2_ID_CODE_REGEX: Regex = Regex("""\[id[0-9]""")
 
-        const val CLINICAL_INFO_URI: String = "http://splashform.org/SPLASH-ADL2-TPL/openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1"
+        const val CLINICAL_INFO_URI: String = "http://splashform.org/ADL2-TPL/openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1"
     }
 }

@@ -139,6 +139,16 @@ class AwbApp(config: AwbConfig, bmmConfigFile: File, scope: CoroutineScope, onEx
         return true
     }
 
+    /**
+     * Keep [outputs] as the settings of the outputs of the tools in the [config], and save it,
+     * after reading it again if changed by something else (keeping [outputs]).
+     */
+    fun saveOutputs(outputs: OutputSettings) {
+        reloadConfigIfChanged()
+        config.outputs = outputs
+        saveConfig()
+    }
+
     /** Save the [config]; returns why it could not be, also said in the log; null if it was. */
     fun saveConfig(): String? =
         config.save()?.also { it -> Logger.warn { "Cannot save the config: $it" } }

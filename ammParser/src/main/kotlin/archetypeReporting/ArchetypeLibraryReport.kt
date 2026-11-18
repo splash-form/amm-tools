@@ -5,10 +5,9 @@ import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 
-/** What a report run applies to: the library, the binding terminology, and the language of descriptions. */
+/** What a report run applies to: the library, and the language of descriptions. */
 data class ReportContext(
     val library: ArchetypeLibrary,
-    val bindingTerminology: BindingTerminology = BindingTerminology.SNOMED_CT,
     val language: String = DEFAULT_LANGUAGE
 ) {
     companion object {
@@ -19,7 +18,7 @@ data class ReportContext(
 /**
  * Abstract report that runs on an archetype library: [ArchetypeLibraryReporter] calls
  * [initialise], then [processArchetype] on each valid archetype, then [finalise], then writes
- * the [output] to a file named from [id] and [fileExtension]. Converted from the Eiffel
+ * its [outputFiles]: by default the [output] to a file named from [id] and [fileExtension]. Converted from the Eiffel
  * `ARCHETYPE_LIBRARY_REPORT`; the Eiffel `output_table` and `output_tree` are replaced by the
  * subclasses [TableReport] and [JsonReport].
  */
@@ -41,6 +40,16 @@ sealed class ArchetypeLibraryReport {
 
     /** The report output, in the format of [fileExtension]. */
     abstract fun output(): String
+
+    /** The files of the report output, by name: by default, the [output] in [fileName]. */
+    open fun outputFiles(): Map<String, String> = mapOf(fileName to output())
+
+    /** The name of the file of the [output]. */
+    val fileName: String
+        get() = id + fileExtension
+
+    /** True if [name] is that of a file of this report (e.g. to remove those of an earlier run). */
+    open fun isOutputFile(name: String): Boolean = name == fileName
 
     // ---------------- Processing ----------------
 

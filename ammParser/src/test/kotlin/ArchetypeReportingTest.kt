@@ -4,19 +4,19 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import org.splashform.adl2Common.ArchetypeEnv
-import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeReporting.ArchetypeReportSummary
-import org.splashform.archetypeReporting.BindingTerminology
+import org.splashform.archetypeReporting.ReportOutput
+import org.splashform.archetypeReporting.TerminologyArchetypeMapReport
 import org.splashform.archetypeReporting.ReportFormats
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.archetypeStatistics.ArchetypeLibraryStatsReporter
 import org.splashform.archetypeStatistics.ArchetypeStatisticalDefinitions
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -58,27 +58,39 @@ class ArchetypeReportingTest {
     fun ckmLibraryReports() {
         TestRepositories.registerCkm()
         val repoPath = TestRepositories.ckmRepoPath.absolutePath
+        val started = System.currentTimeMillis() / 1000 * 1000 - 1000
         val summary = report(repoPath)
         val libDir = ArchetypeLibraryInterface.libraryReportsDir(repoPath)
 
         // id-coded nodes, including problem_diagnosis's root
         val elements = readCsv(File(libDir, "library_elements_report.csv"))
-        assertEquals(listOf("arch_id", "id_code", "path", "use_ref", "description", "snomed_code"), elements.first())
+        assertEquals(listOf("arch_id", "id_code", "path", "use_ref", "description", "bindings"), elements.first())
         val problemRoot = elements.drop(1).firstOrNull { it -> it[0] == PROBLEM_DIAGNOSIS_ID && it[2] == "/" }
         assertNotNull(problemRoot, "no root row for $PROBLEM_DIAGNOSIS_ID")
         assertEquals("id1", problemRoot[1])
         assertTrue(elements.drop(1).none { it -> it[4].contains(ITEM_NOT_FOUND) }, "descriptions not found")
 
-        // the SNOMED CT map contains exactly the bound rows of the elements report, among others
-        val snomedMap = readCsv(File(libDir, "Snomed_archetype_id_map.csv"))
-        assertEquals(listOf("snomed_code", "arch_id", "id_code", "path", "use_ref", "description"), snomedMap.first())
-        assertTrue(snomedMap.drop(1).all { it -> it[0].isNotEmpty() })
-        val boundElements = elements.drop(1).filter { it -> it[5].isNotEmpty() }.map { it -> listOf(it[5], it[0], it[1], it[2]) }.toSet()
-        assertTrue(snomedMap.drop(1).map { it -> it.subList(0, 4) }.toSet().containsAll(boundElements))
+        // the map of each terminology contains exactly the rows of the elements report bound in it
+        val mapFiles = bindingMapFiles(libDir).filter { it -> it.lastModified() >= started }
+        assertTrue(mapFiles.size > 1, "terminology maps: $mapFiles")
+        val mapped = mapFiles.flatMap { file ->
+            val terminologyId = file.name.removeSuffix(TerminologyArchetypeMapReport.FILE_NAME_SUFFIX + ".csv")
+            val rows = readCsv(file)
+            assertEquals(listOf("code", "arch_id", "id_code", "path", "use_ref", "description"), rows.first())
+            assertTrue(rows.drop(1).all { it -> it[0].isNotEmpty() })
+            rows.drop(1).map { it -> listOf(terminologyId) + it.subList(0, 4) }
+        }.toSet()
+        val boundElements = elements.drop(1).flatMap { row ->
+            row[5].split("; ").filter { it -> it.isNotEmpty() }.map { it ->
+                listOf(it.substringBefore("::").replace(Regex("[^A-Za-z0-9._-]"), "_"), it.substringAfter("::"), row[0], row[1], row[2])
+            }
+        }.toSet()
+        assertTrue(boundElements.isNotEmpty())
+        assertTrue(mapped.containsAll(boundElements))
 
         // specialisation lineages
         val specGraph = readCsv(File(libDir, "Specialisation_graph.csv"))
-        val library = ArchetypeEnv.libraries.library(CKM_LIBRARY_KEY)
+        val library = ArchetypeEnv.libraries.library(TestRepositories.ckmLibraryKey)
         val specialised = specGraph.drop(1).filter { it -> it[1].isNotEmpty() }
         assertTrue(specialised.isNotEmpty())
         specialised.forEach { it ->
@@ -103,13 +115,13 @@ class ArchetypeReportingTest {
     fun ckmLibraryStatistics() {
         TestRepositories.registerCkm()
         val libraries = ArchetypeEnv.libraries
-        libraries.useLibrary(CKM_LIBRARY_KEY, false)
+        libraries.useLibrary(TestRepositories.ckmLibraryKey, false)
         val compiler = ArchetypeLibraryCompiler()
         compiler.setupBuild(ArchetypeCompilerBuildArgs(libraries.currentLibrary, fromScratch = false))
         compiler.buildAll()
         val library = libraries.currentLibrary
 
-        val report = ArchetypeLibraryStatsReporter.statsReport(library, CKM_LIBRARY_KEY)
+        val report = ArchetypeLibraryStatsReporter.statsReport(library, TestRepositories.ckmLibraryKey)
         var validCount = 0
         var specialisedCount = 0
         library.doAllArchetypes { it ->
@@ -155,26 +167,55 @@ class ArchetypeReportingTest {
     }
 
     @Test
-    fun bindingTerminologyMatchesAliases() {
-        val terminology = ArchetypeTerminology.makeDifferentialEmpty("en", 0)
-        terminology.termBindings["snomedct"] = mutableMapOf("id1" to "http://snomed.info/id/123")
-        terminology.termBindings["LOINC"] = mutableMapOf("id2" to "http://loinc.org/id/456")
-        assertEquals("http://snomed.info/id/123", BindingTerminology.SNOMED_CT.binding(terminology, "id1"))
-        assertNull(BindingTerminology.SNOMED_CT.binding(terminology, "id2"))
-        assertEquals("http://loinc.org/id/456", BindingTerminology.LOINC.binding(terminology, "id2"))
+    fun terminologyMapFilesAreNamedByTerminologyId() {
+        val report = TerminologyArchetypeMapReport()
+        assertEquals("SNOMED-CT-archetype_id_map.csv", report.fileName("SNOMED-CT"))
+        assertEquals("ICD_10-archetype_id_map.csv", report.fileName("ICD 10"))
+        assertTrue(ReportOutput.TERMINOLOGY_BINDINGS.isOutputFile("LOINC-archetype_id_map.csv"))
+        assertFalse(ReportOutput.TERMINOLOGY_BINDINGS.isOutputFile("library_elements_report.csv"))
+        assertTrue(ReportOutput.STATS_MARKDOWN.isOutputFile("library-statistics.md"))
+        assertFalse(ReportOutput.STATS_MARKDOWN.isOutputFile("library-statistics.json"))
+        assertEquals("<terminology_id>-archetype_id_map.csv", ReportOutput.TERMINOLOGY_BINDINGS.fileName)
+    }
+
+    @Test
+    fun onlyTheReportsChosenAreWritten() {
+        TestRepositories.registerTemplates()
+        val repoPath = TestRepositories.templateRepoPath.absolutePath
+        val reportsDir = ArchetypeLibraryInterface.libraryReportsDir(repoPath)
+        val libraryInterface = ArchetypeEnv.libraries.itemAtPath(repoPath)
+        libraryInterface.report()
+        val earlier = reportsDir.listFiles()?.associate { it -> it.name to it.lastModified() } ?: emptyMap()
+        val elements = File(reportsDir, "library_elements_report.csv")
+        val valueSets = File(reportsDir, "Value_sets_report.json")
+        elements.setLastModified(0)
+        valueSets.setLastModified(0)
+
+        val summary = libraryInterface.report(setOf(ReportOutput.VALUE_SETS, ReportOutput.STATS_MARKDOWN))
+        assertEquals(2, summary.filesWritten)
+        assertEquals(earlier.keys, reportsDir.listFiles()?.map { it -> it.name }?.toSet(), "files in $reportsDir")
+        assertEquals(0, elements.lastModified(), "report not chosen was written")
+        assertTrue(valueSets.lastModified() > 0, "report chosen not written")
     }
 
     // ---------------- Implementation ----------------
 
-    /** Report on the library at [repoPath], and check that every report and statistics file is there and well-formed. */
+    /**
+     * Report on the library at [repoPath], and check that every report and statistics file is
+     * there and well-formed (other files may be there, e.g. of reports since renamed).
+     */
     private fun report(repoPath: String): ArchetypeReportSummary {
+        // file times are to the second, or coarser
+        val started = System.currentTimeMillis() / 1000 * 1000 - 1000
         val summary = ArchetypeEnv.libraries.itemAtPath(repoPath).report()
         assertEquals(0, summary.failed, summary.toString())
-        assertEquals(FILES_PER_LIBRARY, summary.filesWritten)
         val reportsDir = ArchetypeLibraryInterface.libraryReportsDir(repoPath)
         val expected = REPORT_FILES + listOf(ArchetypeLibraryStatsReporter.FILE_BASE_NAME + ".json", ArchetypeLibraryStatsReporter.FILE_BASE_NAME + ".md")
-        assertEquals(expected.toSet(), reportsDir.listFiles()?.map { it -> it.name }?.toSet(), "files in $reportsDir")
-        reportsDir.listFiles()?.forEach { file ->
+        val mapFiles = bindingMapFiles(reportsDir).filter { it -> it.lastModified() >= started }
+        val written = reportsDir.listFiles()?.filter { it -> it.lastModified() >= started }?.map { it -> it.name }?.toSet() ?: emptySet()
+        assertEquals(expected.toSet() + mapFiles.map { it -> it.name }, written, "files written in $reportsDir")
+        assertEquals(expected.size + mapFiles.size, summary.filesWritten)
+        reportsDir.listFiles()?.filter { it -> it.name in written }?.forEach { file ->
             when (file.extension) {
                 "csv" -> {
                     val rows = readCsv(file)
@@ -185,6 +226,10 @@ class ArchetypeReportingTest {
         }
         return summary
     }
+
+    /** The files of the terminology maps in [reportsDir]. */
+    private fun bindingMapFiles(reportsDir: File): List<File> =
+        reportsDir.listFiles()?.filter { it -> ReportOutput.TERMINOLOGY_BINDINGS.isOutputFile(it.name) } ?: emptyList()
 
     private fun readJson(file: File): JsonObject = Json.parseToJsonElement(file.readText()).jsonObject
 
@@ -225,20 +270,16 @@ class ArchetypeReportingTest {
     }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
         private const val PROBLEM_DIAGNOSIS_ID: String = "openEHR-EHR-EVALUATION.problem_diagnosis.v1.1.1"
         private const val CLINICAL_INFO_ID: String = "openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1.0.0"
         private const val ITEM_NOT_FOUND: String = "(ITEM NOT FOUND)"
 
         private val REPORT_FILES: List<String> = listOf(
             "library_elements_report.csv",
-            "Snomed_archetype_id_map.csv",
             "Arch_id_to_tpl_id_map.csv",
             "Value_sets_report.json",
             "Specialisation_graph.csv",
             "Template_missing_codes.json"
         )
-
-        private val FILES_PER_LIBRARY: Int = REPORT_FILES.size + 2
     }
 }

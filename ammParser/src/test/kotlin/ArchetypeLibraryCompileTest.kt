@@ -27,7 +27,7 @@ class ArchetypeLibraryCompileTest {
     @BeforeEach
     fun loadLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.libraries.currentLibraryName = CKM_LIBRARY_KEY
+        ArchetypeEnv.libraries.currentLibraryName = TestRepositories.ckmLibraryKey
         ArchetypeEnv.libraries.useCurrentLibrary(true)
     }
 
@@ -120,8 +120,6 @@ class ArchetypeLibraryCompileTest {
     }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
-
         private const val BODY_TEMPERATURE_ID: String = "openEHR-EHR-OBSERVATION.body_temperature.v2.1.3"
         private const val BODY_TEMPERATURE_ID_PATTERN: String = "openEHR-EHR-OBSERVATION\\.body_temperature\\.v2.*"
 

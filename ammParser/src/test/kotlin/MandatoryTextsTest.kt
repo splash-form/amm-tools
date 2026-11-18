@@ -20,7 +20,7 @@ class MandatoryTextsTest {
     @BeforeEach
     fun loadLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.libraries.currentLibraryName = CKM_LIBRARY_KEY
+        ArchetypeEnv.libraries.currentLibraryName = TestRepositories.ckmLibraryKey
         ArchetypeEnv.libraries.useCurrentLibrary(true)
     }
 
@@ -57,7 +57,6 @@ class MandatoryTextsTest {
             .map { it -> it.message }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
 
         private const val DRAFT_ARCHETYPE_ID: String = "openEHR-EHR-CLUSTER.country_visited.v0.0.1-alpha"
         private const val RELEASED_ARCHETYPE_ID: String = "openEHR-EHR-OBSERVATION.capillary_refill.v1.0.0"

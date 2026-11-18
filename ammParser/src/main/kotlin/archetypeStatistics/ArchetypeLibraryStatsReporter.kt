@@ -28,15 +28,27 @@ object ArchetypeLibraryStatsReporter {
         )
     }
 
-    /** Write the statistics of [library], named [libraryName], to [outputDir]; return the files written. */
-    fun writeReport(library: ArchetypeLibrary, libraryName: String, outputDir: File): List<File> {
+    /** Name of the JSON statistics file. */
+    const val JSON_FILE_NAME: String = FILE_BASE_NAME + ReportFormats.JSON_EXTENSION
+
+    /** Name of the markdown statistics file. */
+    const val MARKDOWN_FILE_NAME: String = FILE_BASE_NAME + ReportFormats.MARKDOWN_EXTENSION
+
+    /**
+     * Write the statistics of [library], named [libraryName], to [outputDir]: in JSON if [isJson],
+     * in markdown if [isMarkdown]; return the files written.
+     */
+    fun writeReport(library: ArchetypeLibrary, libraryName: String, outputDir: File,
+                    isJson: Boolean = true, isMarkdown: Boolean = true): List<File> {
+        if (!isJson && !isMarkdown)
+            return emptyList()
         outputDir.mkdirs()
         val report = statsReport(library, libraryName)
-        val jsonFile = File(outputDir, FILE_BASE_NAME + ReportFormats.JSON_EXTENSION)
-        jsonFile.writeText(ReportFormats.json.encodeToString(ArchetypeLibraryStatsReport.serializer(), report))
-        val mdFile = File(outputDir, FILE_BASE_NAME + ReportFormats.MARKDOWN_EXTENSION)
-        mdFile.writeText(toMarkdown(report))
-        return listOf(jsonFile, mdFile)
+        val jsonFile = File(outputDir, JSON_FILE_NAME).takeIf { _ -> isJson }
+        jsonFile?.writeText(ReportFormats.json.encodeToString(ArchetypeLibraryStatsReport.serializer(), report))
+        val mdFile = File(outputDir, MARKDOWN_FILE_NAME).takeIf { _ -> isMarkdown }
+        mdFile?.writeText(toMarkdown(report))
+        return listOfNotNull(jsonFile, mdFile)
     }
 
     /** [report] as a markdown document. */

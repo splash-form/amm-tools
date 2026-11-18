@@ -160,6 +160,7 @@ private fun FrameWindowScope.AwbMenuBar(app: AwbApp, awbWindow: AwbWindow) {
         Menu("Tools", mnemonic = 'T') {
             Item("Export...", enabled = state.library != null) { state.exportTool.open() }
             Item("Reports...", enabled = state.library != null) { state.reportsTool.open() }
+            Item("Knowledge graph...", enabled = state.library != null) { state.knowledgeGraphTool.open() }
         }
         Menu("View", mnemonic = 'V') {
             LibraryTreeMode.entries.forEach { mode ->

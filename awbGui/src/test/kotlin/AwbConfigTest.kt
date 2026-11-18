@@ -1,4 +1,9 @@
+import org.splashform.archetypeCompiler.ExportOutput
+import org.splashform.archetypeGraph.KgSourceForm
+import org.splashform.archetypeReporting.ReportOutput
 import org.splashform.awbGui.AwbConfig
+import org.splashform.awbGui.ExportCoding
+import org.splashform.awbGui.OutputSettings
 import org.splashform.awbGui.WindowConfig
 import org.splashform.workbenchUi.WindowPlacement
 import java.io.File
@@ -24,6 +29,35 @@ class AwbConfigTest {
     @AfterTest
     fun deleteDirectory() {
         directory.deleteRecursively()
+    }
+
+    @Test
+    fun theOutputSettingsHaveTheirDefaultsAndAreSaved() {
+        val file = File(directory, "awb.cfg.json")
+        val config = AwbConfig(file)
+        assertEquals(OutputSettings(), config.outputs)
+        assertEquals(setOf(ExportOutput.ADL2_DIFF, ExportOutput.ADL2_OPT, ExportOutput.ADL2_OPT_RM, ExportOutput.JSON_DIFF,
+            ExportOutput.JSON_FLAT, ExportOutput.JSON_OPT_RM), config.outputs.exports)
+        assertEquals(ReportOutput.entries.toSet(), config.outputs.reports)
+        assertTrue(config.outputs.isSimpleKg && !config.outputs.isIkm)
+
+        val changed = OutputSettings(setOf(ExportOutput.JSON_OPT), ExportCoding.ADL2, setOf(ReportOutput.VALUE_SETS), isSimpleKg = false,
+            isIkm = true, kgForm = KgSourceForm.FLAT, ikmLanguages = "en, sv", isIkmOptDefinitions = true)
+        config.outputs = changed
+        assertNull(config.save())
+        assertEquals(changed, AwbConfig(file).outputs)
+        assertTrue("\"json_opt\"" in file.readText(), file.readText())
+    }
+
+    @Test
+    fun outputSettingsNotValidHaveTheirDefaults() {
+        val file = File(directory, "awb.cfg.json")
+        file.writeText("""{ "outputs": { "exports": ["json_flat", "gone"], "export_coding": "klingon", "kg_ikm": true } }""")
+        val outputs = AwbConfig(file).outputs
+        assertEquals(setOf(ExportOutput.JSON_FLAT), outputs.exports)
+        assertEquals(ExportCoding.ORIGINAL, outputs.exportCoding)
+        assertEquals(ReportOutput.defaults, outputs.reports)
+        assertTrue(outputs.isIkm)
     }
 
     @Test

@@ -91,6 +91,8 @@ class LibraryState(app: AwbApp) {
 
     val reportsTool: LibraryToolState = LibraryToolState(this, LibraryTool.REPORTS)
 
+    val knowledgeGraphTool: LibraryToolState = LibraryToolState(this, LibraryTool.KNOWLEDGE_GRAPH)
+
     /** The tabs of the archetypes open (one per archetype). */
     val archetypeTabs: ArchetypeTabs = ArchetypeTabs(this)
 

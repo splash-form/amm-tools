@@ -11,7 +11,7 @@ import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
  * Information about one path to a locatable (archetypable) node of an archetype, as reported by
  * [LibraryElementsReport] and [TerminologyArchetypeMapReport].
  */
-class LocatablePathInfo(path: String, node: ArchetypeConstraint, idCode: String, isCoded: Boolean, bindingCode: String, description: String, useRef: String) {
+class LocatablePathInfo(path: String, node: ArchetypeConstraint, idCode: String, isCoded: Boolean, bindings: Map<String, String>, description: String, useRef: String) {
 
     val path: String = path
 
@@ -23,8 +23,8 @@ class LocatablePathInfo(path: String, node: ArchetypeConstraint, idCode: String,
     /** True if [idCode] is defined in the terminology. */
     val isCoded: Boolean = isCoded
 
-    /** Code bound to [idCode] or to [path] in the binding terminology, or empty if none. */
-    val bindingCode: String = bindingCode
+    /** Codes bound to [idCode], or else to [path], keyed by terminology id, as in the archetype. */
+    val bindings: Map<String, String> = bindings
 
     /** Description of the path: the archetype concept text, then the path's segment texts. */
     val description: String = description
@@ -55,22 +55,19 @@ abstract class LocatablePathsReport : TableReport() {
     /** Process the path [info] of [ala]. */
     protected abstract fun processPath(ala: ArchLibArchetype, info: LocatablePathInfo)
 
-    /** Name of the column of binding codes, e.g. `snomed_code`. */
-    protected val bindingCodeColumn: String
-        get() = context.bindingTerminology.reportIdPrefix.lowercase() + "_code"
-
     /** The locatable paths of the differential form of [ala]. */
     private fun locatablePaths(ala: ArchLibArchetype): List<LocatablePathInfo> {
         val terminology = ala.safeDifferentialArchetype.terminology
         val conceptDesc = termText(terminology, terminology.conceptCode)
         val locatableDescriptions = ala.locatableDescriptions(true, reportLanguage(terminology), TEXT_FIELD_DELIMITER)
-        val bindingTerminology = context.bindingTerminology
 
         // create an entry for each path, of the form: archetype_id, path, meaning
         return ala.locatablePathMap(true).map { (pathStr, node) ->
             val path = OgPath(pathStr)
             val idCode = if (path.isRoot) terminology.conceptCode else path.last().objectId
-            val bindingCode = bindingTerminology.binding(terminology, idCode) ?: bindingTerminology.binding(terminology, pathStr) ?: ""
+            val bindings = terminology.termBindings.mapNotNull { (terminologyId, codes) ->
+                (codes[idCode] ?: codes[pathStr])?.let { it -> terminologyId to it }
+            }.toMap()
 
             // build the text: start with archetype concept
             val description = if (path.isRoot) conceptDesc else conceptDesc + TEXT_FIELD_DELIMITER + (locatableDescriptions[pathStr] ?: ITEM_NOT_FOUND)
@@ -80,15 +77,16 @@ abstract class LocatablePathsReport : TableReport() {
                 context.library.archetypeMatchingRef(node.archetypeRef)?.id?.physicalId ?: UNMATCHED_USE_REFERENCE
             else
                 ""
-            LocatablePathInfo(pathStr, node, idCode, terminology.hasCode(idCode), bindingCode, description, useRef)
+            LocatablePathInfo(pathStr, node, idCode, terminology.hasCode(idCode), bindings, description, useRef)
         }
     }
 }
 
 /**
  * Report of all id-coded locatable nodes in the archetypes of a library. Converted from the
- * Eiffel `LIBRARY_ELEMENTS_REPORT`, with the binding code column for the binding terminology of
- * the context rather than LOINC.
+ * Eiffel `LIBRARY_ELEMENTS_REPORT`, with a column of the bindings of each node in all
+ * terminologies (`<terminology id>::<code>`, separated by [BINDINGS_DELIMITER]) rather than of
+ * its LOINC code.
  */
 class LibraryElementsReport : LocatablePathsReport() {
 
@@ -97,35 +95,68 @@ class LibraryElementsReport : LocatablePathsReport() {
     override val title: String = "All id-coded nodes in archetype library"
 
     override val columns: List<String>
-        get() = listOf("arch_id", "id_code", "path", "use_ref", "description", bindingCodeColumn)
+        get() = listOf("arch_id", "id_code", "path", "use_ref", "description", "bindings")
 
     /** If the terminal id-code in the path is defined in the terminology, report it, else ignore this path. */
     override fun processPath(ala: ArchLibArchetype, info: LocatablePathInfo) {
         if (info.isCoded)
-            addRow(ala.id.physicalId, info.idCode, info.path, info.useRef, info.description, info.bindingCode)
+            addRow(ala.id.physicalId, info.idCode, info.path, info.useRef, info.description,
+                info.bindings.entries.joinToString(BINDINGS_DELIMITER) { (terminologyId, code) -> "$terminologyId$TERMINOLOGY_DELIMITER$code" })
+    }
+
+    companion object {
+        const val BINDINGS_DELIMITER: String = "; "
+        const val TERMINOLOGY_DELIMITER: String = "::"
     }
 }
 
 /**
- * Map of codes of the binding terminology (e.g. SNOMED CT) to the locatable nodes of the
- * archetypes of a library that bind to them, via their id-code or their path. Converted from the
- * Eiffel `LOINC_ARCHETYPE_MAP_REPORT`, for the binding terminology of the context rather than
- * LOINC.
+ * Maps of the codes of each terminology the archetypes of a library bind to (with the terminology
+ * ids as in the archetypes, e.g. `SNOMED-CT`, `LOINC`) to the locatable nodes that bind to them,
+ * via their id-code or their path: one table per terminology, in the file
+ * `<terminology id>-archetype_id_map.csv` ([FILE_NAME_SUFFIX]). Converted from the Eiffel
+ * `LOINC_ARCHETYPE_MAP_REPORT`, for all terminologies rather than LOINC.
  */
 class TerminologyArchetypeMapReport : LocatablePathsReport() {
 
-    override val id: String
-        get() = context.bindingTerminology.reportIdPrefix + "_archetype_id_map"
-
-    override val title: String
-        get() = "${context.bindingTerminology.name} to Archetype id map"
-
-    override val columns: List<String>
-        get() = listOf(bindingCodeColumn, "arch_id", "id_code", "path", "use_ref", "description")
-
-    /** Report the path if its terminal id-code, or else the whole path, is bound. */
-    override fun processPath(ala: ArchLibArchetype, info: LocatablePathInfo) {
-        if (info.bindingCode.isNotEmpty())
-            addRow(info.bindingCode, ala.id.physicalId, info.idCode, info.path, info.useRef, info.description)
+    companion object {
+        /** End of the names of the files, after the terminology id. */
+        const val FILE_NAME_SUFFIX: String = "-archetype_id_map"
     }
+
+    override val id: String = "archetype_id_map"
+
+    override val title: String = "Terminology to Archetype id maps"
+
+    override val columns: List<String> = listOf("code", "arch_id", "id_code", "path", "use_ref", "description")
+
+    /** The rows of the table of each terminology, by terminology id, in the order found. */
+    val terminologyRows: MutableMap<String, MutableList<List<String>>> = linkedMapOf()
+
+    override fun clear() {
+        super.clear()
+        terminologyRows.clear()
+    }
+
+    /** Report the path in the table of each terminology its terminal id-code, or else the whole path, is bound in. */
+    override fun processPath(ala: ArchLibArchetype, info: LocatablePathInfo) {
+        info.bindings.forEach { (terminologyId, code) ->
+            terminologyRows.getOrPut(terminologyId) { mutableListOf() }
+                .add(listOf(code, ala.id.physicalId, info.idCode, info.path, info.useRef, info.description))
+        }
+    }
+
+    /** All the tables, one after the other. */
+    override fun output(): String = outputFiles().values.joinToString("")
+
+    override fun outputFiles(): Map<String, String> =
+        terminologyRows.entries.associate { (terminologyId, rows) ->
+            fileName(terminologyId) to ReportFormats.toCsv(columns, rows)
+        }
+
+    override fun isOutputFile(name: String): Boolean = name.endsWith(FILE_NAME_SUFFIX + fileExtension)
+
+    /** The name of the file of the table of [terminologyId], with the characters not safe in file names replaced by `_`. */
+    fun fileName(terminologyId: String): String =
+        terminologyId.replace(Regex("[^A-Za-z0-9._-]"), "_") + FILE_NAME_SUFFIX + fileExtension
 }

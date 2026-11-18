@@ -108,17 +108,15 @@ class ArchetypeMissingCodes(archetypeRoot: CComplexObject, archetypeId: String, 
 /**
  * Visitor of an operational template that finds the nodes missing coding in each of the
  * archetypes it contains (keyed in [missingCodesReport] by the OPT path of their root): the
- * id-coded nodes with no binding in [bindingTerminology], and the value-set constraints whose
- * ac-code has no binding in any terminology. Converted from the Eiffel `MISSING_CODES_VISITOR`,
- * for [bindingTerminology] rather than LOINC.
+ * id-coded nodes with no binding in any terminology, and the value-set constraints whose ac-code
+ * has no binding in any terminology. Converted from the Eiffel `MISSING_CODES_VISITOR`, for any
+ * terminology rather than LOINC.
  *
  * As in the Eiffel original, the terminology of each `use_archetype` node's archetype is pushed
  * onto [terminologies] on entry to the node (after the node itself is processed, within its
  * parent's terminology), and popped on exit.
  */
-class MissingCodesVisitor(bindingTerminology: BindingTerminology, language: String) : CVisitor() {
-
-    val bindingTerminology: BindingTerminology = bindingTerminology
+class MissingCodesVisitor(language: String) : CVisitor() {
 
     /** Language of the texts reported. */
     val language: String = language
@@ -190,7 +188,7 @@ class MissingCodesVisitor(bindingTerminology: BindingTerminology, language: Stri
         get() = archetypeReportStack.last()
 
     private fun startCObject(node: CObject) {
-        if (terminology.hasCode(node.nodeId) && !bindingTerminology.hasBinding(terminology, node.nodeId)) {
+        if (terminology.hasCode(node.nodeId) && !terminology.hasAnyTermBinding(node.nodeId)) {
             val text = (terminology.definitionForCode(language, node.nodeId) ?: terminology.definitionForCode(terminology.originalLanguage, node.nodeId))?.text ?: ""
             currentArchetypeReport.addMissingIdCodeBinding(node, text)
         }
@@ -207,8 +205,7 @@ class TemplateMissingCodesReport : JsonReport() {
 
     override val id: String = "Template_missing_codes"
 
-    override val title: String
-        get() = "Template nodes missing ${context.bindingTerminology.name} coding"
+    override val title: String = "Template nodes missing terminology coding"
 
     /** Reports of archetypes missing coding, keyed by OPT path, keyed by template id. */
     val missingCodesReports: MutableMap<String, Map<String, ArchetypeMissingCodes>> = linkedMapOf()
@@ -219,7 +216,7 @@ class TemplateMissingCodesReport : JsonReport() {
 
     override fun processArchetype(ala: ArchLibArchetype) {
         if (ala is ArchLibTemplate) {
-            val visitor = MissingCodesVisitor(context.bindingTerminology, context.language)
+            val visitor = MissingCodesVisitor(context.language)
             val opt = ala.opt
             visitor.initialise(opt)
             CObjectVisitorIterator(opt.definition, visitor).doAll()

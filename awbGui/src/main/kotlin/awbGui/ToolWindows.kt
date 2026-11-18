@@ -3,16 +3,19 @@ package org.splashform.awbGui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -41,30 +44,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.splashform.archetypeCompiler.ArchetypeExportSummary
-import org.splashform.archetypeCompiler.ExportFileType
-import org.splashform.archetypeCompiler.ExportForm
-import org.splashform.archetypeCompiler.ExportSyntax
+import org.splashform.archetypeCompiler.ExportOutput
 import org.splashform.archetypeGraph.KgSourceForm
 import org.splashform.archetypeIkm.IkmCatalogue
 import org.splashform.archetypeIkm.IkmLibraryExporter
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.archetypeLibrary.BuildTracker
-import org.splashform.archetypeLibrary.IdCoding
 import org.splashform.archetypeReporting.ArchetypeReportSummary
-import org.splashform.archetypeReporting.BindingTerminology
+import org.splashform.archetypeReporting.ReportOutput
 import org.splashform.grammarUtils.Logger
 
-/** The tools of a library, each in a window of its own (see [LibraryToolState]). */
-enum class LibraryTool(val title: String, val action: String) {
-    EXPORT("Export", "Export"),
-    REPORTS("Reports", "Write the reports")
-}
-
-/** The coding of the ids of an export: that of the library, or ADL 2, or ADL 1.4 ([IdCoding]). */
-enum class ExportCoding(val title: String, val idCoding: IdCoding?) {
-    LIBRARY("As the library", null),
-    ADL2("ADL 2", IdCoding.ADL2),
-    ADL14("ADL 1.4", IdCoding.ADL14)
+/**
+ * The tools of a library, each in a window of its own (see [LibraryToolState]), writing their
+ * outputs under [dirName] in the library root.
+ */
+enum class LibraryTool(val title: String, val action: String, val dirName: String) {
+    EXPORT("Export", "Export", ArchetypeLibraryInterface.GENERATED_FILES_DIR),
+    REPORTS("Reports", "Write the reports", ArchetypeLibraryInterface.REPORTS_DIR),
+    KNOWLEDGE_GRAPH("Knowledge graph", "Generate", ArchetypeLibraryInterface.KG_DIR)
 }
 
 /** The progress of a run of a tool: [step] (e.g. "Exporting"), [done] archetypes of [total] (0 if not known yet). */
@@ -77,9 +74,10 @@ data class ToolProgress(val step: String, val done: Int, val total: Int)
 data class ToolResult(val lines: List<String>, val directory: File?, val failed: Boolean = false)
 
 /**
- * The state of the window of the [tool] of the library of the window [state]: open or not, its
- * settings, and its run (in the application's scope, so that closing the window does not stop it;
- * with the compiler, so not at the same time as a compile).
+ * The state of the window of the [tool] of the library of the window [state]: open or not, and
+ * its run (in the application's scope, so that closing the window does not stop it; with the
+ * compiler, so not at the same time as a compile). Its settings are the [OutputSettings] of the
+ * config, the same for all libraries ([settings]), saved in the config file on each run.
  */
 class LibraryToolState(state: LibraryState, tool: LibraryTool) {
 
@@ -89,38 +87,24 @@ class LibraryToolState(state: LibraryState, tool: LibraryTool) {
 
     var isOpen: Boolean by mutableStateOf(false)
 
-    // ---- Export settings ----
+    // ---- Settings ----
 
-    var form: ExportForm by mutableStateOf(ExportForm.FLAT)
+    /** The settings of the outputs of the tools. */
+    val settings: OutputSettings
+        get() = state.app.config.outputs
 
-    var syntax: ExportSyntax by mutableStateOf(ExportSyntax.JSON)
+    /** Change the [settings] to the result of [change] on them (kept in the config, saved on the next run, or on exit). */
+    fun update(change: (OutputSettings) -> OutputSettings) {
+        state.app.config.outputs = change(settings)
+    }
 
-    var coding: ExportCoding by mutableStateOf(ExportCoding.LIBRARY)
-
-    var isIncludeRm: Boolean by mutableStateOf(false)
-
-    /** The name of the output directory, under the library root; blank for the default (see [defaultOutputDir]). */
-    var outputDirName: String by mutableStateOf("")
-
-    /** The output directory the user agreed to replace (an existing directory not generated by the tools). */
-    var replaceConfirmed: String? by mutableStateOf(null)
-
-    // ---- Report settings ----
-
-    var bindingTerminology: BindingTerminology by mutableStateOf(BindingTerminology.SNOMED_CT)
-
-    var isKnowledgeGraph: Boolean by mutableStateOf(false)
-
-    var kgForm: KgSourceForm by mutableStateOf(KgSourceForm.DIFFERENTIAL)
-
-    /** True to also generate the IKM ontologies (in `kg/`, from [kgForm]). */
-    var isIkm: Boolean by mutableStateOf(false)
-
-    /** The languages of the terms and descriptions of the IKM ontologies, e.g. "en, sv"; blank for the original language of each archetype. */
-    var ikmLanguages: String by mutableStateOf("")
-
-    /** True if the OPTs of the IKM ontologies have their definitions. */
-    var ikmOptDefinitions: Boolean by mutableStateOf(false)
+    /** True if some output of the tool is chosen. */
+    val hasOutputs: Boolean
+        get() = when (tool) {
+            LibraryTool.EXPORT -> settings.exports.isNotEmpty()
+            LibraryTool.REPORTS -> settings.reports.isNotEmpty()
+            LibraryTool.KNOWLEDGE_GRAPH -> settings.isSimpleKg || settings.isIkm
+        }
 
     // ---- Run ----
 
@@ -145,53 +129,24 @@ class LibraryToolState(state: LibraryState, tool: LibraryTool) {
         isCancelled = true
     }
 
-    /** The name of the directory exported to by default, for the settings, under the library root (e.g. `gen/json`). */
-    fun defaultOutputDir(): String = ArchetypeLibraryInterface.generatedDirName(syntax)
-
-    /** True if the RM multiplicities are included in the export (never in the differential form). */
-    val isRmIncluded: Boolean
-        get() = isIncludeRm && form != ExportForm.DIFFERENTIAL
-
-    /** The types of the files the export writes, replacing those of the same types (see [ArchetypeLibraryInterface.export]). */
-    fun fileTypes(): List<ExportFileType> = ExportFileType.ofExport(form, syntax, isRmIncluded)
-
-    /** The name of the directory to export to, under the library root. */
-    fun outputDir(): String = outputDirName.trim().ifEmpty { defaultOutputDir() }
-
-    /** Why the output directory cannot be exported to; null if it can. */
-    fun outputDirProblem(): String? = outputDirProblem(outputDir())
-
-    /**
-     * True if the output directory is not one of those the tools generate, has files that the
-     * export would replace (of the types it writes, in the directories of their forms), and the
-     * user has not agreed to it.
-     */
-    fun needsReplaceConfirmation(): Boolean {
-        val libraryInterface = state.libraryInterface ?: return false
-        val name = outputDir()
-        val directory = File(libraryInterface.rootPath, name)
-        val isGenerated = name.split('/', '\\').firstOrNull { it -> it.isNotEmpty() && it != "." } in GENERATED_DIRS
-        return !isGenerated && replaceConfirmed != name && fileTypes().any { type ->
-            File(directory, type.kind.dirName).walkTopDown().any { it -> it.isFile && type.isFileOfType(it.name) }
-        }
-    }
-
-    /** Run the tool with its settings. */
+    /** Run the tool with its [settings], first saved in the config file. */
     fun run() {
         val libraryInterface = state.libraryInterface ?: return
-        if (isRunning)
+        if (isRunning || !hasOutputs)
             return
+        val runSettings = settings
+        state.app.saveOutputs(runSettings)
         isCancelled = false
         result = null
         progress = ToolProgress("Waiting for the compiler", 0, 0)
-        val outputDir = outputDir()
         state.app.scope.launch {
             val lines = runCatching {
                 state.app.useCompiler {
                     withContext(Dispatchers.IO) {
                         when (tool) {
-                            LibraryTool.EXPORT -> export(libraryInterface, outputDir)
-                            LibraryTool.REPORTS -> report(libraryInterface)
+                            LibraryTool.EXPORT -> export(libraryInterface, runSettings)
+                            LibraryTool.REPORTS -> report(libraryInterface, runSettings)
+                            LibraryTool.KNOWLEDGE_GRAPH -> knowledgeGraph(libraryInterface, runSettings)
                         }
                     }
                 }
@@ -207,31 +162,40 @@ class LibraryToolState(state: LibraryState, tool: LibraryTool) {
         }
     }
 
-    private fun export(libraryInterface: ArchetypeLibraryInterface, outputDir: String): ToolResult {
-        val summary = libraryInterface.export(form, syntax, isRmIncluded, outputDir, coding.idCoding, tracker("Exporting"))
-        return ToolResult(exportLines(summary, outputDir), File(libraryInterface.rootPath, outputDir))
+    private fun export(libraryInterface: ArchetypeLibraryInterface, settings: OutputSettings): ToolResult {
+        val summary = libraryInterface.export(settings.exports, settings.exportCoding.idCoding, tracker("Exporting"))
+        val dirs = ExportOutput.entries.filter { it -> it in settings.exports }.joinToString(", ") { it -> it.dirName }
+        return ToolResult(exportLines(summary, dirs), outputDir(libraryInterface))
     }
 
-    private fun report(libraryInterface: ArchetypeLibraryInterface): ToolResult {
-        val reports = libraryInterface.report(bindingTerminology, tracker("Writing the reports"))
-        val lines = reportLines("Reports", ArchetypeLibraryInterface.REPORTS_DIR, reports).toMutableList()
-        if (isKnowledgeGraph && !isCancelled) {
-            val graph = libraryInterface.exportKnowledgeGraph(kgForm, tracker = tracker("Writing the knowledge graph"))
-            lines += reportLines("Knowledge graph (${kgForm.name.lowercase()})", ArchetypeLibraryInterface.KG_DIR, graph)
+    private fun report(libraryInterface: ArchetypeLibraryInterface, settings: OutputSettings): ToolResult {
+        val summary = libraryInterface.report(settings.reports, tracker("Writing the reports"))
+        return ToolResult(reportLines("Reports", tool.dirName, summary) + stoppedLines(), outputDir(libraryInterface))
+    }
+
+    private fun knowledgeGraph(libraryInterface: ArchetypeLibraryInterface, settings: OutputSettings): ToolResult {
+        val lines = mutableListOf<String>()
+        if (settings.isSimpleKg) {
+            val graph = libraryInterface.exportKnowledgeGraph(settings.kgForm, tracker = tracker("Writing the knowledge graph"))
+            lines += reportLines("Knowledge graph (${settings.kgForm.name.lowercase()})", tool.dirName, graph)
         }
-        if (isIkm && !isCancelled) {
+        if (settings.isIkm && !isCancelled) {
             progress = ToolProgress("Writing the IKM ontologies", 0, 0)
-            val languages = IkmLibraryExporter.parseLanguages(ikmLanguages)
-            val ikm = libraryInterface.exportIkm(kgForm, optDefinitions = ikmOptDefinitions, languages = languages)
-            lines += reportLines("IKM ontologies (${languages.ifEmpty { listOf("original language") }.joinToString(", ")})", ArchetypeLibraryInterface.KG_DIR, ikm) +
+            val languages = IkmLibraryExporter.parseLanguages(settings.ikmLanguages)
+            val ikm = libraryInterface.exportIkm(settings.kgForm, optDefinitions = settings.isIkmOptDefinitions, languages = languages)
+            lines += reportLines("IKM ontologies (${languages.ifEmpty { listOf("original language") }.joinToString(", ")})", tool.dirName, ikm) +
                 "with ${IkmCatalogue.FILE_NAME}, for a directory with the RM and IKM ontologies"
         }
-        return ToolResult(lines + listOfNotNull("Stopped".takeIf { _ -> isCancelled }), File(libraryInterface.rootPath, ArchetypeLibraryInterface.REPORTS_DIR))
+        return ToolResult(lines + stoppedLines(), outputDir(libraryInterface))
     }
 
-    private fun exportLines(summary: ArchetypeExportSummary, outputDir: String): List<String> =
+    private fun outputDir(libraryInterface: ArchetypeLibraryInterface): File = File(libraryInterface.rootPath, tool.dirName)
+
+    private fun stoppedLines(): List<String> = listOfNotNull("Stopped".takeIf { _ -> isCancelled })
+
+    private fun exportLines(summary: ArchetypeExportSummary, dirs: String): List<String> =
         listOfNotNull(
-            "${if (isCancelled) "Stopped: exported" else "Exported"} to $outputDir: ${summary.filesWritten} files",
+            "${if (isCancelled) "Stopped: exported" else "Exported"} ${summary.filesWritten} files, to $dirs",
             "${summary.invalidSkipped} archetypes not valid, so not exported".takeIf { _ -> summary.invalidSkipped > 0 },
             "${summary.failed} archetypes failed (see the console)".takeIf { _ -> summary.failed > 0 },
             "ADL 1.4 codes restored".takeIf { _ -> summary.adl14CodesRestored },
@@ -257,35 +221,63 @@ class LibraryToolState(state: LibraryState, tool: LibraryTool) {
             isCancelled = { isCancelled }
         )
     }
+}
 
+// ---- Output tables ----
+
+/** A column of an output grid: its [title], and its [width] in dp (null for the rest of the width). */
+data class GridColumn(val title: String, val width: Int?)
+
+/**
+ * A row of an output grid: its [cells] (one per column), and whether it [isChosen]; [onToggle]
+ * changes that. A row with [isChosen] null continues the output of the row before (e.g. with
+ * another of its files), and has no tick box.
+ */
+data class GridRow(val cells: List<String>, val isChosen: Boolean?, val onToggle: () -> Unit = {}) {
     companion object {
-        /** The directories under a library root that the tools generate (and so may replace). */
-        val GENERATED_DIRS: Set<String> = setOf(
-            ArchetypeLibraryInterface.GENERATED_FILES_DIR,
-            ArchetypeLibraryInterface.REPORTS_DIR,
-            ArchetypeLibraryInterface.KG_DIR
-        )
-
-        /** The directories under a library root that hold its sources, which an export must not replace. */
-        val SOURCE_DIRS: Set<String> = setOf(ArchetypeLibraryInterface.LEGACY_FILES_DIR, ArchetypeLibraryInterface.SHREDDED_FILES_DIR)
-
-        /**
-         * Why [name] cannot be the directory of an export (some of whose files it replaces): it
-         * must be a directory under the library root, not the root itself, nor (in) one of its
-         * source directories or hidden directories (e.g. `.git`); null if it can.
-         */
-        fun outputDirProblem(name: String): String? {
-            val segments = name.split('/', '\\').filter { it -> it.isNotEmpty() && it != "." }
-            return when {
-                File(name).isAbsolute -> "The output directory must be under the library root (a relative path)"
-                segments.isEmpty() -> "The output directory cannot be the library root"
-                segments.any { it -> it == ".." } -> "The output directory must be under the library root (no '..')"
-                segments.first() in SOURCE_DIRS -> "${segments.first()} holds the sources of the library"
-                segments.first().startsWith(".") -> "The output directory cannot be a hidden directory"
-                else -> null
-            }
-        }
+        /** A row continuing that of an output, with [cells]. */
+        fun continuation(cells: List<String>): GridRow = GridRow(cells, null)
     }
+}
+
+/** The columns of the exports grid. */
+private val EXPORT_COLUMNS: List<GridColumn> = listOf(
+    GridColumn("Export", 110), GridColumn("Form", 50), GridColumn("Format", 60), GridColumn("Location", 140), GridColumn("Purpose", null)
+)
+
+/** The columns of the reports and knowledge graph grids. */
+private val REPORT_COLUMNS: List<GridColumn> = listOf(
+    GridColumn("Report", 170), GridColumn("Format", 85), GridColumn("Filename", 340), GridColumn("Purpose", null)
+)
+
+/** The title and purpose of [output]. */
+private fun exportCells(output: ExportOutput): List<String> {
+    val (title, purpose) = when (output) {
+        ExportOutput.ADL2_DIFF -> "ADL2 diff" to "Round-trip tool testing"
+        ExportOutput.ADL2_FLAT -> "ADL2 flat" to ""
+        ExportOutput.ADL2_OPT -> "ADL2 opt2" to "Review, code-gen"
+        ExportOutput.ADL2_OPT_RM -> "ADL2 opt2+rm" to "Review, code-gen, opt diff"
+        ExportOutput.JSON_DIFF -> "JSON diff" to "Compiler cache (always ADL 2-coded)"
+        ExportOutput.JSON_FLAT -> "JSON flat" to "Operational use"
+        ExportOutput.JSON_OPT -> "JSON opt2" to "Operational use, code-gen"
+        ExportOutput.JSON_OPT_RM -> "JSON opt2+rm" to "Operational use, code-gen"
+    }
+    return listOf(title, output.kind.dirName, output.syntax.name.lowercase(), output.dirName, purpose)
+}
+
+/** The title, format and purpose of [output], and its file name. */
+private fun reportCells(output: ReportOutput): List<String> {
+    val (title, format, purpose) = when (output) {
+        ReportOutput.STATS_JSON -> Triple("Library stats (json)", "json", "Full statistical content & compilation report")
+        ReportOutput.STATS_MARKDOWN -> Triple("Library stats (md)", "markdown", "Human readable statistical report")
+        ReportOutput.LIBRARY_ELEMENTS -> Triple("Library elements", "csv", "Every archetype node, path, description")
+        ReportOutput.SPECIALISATION_GRAPH -> Triple("Specialisation graph", "csv", "Archetype -> parent map (inheritance graph)")
+        ReportOutput.ARCHETYPE_TEMPLATE_MAP -> Triple("Archetype/template map", "csv", "Where archetypes are used in templates")
+        ReportOutput.VALUE_SETS -> Triple("Value sets report", "json", "All internal value sets of library")
+        ReportOutput.TERMINOLOGY_BINDINGS -> Triple("Terminology bindings", "csv", "Map for each terminology to archetype nodes")
+        ReportOutput.TEMPLATE_MISSING_CODES -> Triple("Template missing codes", "json", "Missing bindings for id-codes in all artefacts")
+    }
+    return listOf(title, format, output.fileName, purpose)
 }
 
 // ---- Windows ----
@@ -293,7 +285,7 @@ class LibraryToolState(state: LibraryState, tool: LibraryTool) {
 /** The windows of the tools of the library of the window [state] that are open. */
 @Composable
 fun LibraryToolWindows(state: LibraryState, icon: Painter) {
-    listOf(state.exportTool, state.reportsTool).filter { it -> it.isOpen }.forEach { it -> LibraryToolWindow(it, icon) }
+    listOf(state.exportTool, state.reportsTool, state.knowledgeGraphTool).filter { it -> it.isOpen }.forEach { it -> LibraryToolWindow(it, icon) }
 }
 
 /** The window of [tool]: its settings, a button to run it (or stop it), its progress, and its result. */
@@ -311,10 +303,13 @@ private fun LibraryToolWindow(tool: LibraryToolState, icon: Painter) {
                 Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     LibraryLine(tool.state)
                     HorizontalDivider()
+                    Text("${tool.tool.title} (${tool.tool.dirName}/)", fontWeight = FontWeight.SemiBold)
                     when (tool.tool) {
                         LibraryTool.EXPORT -> ExportSettings(tool)
                         LibraryTool.REPORTS -> ReportSettings(tool)
+                        LibraryTool.KNOWLEDGE_GRAPH -> KnowledgeGraphSettings(tool)
                     }
+                    Note("Under the library root; the files of the outputs ticked are written afresh, the other files are kept")
                     HorizontalDivider()
                     RunControls(tool)
                     tool.progress?.let { it -> ProgressLine(it) }
@@ -337,95 +332,120 @@ private fun LibraryLine(state: LibraryState) {
 
 @Composable
 private fun ExportSettings(tool: LibraryToolState) {
-    Choices("Form", ExportForm.entries, tool.form, { it -> formTitle(it) }) { it -> tool.form = it }
-    Choices("Syntax", ExportSyntax.entries, tool.syntax, { it -> it.name }) { it -> tool.syntax = it }
-    Choices("Coding", ExportCoding.entries, tool.coding, { it -> it.title }) { it -> tool.coding = it }
-    SettingRow("Reference model") {
-        // in JSON, only the OPTs can have the RM multiplicities; in ADL2, the flat forms too
-        ToggleChip(if (tool.syntax == ExportSyntax.JSON) "Include RM on OPTs" else "Include RM multiplicities", tool.isIncludeRm && tool.form != ExportForm.DIFFERENTIAL) {
-            if (tool.form != ExportForm.DIFFERENTIAL)
-                tool.isIncludeRm = !tool.isIncludeRm
+    val exports = tool.settings.exports
+    OutputGrid(EXPORT_COLUMNS, ExportOutput.entries.map { output ->
+        GridRow(exportCells(output), output in exports) {
+            tool.update { it -> it.copy(exports = if (output in it.exports) it.exports - output else it.exports + output) }
         }
-    }
-    SettingRow("Output directory") {
-        OutlinedTextField(
-            value = tool.outputDirName,
-            onValueChange = { it ->
-                tool.outputDirName = it
-                tool.replaceConfirmed = null
-            },
-            modifier = Modifier.width(OUTPUT_FIELD_WIDTH.dp),
-            singleLine = true,
-            placeholder = { Text(tool.defaultOutputDir(), fontFamily = FontFamily.Monospace) },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            isError = tool.outputDirProblem() != null
-        )
-    }
-    Text(
-        tool.outputDirProblem() ?: replacedFilesText(tool),
-        style = MaterialTheme.typography.bodySmall,
-        color = if (tool.outputDirProblem() != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-    )
+    })
+    Choices("Coding", ExportCoding.entries, tool.settings.exportCoding, { it -> it.title }) { coding -> tool.update { it -> it.copy(exportCoding = coding) } }
 }
-
-/** What the export of [tool] replaces, e.g. "Under the library root: the .flat.json files in flat, and the .opt.json files in opt, are written afresh". */
-private fun replacedFilesText(tool: LibraryToolState): String =
-    "Under the library root: " + tool.fileTypes().joinToString(", and ") { it -> "the ${it.extension} files in ${it.kind.dirName}" } +
-        ", are written afresh; other files are kept"
 
 @Composable
 private fun ReportSettings(tool: LibraryToolState) {
-    Choices("Bindings of", listOf(BindingTerminology.SNOMED_CT, BindingTerminology.LOINC), tool.bindingTerminology, { it -> it.name }) { it -> tool.bindingTerminology = it }
-    SettingRow("Knowledge graph") {
-        ToggleChip("Also generate it", tool.isKnowledgeGraph) { tool.isKnowledgeGraph = !tool.isKnowledgeGraph }
-    }
-    SettingRow("IKM ontology") {
-        ToggleChip("Also generate it", tool.isIkm) { tool.isIkm = !tool.isIkm }
-    }
-    if (tool.isIkm) {
-        SettingRow("Languages") {
-            OutlinedTextField(
-                value = tool.ikmLanguages,
-                onValueChange = { it -> tool.ikmLanguages = it },
-                modifier = Modifier.width(OUTPUT_FIELD_WIDTH.dp),
-                singleLine = true,
-                placeholder = { Text("original language, or e.g. en, sv", fontFamily = FontFamily.Monospace) },
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-            )
+    val reports = tool.settings.reports
+    OutputGrid(REPORT_COLUMNS, ReportOutput.entries.map { output ->
+        GridRow(reportCells(output), output in reports) {
+            tool.update { it -> it.copy(reports = if (output in it.reports) it.reports - output else it.reports + output) }
         }
-        SettingRow("OPTs") {
-            ToggleChip("With their definitions", tool.ikmOptDefinitions) { tool.ikmOptDefinitions = !tool.ikmOptDefinitions }
-        }
-    }
-    if (tool.isKnowledgeGraph || tool.isIkm)
-        Choices("Graph from", KgSourceForm.entries, tool.kgForm, { it -> it.name.lowercase().replaceFirstChar { c -> c.uppercase() } }) { it -> tool.kgForm = it }
-    Text(
-        "Written afresh in ${ArchetypeLibraryInterface.REPORTS_DIR}${if (tool.isKnowledgeGraph || tool.isIkm) " and ${ArchetypeLibraryInterface.KG_DIR}" else ""}, under the library root",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+    })
 }
 
-/** The button to run [tool] (or stop it, while running); for an export, asking first to replace a directory not generated by the tools. */
+@Composable
+private fun KnowledgeGraphSettings(tool: LibraryToolState) {
+    val settings = tool.settings
+    val libraryInterface = tool.state.libraryInterface
+    val library = tool.state.library
+    val ikmFiles = remember(libraryInterface, library) {
+        when {
+            libraryInterface != null && library != null -> libraryInterface.ikmFileNames(library)
+            else -> emptyList()
+        }
+    }
+    val ontologyFiles = ikmFiles.ifEmpty { listOf("ikm-<RM>-<library>.owl") }
+    OutputGrid(REPORT_COLUMNS, listOf(
+        GridRow(listOf("Simple KG", "csv", "description.csv", "All archetype nodes: archetype ID, path, description"), settings.isSimpleKg) {
+            tool.update { it -> it.copy(isSimpleKg = !it.isSimpleKg) }
+        },
+        GridRow.continuation(listOf("", "csv", "relation.csv", "All archetype specialises and uses relations")),
+        GridRow(listOf("IKM ontology", "owl-rdf", ontologyFiles.first(), "Representation of entire library as IKM ontology"), settings.isIkm) {
+            tool.update { it -> it.copy(isIkm = !it.isIkm) }
+        }
+    ) + ontologyFiles.drop(1).map { it -> GridRow.continuation(listOf("", "owl-rdf", it, "")) } +
+        GridRow.continuation(listOf("", "xml", IkmCatalogue.FILE_NAME, "Catalogue of the ontologies, for Protégé")))
+    Choices("Graph from", KgSourceForm.entries, settings.kgForm, { it -> it.name.lowercase().replaceFirstChar { c -> c.uppercase() } }) { form ->
+        tool.update { it -> it.copy(kgForm = form) }
+    }
+    if (settings.isIkm) {
+        SettingRow("IKM languages") {
+            OutlinedTextField(
+                value = settings.ikmLanguages,
+                onValueChange = { text -> tool.update { it -> it.copy(ikmLanguages = text) } },
+                modifier = Modifier.width(LANGUAGES_FIELD_WIDTH.dp),
+                singleLine = true,
+                placeholder = { Text("e.g. en, sv", fontFamily = FontFamily.Monospace) },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+            )
+            Note("blank: the original language of each archetype")
+        }
+        SettingRow("IKM OPTs") {
+            ToggleChip("With their definitions", settings.isIkmOptDefinitions) { tool.update { it -> it.copy(isIkmOptDefinitions = !it.isIkmOptDefinitions) } }
+        }
+    }
+}
+
+/** A grid of outputs, with [columns] after a column of tick boxes, and [rows], whose text wraps. */
+@Composable
+private fun OutputGrid(columns: List<GridColumn>, rows: List<GridRow>) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GRID_SPACING.dp)) {
+            Spacer(Modifier.width(CHECKBOX_SIZE.dp))
+            columns.forEach { column ->
+                GridCell(column) { Text(column.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        HorizontalDivider()
+        rows.forEach { row ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GRID_SPACING.dp)) {
+                when (val isChosen = row.isChosen) {
+                    null -> Spacer(Modifier.width(CHECKBOX_SIZE.dp))
+                    else -> Checkbox(checked = isChosen, onCheckedChange = { _ -> row.onToggle() }, modifier = Modifier.size(CHECKBOX_SIZE.dp))
+                }
+                columns.zip(row.cells).forEach { (column, cell) ->
+                    GridCell(column) { Text(cell, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+        }
+    }
+}
+
+/** A cell of [column] of a grid row, of its width, or of the rest of the row. */
+@Composable
+private fun RowScope.GridCell(column: GridColumn, content: @Composable () -> Unit) {
+    val modifier = when (val width = column.width) {
+        null -> Modifier.weight(1f)
+        else -> Modifier.width(width.dp)
+    }
+    Column(modifier) { content() }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The button to run [tool] (or stop it, while running), if some output is chosen. */
 @Composable
 private fun RunControls(tool: LibraryToolState) {
-    val canRun = tool.state.libraryInterface != null && (tool.tool != LibraryTool.EXPORT || tool.outputDirProblem() == null)
-    val isConfirming = tool.tool == LibraryTool.EXPORT && tool.outputDirProblem() == null && tool.needsReplaceConfirmation()
+    val canRun = tool.state.libraryInterface != null && tool.hasOutputs
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         when {
             tool.isRunning -> OutlinedButton(onClick = { tool.cancel() }) { Text("Stop") }
-            isConfirming -> {
-                Button(onClick = {
-                    tool.replaceConfirmed = tool.outputDir()
-                    tool.run()
-                }, enabled = canRun) { Text("Replace and export") }
-                Text(
-                    "${tool.outputDir()} is not a directory generated by the tools, and has files that will be replaced",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
+            else -> {
+                Button(onClick = { tool.run() }, enabled = canRun) { Text(tool.tool.action) }
+                if (!tool.hasOutputs)
+                    Note("Nothing ticked")
             }
-            else -> Button(onClick = { tool.run() }, enabled = canRun) { Text(tool.tool.action) }
         }
     }
 }
@@ -477,14 +497,9 @@ private fun SettingRow(label: String, content: @Composable () -> Unit) {
     }
 }
 
-private fun formTitle(form: ExportForm): String =
-    when (form) {
-        ExportForm.DIFFERENTIAL -> "Differential"
-        ExportForm.FLAT -> "Flat (and OPTs)"
-        ExportForm.OPTS_ONLY -> "OPTs only"
-    }
-
-private const val TOOL_WINDOW_WIDTH: Int = 720
-private const val TOOL_WINDOW_HEIGHT: Int = 560
-private const val SETTING_LABEL_WIDTH: Int = 140
-private const val OUTPUT_FIELD_WIDTH: Int = 360
+private const val TOOL_WINDOW_WIDTH: Int = 1040
+private const val TOOL_WINDOW_HEIGHT: Int = 640
+private const val SETTING_LABEL_WIDTH: Int = 120
+private const val LANGUAGES_FIELD_WIDTH: Int = 360
+private const val CHECKBOX_SIZE: Int = 28
+private const val GRID_SPACING: Int = 12

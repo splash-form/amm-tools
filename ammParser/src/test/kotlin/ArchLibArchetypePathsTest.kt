@@ -24,7 +24,7 @@ class ArchLibArchetypePathsTest {
     fun compile() {
         TestRepositories.registerCkm()
         val libraries = ArchetypeEnv.libraries
-        libraries.useLibrary(CKM_LIBRARY_KEY, false)
+        libraries.useLibrary(TestRepositories.ckmLibraryKey, false)
         val compiler = ArchetypeLibraryCompiler()
         compiler.setupBuild(ArchetypeCompilerBuildArgs(libraries.currentLibrary, fromScratch = false))
         compiler.buildAll()
@@ -82,7 +82,6 @@ class ArchLibArchetypePathsTest {
     }
 
     private companion object {
-        const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
         const val BLOOD_PRESSURE_ID: String = "openEHR-EHR-OBSERVATION.blood_pressure.v2.0.8"
         const val LANGUAGE: String = "en"
         val IDENTIFIER_REGEX: Regex = Regex("[A-Za-z_][A-Za-z0-9_]*")

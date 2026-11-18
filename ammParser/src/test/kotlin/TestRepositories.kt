@@ -51,6 +51,10 @@ object TestRepositories {
     /** The interface of the (registered) library at [repoPath]. */
     fun libraryInterface(repoPath: File): ArchetypeLibraryInterface = ArchetypeEnv.libraries.itemAtPath(repoPath.absolutePath)
 
+    /** The key of the (registered) CKM library: from the issuer and name in its `_repo.json`. */
+    val ckmLibraryKey: String
+        get() = libraryInterface(ckmRepoPath).key
+
     /** Make the (registered) library at [repoPath] the current library, rebuilt if [refresh], and return it. */
     fun useLibrary(repoPath: File, refresh: Boolean): ArchetypeLibrary {
         ArchetypeEnv.libraries.useLibrary(libraryInterface(repoPath).key, refresh)

@@ -49,8 +49,11 @@ models, used by `ammParser` for those of archetype libraries.)
 * `awbGui`: the archetype workbench, a desktop GUI (Compose Multiplatform) browsing archetype
   libraries, one per window:
   `./gradlew :awbGui:run --args="[--cfg <awb.cfg.json>] [--bmm-cfg <bmmwb.cfg.json>] [<library>]"`.
-  Its Tools menu exports a library, and writes its reports, knowledge graph and IKM ontologies (as
-  `awb` does).
+  Its Tools menu has a dialog each (Task015) to export a library (`gen/`), write its reports
+  (`reports/`), and its knowledge graph and IKM ontologies (`kg/`), each a grid of the outputs
+  to tick (`ExportOutput`, `ReportOutput`); the settings, the same for all libraries, are kept in
+  the `outputs` member of `awb.cfg.json` (`OutputSettings`), saved on each run. Only the files of
+  the outputs ticked are written afresh. (`awb` itself does not use these settings yet.)
   Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.
 
 The IKM ontologies (`org.splashform.archetypeIkm`, Task014) are OWL (RDF/XML, via Eclipse RDF4J)

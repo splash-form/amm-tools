@@ -50,7 +50,7 @@ class IkmExportTest {
         assertEquals("C_COMPLEX_OBJECT", ArchetypeIkmMapper.aomTypeName(CComplexObject("ELEMENT", "id1")))
         assertEquals("C_ATTRIBUTE", ArchetypeIkmMapper.aomTypeName(CAttribute.makeSingle("value")))
         assertEquals("ckm-adl2-mirror", ArchetypeIkmIris.librarySegment("CKM ADL2 mirror"))
-        assertEquals("splash-adl2-tpl", ArchetypeIkmIris.librarySegment(LIBRARY_NAME))
+        assertEquals("adl2-tpl", ArchetypeIkmIris.librarySegment(LIBRARY_NAME))
     }
 
     @Test
@@ -110,7 +110,7 @@ class IkmExportTest {
         assertEquals("root", ArchetypeIkmIris.pathTag("/"))
         assertEquals("data_id2_items_id3_1_value", ArchetypeIkmIris.pathTag("/data[id2]/items[id3.1]/value"))
         assertEquals("value_id40_1_defining_code_id9999", ArchetypeIkmIris.pathTag("/value[id40.1]/defining_code[id9999]"))
-        val base = "http://bki.skane.se/ikm/id/ikmopenehr:attributeconstraint/splash-adl2-tpl/openEHR-EHR-EVALUATION.problem.v1.0.0/definition/"
+        val base = "http://bki.skane.se/ikm/id/ikmopenehr:attributeconstraint/adl2-tpl/openEHR-EHR-EVALUATION.problem.v1.0.0/definition/"
         assertEquals(base + "data_id2_items", iris.elementIri(IkmElementKind.ATTRIBUTE, PROBLEM_ID, "/data[id2]/items"))
         assertEquals(base + "data_id2_items_2", iris.elementIri(IkmElementKind.ATTRIBUTE, PROBLEM_ID, "/data[id2]/items", 2))
         // the elements of an OPT are told apart from those of its template
@@ -341,7 +341,7 @@ class IkmExportTest {
             val summary = libraryInterface.exportIkm(outputDir = outputDir, optDefinitions = optDefinitions, languages = languages)
             assertEquals(0, summary.failed, "export failures: $summary")
             val files = outputDir.listFiles().orEmpty().filter { it -> IkmLibraryExporter.isOntologyFile(it, libraryInterface.ikmLibraryName) }
-            assertEquals(listOf("ikm-org.openehr_healthcare-splash-adl2-tpl.owl"), files.map { it -> it.name })
+            assertEquals(listOf("ikm-org.openehr_healthcare-adl2-tpl.owl"), files.map { it -> it.name })
             assertEquals(summary.filesWritten, files.size)
             assertCatalogue(File(outputDir, IkmCatalogue.FILE_NAME), files.first().name)
             check(files.first().inputStream().use { it -> Rio.parse(it, "", RDFFormat.RDFXML) }, summary)
@@ -381,7 +381,7 @@ class IkmExportTest {
         libraryArtefacts(key).filterIsInstance<ArchLibTemplate>().filter { it -> it.compilationState == CompilationState.VALIDATED }
 
     companion object {
-        private const val LIBRARY_NAME = "SPLASH-ADL2-TPL"
+        private const val LIBRARY_NAME = "ADL2-TPL"
         private const val PROBLEM_ID = "openEHR-EHR-EVALUATION.problem.v1.0.0"
         private const val ADDRESS_ID = "openEHR-DEMOGRAPHIC-ADDRESS.address.v1.0.0"
         private const val PROCEDURE_ID = "openEHR-EHR-ACTION.procedure.v1.4.3"

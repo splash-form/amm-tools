@@ -27,7 +27,7 @@ class ArchetypeFlattenerTest {
     @BeforeEach
     fun loadLibrary() {
         TestRepositories.registerCkm()
-        ArchetypeEnv.libraries.currentLibraryName = CKM_LIBRARY_KEY
+        ArchetypeEnv.libraries.currentLibraryName = TestRepositories.ckmLibraryKey
         ArchetypeEnv.libraries.useCurrentLibrary(true)
     }
 
@@ -129,7 +129,6 @@ class ArchetypeFlattenerTest {
     }
 
     companion object {
-        private const val CKM_LIBRARY_KEY: String = "openEHR-CKM-mirror"
 
         private const val PARENT_ID: String = "openEHR-EHR-OBSERVATION.fetal_heart.v0.0.1-alpha"
         private const val PARENT_REF: String = "openEHR-EHR-OBSERVATION.fetal_heart.v0"

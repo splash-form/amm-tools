@@ -9,7 +9,7 @@ import java.io.File
  * Build-setup arguments for [ArchetypeLibraryReporter]. Converted from the Eiffel
  * `TUPLE[export_dir, syntax: STRING]`: the syntax is no longer needed, since each report has its
  * own format, and the [library] to report on (the Eiffel original reports on the current library),
- * the binding terminology and language of the reports are added, as well as the
+ * and the language of the reports are added, as well as the
  * [reports] to generate (if null, [ArchetypeLibraryReporter.standardReports]), and an optional
  * [archetypeIdFilter]: if set, only the archetypes whose physical ids it matches (in part) are
  * processed.
@@ -19,7 +19,6 @@ data class ArchetypeReporterBuildArgs(
     val library: ArchetypeLibrary,
     /** Directory to write the report files to. */
     val outputDir: String,
-    val bindingTerminology: BindingTerminology = BindingTerminology.SNOMED_CT,
     val language: String = ReportContext.DEFAULT_LANGUAGE,
     val reports: List<ArchetypeLibraryReport>? = null,
     val archetypeIdFilter: Regex? = null
@@ -40,8 +39,8 @@ data class ArchetypeReportSummary(
 
 /**
  * Archetype reporter: generates the [reports] on the valid archetypes of an [ArchetypeLibrary], the
- * one given at build setup ([ArchetypeReporterBuildArgs.library]), and writes each one to a file in the output directory, named from its id,
- * in its own format (CSV for tables, JSON for trees). Converted from the Eiffel
+ * one given at build setup ([ArchetypeReporterBuildArgs.library]), and writes each one to the files of its output in the output directory
+ * (usually one, named from its id), in its own format (CSV for tables, JSON for trees). Converted from the Eiffel
  * `ARCHETYPE_REPORTER`. The reports are the [standardReports], unless others are given in the
  * build-setup arguments (e.g. the tables of a knowledge graph, see `org.splashform.archetypeGraph`).
  *
@@ -97,7 +96,7 @@ class ArchetypeLibraryReporter : BuildManager<ArchLibArchetype>() {
         archetypeIdFilter = reportArgs.archetypeIdFilter
         summary = ArchetypeReportSummary()
         filesWritten.clear()
-        val context = ReportContext(library, reportArgs.bindingTerminology, reportArgs.language)
+        val context = ReportContext(library, reportArgs.language)
         reports.forEach { it -> it.initialise(context) }
 
         artefactCount = library.archetypeCount
@@ -116,13 +115,15 @@ class ArchetypeLibraryReporter : BuildManager<ArchLibArchetype>() {
         reports.forEach { it -> it.finalise() }
     }
 
-    /** Write each report to a file, named from its id and format. */
+    /** Write the files of each report (see [ArchetypeLibraryReport.outputFiles]). */
     override fun doFinaliseBuild() {
         reports.forEach { rpt ->
-            val file = File(outputDir, rpt.id + rpt.fileExtension)
-            file.writeText(rpt.output())
-            filesWritten.add(file)
-            summary = summary.copy(filesWritten = summary.filesWritten + 1)
+            rpt.outputFiles().forEach { (name, content) ->
+                val file = File(outputDir, name)
+                file.writeText(content)
+                filesWritten.add(file)
+                summary = summary.copy(filesWritten = summary.filesWritten + 1)
+            }
         }
     }
 

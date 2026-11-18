@@ -27,8 +27,8 @@ data class WindowConfig(val library: String, val placement: WindowPlacement)
 /**
  * The config of the archetype workbench, kept over sessions in the JSON [file] (see
  * [DEFAULT_FILE]), shared with the command-line tool (`awb`): the logging level; the archetype
- * libraries that can be opened, by name, and the one opened last; and the windows open when the
- * workbench last ended. The reference models are not here, but in the config file of the BMM
+ * libraries that can be opened, by name, and the one opened last; the windows open when the
+ * workbench last ended; and the settings of the outputs of the tools ([outputs]). The reference models are not here, but in the config file of the BMM
  * tools (`bmmwb.cfg.json`). Other contents of the file (other keys, e.g. the `reference_models`
  * of earlier versions) are kept as they are when it is saved.
  *
@@ -56,6 +56,9 @@ class AwbConfig(file: File) {
 
     /** The windows open when the workbench last ended, in order. */
     var windows: List<WindowConfig> = emptyList()
+
+    /** The settings of the outputs of the tools (exports, reports, knowledge graph), the same for all libraries. */
+    var outputs: OutputSettings by mutableStateOf(OutputSettings())
 
     /** The modification time of the file when last read or saved; 0 if there was none. */
     private var fileTime: Long = 0
@@ -140,6 +143,7 @@ class AwbConfig(file: File) {
             ?: emptyMap()
         currentLibrary = (repository[CURRENT_LIBRARY_NAME] as? JsonPrimitive)?.content?.takeIf { it -> it in libraries }
         windows = (root[WINDOWS] as? JsonArray)?.mapNotNull { it -> (it as? JsonObject)?.let { window -> windowConfig(window) } } ?: emptyList()
+        outputs = (root[OUTPUTS] as? JsonObject)?.let { it -> OutputSettings.fromJson(it) } ?: OutputSettings()
         otherRepositoryMembers = repository.filterKeys { it -> it !in KNOWN_REPOSITORY_MEMBERS }
         otherMembers = root.filterKeys { it -> it !in KNOWN_MEMBERS }
     }
@@ -170,6 +174,7 @@ class AwbConfig(file: File) {
         members[REPOSITORY] = JsonObject(repository)
         if (windows.isNotEmpty())
             members[WINDOWS] = JsonArray(windows.map { it -> toJson(it) })
+        members[OUTPUTS] = outputs.toJson()
         members.putAll(otherMembers)
         return JsonObject(members)
     }
@@ -186,6 +191,7 @@ class AwbConfig(file: File) {
         const val LOCATIONS: String = "locations"
         const val CURRENT_LIBRARY_NAME: String = "current_library_name"
         const val WINDOWS: String = "windows"
+        const val OUTPUTS: String = "outputs"
 
         private const val LIBRARY: String = "library"
         private const val X: String = "x"
@@ -193,7 +199,7 @@ class AwbConfig(file: File) {
         private const val WIDTH: String = "width"
         private const val HEIGHT: String = "height"
 
-        private val KNOWN_MEMBERS: Set<String> = setOf(LOGGING_LEVEL, REPOSITORY, WINDOWS)
+        private val KNOWN_MEMBERS: Set<String> = setOf(LOGGING_LEVEL, REPOSITORY, WINDOWS, OUTPUTS)
 
         private val KNOWN_REPOSITORY_MEMBERS: Set<String> = setOf(LOCATIONS, CURRENT_LIBRARY_NAME)
 
