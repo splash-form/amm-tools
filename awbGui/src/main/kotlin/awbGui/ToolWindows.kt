@@ -45,6 +45,8 @@ import org.splashform.archetypeCompiler.ExportFileType
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
 import org.splashform.archetypeGraph.KgSourceForm
+import org.splashform.archetypeIkm.IkmCatalogue
+import org.splashform.archetypeIkm.IkmLibraryExporter
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.archetypeLibrary.BuildTracker
 import org.splashform.archetypeLibrary.IdCoding
@@ -110,6 +112,15 @@ class LibraryToolState(state: LibraryState, tool: LibraryTool) {
     var isKnowledgeGraph: Boolean by mutableStateOf(false)
 
     var kgForm: KgSourceForm by mutableStateOf(KgSourceForm.DIFFERENTIAL)
+
+    /** True to also generate the IKM ontologies (in `kg/`, from [kgForm]). */
+    var isIkm: Boolean by mutableStateOf(false)
+
+    /** The languages of the terms and descriptions of the IKM ontologies, e.g. "en, sv"; blank for the original language of each archetype. */
+    var ikmLanguages: String by mutableStateOf("")
+
+    /** True if the OPTs of the IKM ontologies have their definitions. */
+    var ikmOptDefinitions: Boolean by mutableStateOf(false)
 
     // ---- Run ----
 
@@ -207,6 +218,13 @@ class LibraryToolState(state: LibraryState, tool: LibraryTool) {
         if (isKnowledgeGraph && !isCancelled) {
             val graph = libraryInterface.exportKnowledgeGraph(kgForm, tracker = tracker("Writing the knowledge graph"))
             lines += reportLines("Knowledge graph (${kgForm.name.lowercase()})", ArchetypeLibraryInterface.KG_DIR, graph)
+        }
+        if (isIkm && !isCancelled) {
+            progress = ToolProgress("Writing the IKM ontologies", 0, 0)
+            val languages = IkmLibraryExporter.parseLanguages(ikmLanguages)
+            val ikm = libraryInterface.exportIkm(kgForm, optDefinitions = ikmOptDefinitions, languages = languages)
+            lines += reportLines("IKM ontologies (${languages.ifEmpty { listOf("original language") }.joinToString(", ")})", ArchetypeLibraryInterface.KG_DIR, ikm) +
+                "with ${IkmCatalogue.FILE_NAME}, for a directory with the RM and IKM ontologies"
         }
         return ToolResult(lines + listOfNotNull("Stopped".takeIf { _ -> isCancelled }), File(libraryInterface.rootPath, ArchetypeLibraryInterface.REPORTS_DIR))
     }
@@ -361,10 +379,28 @@ private fun ReportSettings(tool: LibraryToolState) {
     SettingRow("Knowledge graph") {
         ToggleChip("Also generate it", tool.isKnowledgeGraph) { tool.isKnowledgeGraph = !tool.isKnowledgeGraph }
     }
-    if (tool.isKnowledgeGraph)
+    SettingRow("IKM ontology") {
+        ToggleChip("Also generate it", tool.isIkm) { tool.isIkm = !tool.isIkm }
+    }
+    if (tool.isIkm) {
+        SettingRow("Languages") {
+            OutlinedTextField(
+                value = tool.ikmLanguages,
+                onValueChange = { it -> tool.ikmLanguages = it },
+                modifier = Modifier.width(OUTPUT_FIELD_WIDTH.dp),
+                singleLine = true,
+                placeholder = { Text("original language, or e.g. en, sv", fontFamily = FontFamily.Monospace) },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+            )
+        }
+        SettingRow("OPTs") {
+            ToggleChip("With their definitions", tool.ikmOptDefinitions) { tool.ikmOptDefinitions = !tool.ikmOptDefinitions }
+        }
+    }
+    if (tool.isKnowledgeGraph || tool.isIkm)
         Choices("Graph from", KgSourceForm.entries, tool.kgForm, { it -> it.name.lowercase().replaceFirstChar { c -> c.uppercase() } }) { it -> tool.kgForm = it }
     Text(
-        "Written afresh in ${ArchetypeLibraryInterface.REPORTS_DIR}${if (tool.isKnowledgeGraph) " and ${ArchetypeLibraryInterface.KG_DIR}" else ""}, under the library root",
+        "Written afresh in ${ArchetypeLibraryInterface.REPORTS_DIR}${if (tool.isKnowledgeGraph || tool.isIkm) " and ${ArchetypeLibraryInterface.KG_DIR}" else ""}, under the library root",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )

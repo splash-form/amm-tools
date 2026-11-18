@@ -61,6 +61,10 @@ object AppConfig {
 
     fun getStringList(path: String): List<String> = requireReader().getStringList(path)
 
+    /** The list of strings at [path], or [default] if there is nothing there. */
+    fun getStringListOrDefault(path: String, default: List<String>): List<String> =
+        if (requireReader().hasPath(path)) getStringList(path) else default
+
     fun getIntList(path: String): List<Int> = requireReader().getIntList(path)
 
     fun getBooleanList(path: String): List<Boolean> = requireReader().getBooleanList(path)
@@ -122,6 +126,12 @@ object AppConfig {
     const val EXPORT_ADL2_CODING = "/export/adl2_coding"
     // knowledge graph (kg/): the form of the archetypes used: "differential" (default), "flat" or "opt"
     const val KG_FORM = "/kg/form"
+    // IKM ontologies (kg/ikm-*.owl): whether they are written (default: no); the languages of the
+    // terms and descriptions, e.g. ["en", "sv"] (default: the original language of each archetype);
+    // and whether the OPTs have their definitions
+    const val KG_IKM = "/kg/ikm"
+    const val KG_IKM_LANGUAGES = "/kg/ikm_languages"
+    const val KG_IKM_OPT_DEFINITIONS = "/kg/ikm_opt_definitions"
 
     const val FILE_SYSTEM_AOM_PROFILE_USER_DIRECTORY    = "/file_system/aom_profile_user_directory"
     const val FILE_SYSTEM_TERMINOLOGY_DIRECTORY         = "/file_system/terminology_directory"

@@ -44,12 +44,21 @@ models, used by `ammParser` for those of archetype libraries.)
 
 ## Applications
 
-* `awb`: the command-line archetype tool (compile, export, report a library).
+* `awb`: the command-line archetype tool (compile, export, report a library, and write its
+  knowledge graph and IKM ontologies).
 * `awbGui`: the archetype workbench, a desktop GUI (Compose Multiplatform) browsing archetype
   libraries, one per window:
   `./gradlew :awbGui:run --args="[--cfg <awb.cfg.json>] [--bmm-cfg <bmmwb.cfg.json>] [<library>]"`.
-  Its Tools menu exports a library, and writes its reports and knowledge graph (as `awb` does).
+  Its Tools menu exports a library, and writes its reports, knowledge graph and IKM ontologies (as
+  `awb` does).
   Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.
+
+The IKM ontologies (`org.splashform.archetypeIkm`, Task014) are OWL (RDF/XML, via Eclipse RDF4J)
+versions of a library, in `kg/ikm-<safe model id>-<library>.owl`, one per BMM model, importing the
+RM ontologies of the BMM tools' IKM publisher (`ikm-<safe model id>.owl`), with a `kg/catalog-v001.xml`
+for Protégé that assumes all the ontologies are in one directory. awb writes them only if its
+config has `/kg/ikm` = true (they are large: 305 MB for 1559 archetypes); also `/kg/ikm_languages`
+(default: the original language of each archetype), `/kg/ikm_opt_definitions`.
 
 Both read the archetype libraries from `~/.config/splash/awb.cfg.json` (`repository.locations`),
 and the reference models from the BMM tools' `~/.config/splash/bmmwb.cfg.json`

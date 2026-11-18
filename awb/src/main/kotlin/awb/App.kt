@@ -158,12 +158,17 @@ private val LIBRARY_EXPORTS: List<LibraryExport> = listOf(
 /**
  * For each library, after the compile: run the [LIBRARY_EXPORTS], then generate all the
  * reports and statistics into `reports/`, then the knowledge graph into `kg/`, from the form set
- * by [AppConfig.KG_FORM]. Each export and report step only compiles archetypes not already
- * compiled.
+ * by [AppConfig.KG_FORM], and if [AppConfig.KG_IKM] (not by default), the IKM ontologies (with
+ * their catalogue) into `kg/`, from the same form, in the languages of [AppConfig.KG_IKM_LANGUAGES], with the definitions of OPTs if
+ * [AppConfig.KG_IKM_OPT_DEFINITIONS]. Each export and report step only compiles archetypes not
+ * already compiled.
  */
 private fun generateLibraryOutputs() {
     val adl2Coding = AwbAppSettings.adl2Coding || AppConfig.getBooleanOrDefault(AppConfig.EXPORT_ADL2_CODING, false)
     val kgForm = kgSourceForm()
+    val isIkm = AppConfig.getBooleanOrDefault(AppConfig.KG_IKM, false)
+    val ikmLanguages = AppConfig.getStringListOrDefault(AppConfig.KG_IKM_LANGUAGES, emptyList())
+    val ikmOptDefinitions = AppConfig.getBooleanOrDefault(AppConfig.KG_IKM_OPT_DEFINITIONS, false)
     ArchetypeEnv.libraries.forEach { library ->
         println("\n\n================== library ${library.key} (${library.rootPath}) =================\n")
         LIBRARY_EXPORTS.forEach { (form, syntax, adl2CodingOnly) ->
@@ -178,6 +183,11 @@ private fun generateLibraryOutputs() {
         val kgSummary = library.exportKnowledgeGraph(kgForm)
         println("  knowledge graph (%-12s) -> %-21s files: %5d  archetypes: %5d  failed: %5d".format(
             kgForm, ArchetypeLibraryInterface.KG_DIR, kgSummary.filesWritten, kgSummary.archetypesProcessed, kgSummary.failed))
+        if (isIkm) {
+            val ikmSummary = library.exportIkm(kgForm, optDefinitions = ikmOptDefinitions, languages = ikmLanguages)
+            println("  IKM ontologies   (%-12s) -> %-21s files: %5d  archetypes: %5d  failed: %5d".format(
+                ikmLanguages.ifEmpty { listOf("original") }.joinToString(","), ArchetypeLibraryInterface.KG_DIR, ikmSummary.filesWritten, ikmSummary.archetypesProcessed, ikmSummary.failed))
+        }
     }
 }
 

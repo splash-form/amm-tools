@@ -14,6 +14,7 @@ import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeIkm.ArchetypeIkmIris
 import org.splashform.archetypeIkm.ArchetypeIkmMapper
 import org.splashform.archetypeIkm.IkmArtefactKind
+import org.splashform.archetypeIkm.IkmCatalogue
 import org.splashform.archetypeIkm.IkmElementKind
 import org.splashform.archetypeIkm.IkmLibraryExporter
 import org.splashform.archetypeIkm.IkmVocab
@@ -25,6 +26,7 @@ import org.splashform.aom2.model.constraint.CAttribute
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.bmmOntology.RmOntologyIris
+import java.io.File
 import java.nio.file.Files
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -300,6 +302,31 @@ class IkmExportTest {
         }
     }
 
+    /**
+     * The catalogue maps the ontology in [ontologyFile], that of its RM (and its version), and
+     * those they import, to files in its directory.
+     */
+    private fun assertCatalogue(catalogue: File, ontologyFile: String) {
+        assertTrue(catalogue.isFile, "no catalogue")
+        val entries = Regex("""<uri name="([^"]+)" uri="([^"]+)"/>""").findAll(catalogue.readText()).associate { it -> it.groupValues[1] to it.groupValues[2] }
+        val rmIris = RmOntologyIris("org.openehr_healthcare", "1.1.0")
+        assertEquals(ontologyFile, entries[vocab.scheme.ontology(ontologyFile.removeSuffix(IkmLibraryExporter.FILE_EXTENSION))])
+        assertEquals("ikm-org.openehr_healthcare.owl", entries[rmIris.ontologyIri])
+        assertEquals("ikm-org.openehr_healthcare.owl", entries[rmIris.ontologyVersionIri])
+        // as in the catalogue of the IKM openEHR package
+        assertEquals("ikmopenehr.owl", entries["http://bki.skane.se/ikm/id/ontology/ikmopenehr/_history/20261110-openehr1"])
+        assertEquals("tirs.owl", entries["http://bki.skane.se/tirs/ont/_history/20261110-openehr1"])
+        assertEquals("ikm.owl", entries["http://bki.skane.se/ikm/_history/20261110-openehr1"])
+        assertEquals("ikm.owl", entries["http://bki.skane.se/ikm/ont/"])
+    }
+
+    @Test
+    fun languageListsAreParsed() {
+        assertEquals(listOf("en", "sv"), IkmLibraryExporter.parseLanguages(" en, sv "))
+        assertEquals(listOf("en", "sv"), IkmLibraryExporter.parseLanguages("en sv"))
+        assertEquals(emptyList(), IkmLibraryExporter.parseLanguages("  "))
+    }
+
     // ---- Implementation ----
 
     private fun templateLibrary(): ArchetypeLibraryInterface {
@@ -316,6 +343,7 @@ class IkmExportTest {
             val files = outputDir.listFiles().orEmpty().filter { it -> IkmLibraryExporter.isOntologyFile(it, libraryInterface.ikmLibraryName) }
             assertEquals(listOf("ikm-org.openehr_healthcare-splash-adl2-tpl.owl"), files.map { it -> it.name })
             assertEquals(summary.filesWritten, files.size)
+            assertCatalogue(File(outputDir, IkmCatalogue.FILE_NAME), files.first().name)
             check(files.first().inputStream().use { it -> Rio.parse(it, "", RDFFormat.RDFXML) }, summary)
         } finally {
             outputDir.deleteRecursively()

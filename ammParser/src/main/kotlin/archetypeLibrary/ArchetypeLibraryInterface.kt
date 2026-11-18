@@ -16,6 +16,7 @@ import org.splashform.archetypeCompiler.ArchetypeLibraryExporter
 import org.splashform.archetypeCompiler.ExportFileType
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
+import org.splashform.archetypeIkm.IkmCatalogue
 import org.splashform.archetypeIkm.IkmLibraryExporter
 import org.splashform.archetypeGraph.KgExportProfile
 import org.splashform.archetypeGraph.KgLibraryView
@@ -57,7 +58,7 @@ import java.io.File
  *   |                    +--- <template-name>.opt.json
  *   |
  *   +--- reports/                  (reports and statistics)
- *   +--- kg/                       (knowledge graph tables)
+ *   +--- kg/                       (knowledge graph tables; IKM ontologies, ikm-*.owl, and their catalog-v001.xml)
  *
  * The adl2 directory contains single file archetypes, i.e. the legacy representation
  * (ADL2 shell syntax, ODIN for all descriptive content and cadl2 for constraints, EL/BEL
@@ -229,8 +230,9 @@ class ArchetypeLibraryInterface(rootPath: String) {
     /**
      * Generate the knowledge graph of this library with [profile] (by default the
      * [StandardKgExportProfile]), after compiling it, from the [form] of each archetype, in `kg/`
-     * under the library root (see `org.splashform.archetypeGraph`). The `kg` directory is deleted
-     * and regenerated. The paths of an ADL 1.4-coded library (`idCoding` `adl14`) have their
+     * under the library root (see `org.splashform.archetypeGraph`). The table files of the
+     * knowledge graph are written afresh; other files in `kg/` (e.g. the IKM ontologies, see
+     * [exportIkm]) are kept. The paths of an ADL 1.4-coded library (`idCoding` `adl14`) have their
      * ADL 1.4 codes. If [tracker] is given, it follows the generation, and can stop it.
      */
     fun exportKnowledgeGraph(
@@ -239,14 +241,15 @@ class ArchetypeLibraryInterface(rootPath: String) {
         tracker: BuildTracker? = null
     ): ArchetypeReportSummary {
         val kgDir = libraryKgDir(rootPath)
-        kgDir.deleteRecursively()
         kgDir.mkdirs()
 
         return withCompiledLibrary { library ->
             val reporter = ArchetypeLibraryReporter()
             val view = KgLibraryView(library, form, PublisherKgUriScheme.forLibrary(definition),
                 definition.idCoding == IdCoding.ADL14)
-            reporter.setupBuild(ArchetypeReporterBuildArgs(library, kgDir.path, reports = profile.tables(view)))
+            val tables = profile.tables(view)
+            tables.forEach { it -> File(kgDir, it.id + it.fileExtension).delete() }
+            reporter.setupBuild(ArchetypeReporterBuildArgs(library, kgDir.path, reports = tables))
             check(reporter.executionState == BuildManager.ExecutionState.IS_SETUP) { "could not set up knowledge graph in $kgDir" }
             tracker?.follow(reporter)
             reporter.buildAll()
@@ -260,8 +263,9 @@ class ArchetypeLibraryInterface(rootPath: String) {
      * library root): one per BMM model, `ikm-<safe model id>-<library>.owl`, with the archetypes,
      * templates, overlays and OPTs (the definitions of OPTs only if [optDefinitions]), their terms
      * and descriptions in [languages] (e.g. `en`, `sv`, each with its variants, e.g. `en-gb`), or
-     * if none (the default), in the original language of each. Only the IKM ontology files of the
-     * library in [outputDir] are replaced.
+     * if none (the default), in the original language of each; with a catalogue for Protégé
+     * ([IkmCatalogue.FILE_NAME]). Only the IKM ontology files of the library and the catalogue in
+     * [outputDir] are replaced.
      */
     fun exportIkm(
         form: KgSourceForm = KgSourceForm.DIFFERENTIAL,
@@ -480,7 +484,7 @@ class ArchetypeLibraryInterface(rootPath: String) {
         const val SHREDDED_FILES_DIR: String = "adl2-shredded"
         const val GENERATED_FILES_DIR: String = "gen"
         const val REPORTS_DIR: String = "reports"
-        /** Knowledge graph tables. */
+        /** Knowledge graph tables, and IKM ontologies. */
         const val KG_DIR: String = "kg"
 
         /** Differential forms, in a generated-files directory of a syntax: in ADL2, e.g. for round-trip checks; in JSON, for quick materialisation. */

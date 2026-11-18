@@ -63,9 +63,17 @@ class ArchetypeGraphTest {
     fun ckmKnowledgeGraph() {
         TestRepositories.registerCkm()
         val repoPath = TestRepositories.ckmRepoPath.absolutePath
-        val summary = library(repoPath).exportKnowledgeGraph()
-        assertEquals(0, summary.failed)
         val libDir = ArchetypeLibraryInterface.libraryKgDir(repoPath)
+        // the knowledge graph replaces its own files in kg/, not others (e.g. the IKM ontologies)
+        libDir.mkdirs()
+        val other = File(libDir, "other-file.owl")
+        other.writeText("kept")
+        val summary = try {
+            library(repoPath).exportKnowledgeGraph().also { _ -> assertTrue(other.isFile, "$other removed") }
+        } finally {
+            other.delete()
+        }
+        assertEquals(0, summary.failed)
 
         val descriptions = readCsv(File(libDir, DESCRIPTION_FILE))
         assertEquals(listOf("node_id", "path", "data_type", "description"), descriptions.first())

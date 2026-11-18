@@ -41,6 +41,9 @@ import java.io.File
  *  - the OPT of each fully valid template, generated from it, with the archetypes it is made of;
  *    with its definition (a whole flattened tree, so large) only if [optDefinitions].
  *
+ * With the ontologies, a catalogue ([IkmCatalogue], `catalog-v001.xml`) for Protégé, mapping them
+ * and those they import to their files, assumed to be in one directory.
+ *
  * Each artefact has its descriptions and terminology (an OPT, those of its template), in the
  * [languages], or if none (the default), in its original language.
  *
@@ -65,6 +68,12 @@ class IkmLibraryExporter(
 
         /** Id of the module (`kg__module`) of all the individuals. FIXME: as that of the RM ontologies, pending a decision on modules. */
         const val MODULE_ID: String = "openehr-draft-example"
+
+        /**
+         * The languages in [text], a list separated by commas or spaces, e.g. `en, sv`; none (the
+         * original language of each artefact) if blank.
+         */
+        fun parseLanguages(text: String): List<String> = text.split(',', ' ', ';').map { it -> it.trim() }.filter { it -> it.isNotEmpty() }
 
         /** True if [file] is an IKM ontology file of the library with [libraryName]. */
         fun isOntologyFile(file: File, libraryName: String): Boolean =
@@ -102,8 +111,12 @@ class IkmLibraryExporter(
 
     val iris: ArchetypeIkmIris = ArchetypeIkmIris(libraryName, scheme)
 
-    /** Files written by the last [export]. */
+    /** Ontology files written by the last [export]. */
     val filesWritten: MutableList<File> = mutableListOf()
+
+    /** The catalogue written by the last [export], if any. */
+    var catalogueFile: File? = null
+        private set
 
     /** Number of artefacts of each kind written by the last [export]. */
     val artefactCounts: MutableMap<IkmArtefactKind, Int> = sortedMapOf()
@@ -121,18 +134,26 @@ class IkmLibraryExporter(
      */
     fun export(): ArchetypeReportSummary {
         filesWritten.clear()
+        catalogue.entries.clear()
         artefactCounts.clear()
         unresolvedRm.clear()
         unresolvedRefs.clear()
         outputDir.mkdirs()
         outputDir.listFiles().orEmpty().filter { it -> isOntologyFile(it, libraryName) }.forEach { it -> it.delete() }
+        File(outputDir, IkmCatalogue.FILE_NAME).delete()
+        catalogueFile = null
         val artefacts = view.selected.values.sortedBy { it -> it.id.physicalId }
-        return artefacts.groupBy { it -> it.refModel }.entries.fold(ArchetypeReportSummary()) { summary, (model, alas) -> summary + exportModel(model, alas) }
+        val summary = artefacts.groupBy { it -> it.refModel }.entries.fold(ArchetypeReportSummary()) { summary, (model, alas) -> summary + exportModel(model, alas) }
+        if (catalogue.entries.isNotEmpty())
+            catalogueFile = catalogue.write(outputDir)
+        return summary
     }
 
     // ---- Implementation ----
 
     private val valueFactory: ValueFactory = SimpleValueFactory.getInstance()
+
+    private val catalogue: IkmCatalogue = IkmCatalogue(scheme)
 
     /** The artefacts in the ontologies, with their kinds: the selected archetypes and templates, and the overlays of the templates. */
     private val exported: Map<ArchLibArchetype, IkmArtefactKind> by lazy {
@@ -193,6 +214,7 @@ class IkmLibraryExporter(
             writer.endRDF()
         }
         filesWritten.add(file)
+        catalogue.addOntology(iris.ontologyIri(rmIris), file.name, rmIris)
         unresolvedRefs.addAll(mapper.unresolvedRefs)
         if (unresolvedRm.isNotEmpty())
             Logger.debug { "IKM: RM types and attributes not found in ${model.modelId}: $unresolvedRm" }

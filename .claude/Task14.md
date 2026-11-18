@@ -117,6 +117,14 @@ I will initially test manually with the Protege tool.
 * Size, with all the languages: tpl library 4.0 MB; CKM 170 MB (was 76 MB), 42019 terms in 30 languages (English 35%), exported in 1.3 s. With the original language only (the default): tpl library 2.9 MB; CKM 112 MB (14547 English terms, a few archetypes in German or Portuguese).
 * Languages: by default, the terms and descriptions of each artefact are in its original language only (an ontology with all the languages has no use); `exportIkm(languages = listOf("en", "sv"))` exports those in the languages given, each with its variants (`en` also `en-gb`); labels are in the first of them an artefact has, else its original language. CKM with `en, sv`: 117 MB (14695 English, 2701 Swedish terms); tpl library with `en`: 2.9 MB.
 
+## Done: phase 5 (integration)
+
+* `kg/`: the knowledge graph export replaces only its own table files (`description.csv`, `relation.csv`), no longer the whole directory; the IKM export replaces only the library's `ikm-*-<library>.owl` files and the catalogue.
+* Catalogue (`IkmCatalogue`): `kg/catalog-v001.xml`, for Protégé, mapping the IRIs of the ontologies of the archetypes, of their RMs (and RM versions) and of `ikmopenehr`, `tirs` and `ikm` (as in the catalogue of the IKM openEHR package) to file names in the same directory: the ontologies are to be put with the others, e.g. in `…/tirs-ikm-owl/openehr-owl`, whose catalogue it can replace.
+* awb: after the knowledge graph, if `/kg/ikm` is true (default false: they are large), the IKM ontologies of each library, from the same form (`/kg/form`), in the languages of `/kg/ikm_languages` (a list; default the original language of each archetype), with the OPT definitions if `/kg/ikm_opt_definitions` (default false). (Config paths have two segments only.) Checked on the scratch libraries: ref (2 files, 168 archetypes), tpl (25 archetypes and templates), CKM ADL2 (1559 archetypes, 305 MB).
+* awbGui: Tools > Reports: "IKM ontology: Also generate it", with the languages (e.g. `en, sv`, blank for the original language) and "OPTs: With their definitions"; from the "Graph from" form; the result says where the catalogue is.
+* Docs: CLAUDE.md (IKM ontologies, awb config).
+
 ## Problems remaining in the inputs
 
 1. *(Solved in phase 1: the RM IRI scheme is in `bmmOntology`.)*
@@ -129,8 +137,8 @@ I will initially test manually with the Protege tool.
    * element: `…/id/ikmopenehr:<type>/<lib>/<physical id>/definition/<%-encoded path>`;
    * plus `/overlay/<overlay id>/…` and `/terminology/<lang>/<code>` for overlays and terms.
 7. **Output size.** The export is streamed (phase 2). The openEHR CKM's 646 archetypes give 80 MB of RDF/XML (about 2 KB per individual); OPT definitions (each a whole flattened tree) would add much more, so should be optional. Turtle would be smaller (not measured), if Protégé use allows.
-8. **The KG export deletes the whole `kg/` directory**, so the tables and the IKM file would delete each other. It needs per-file-type cleanup, as for `gen/`.
-9. **Opening in Protégé:** the archetype file imports the RM ontology (`…/ontology/ikm-<safe model id>`), which imports `ikmopenehr`, `tirs` and `ikm`. These are in different places (BMM publisher output, the openehr-owl directory), so a `catalog-v001.xml` next to the output is needed, mapping the ontology IRIs to files; the locations of the RM ontologies and of `ikmopenehr.owl` must come from the config.
+8. *(Solved in phase 5: the KG and IKM exports each replace only their own files in `kg/`.)*
+9. *(Solved in phase 5: `kg/catalog-v001.xml`, for a directory holding all the ontologies.)*
 10. **A SPLASH model error:** `Container.bmml:59` (`representation/org.splashform/builtin_types/structures`) declares `func match (test: (V) -> Boolean): List<T>` in `Container<V>`; `T` should be `V`. It is now reported, but the SPLASH RM ontologies are wrong there until fixed.
 
 ## Mapping, AOM to `ehr:`
@@ -171,7 +179,7 @@ Every individual gets `rdfs:label`, `ikm:thing.dp.kgdisplay`, `ikm:thing.dp.kgur
 2. **Archetypes:** *done* (see above): each archetype as a resource, with its definition tree of object and attribute constraints linked to the RM types and attributes; ontology header and imports; library module; streamed RDF/XML writer. Test on the tpl library: each RM IRI written exists in the generated RM ontology; the file parses back.
 3. **Templates:** *done* (see above): templates, overlays, archetype uses, slots, specialisation, OPTs (OPT definition optional).
 4. **Descriptions and terminology:** *done* (see above): descriptions, terminology, term bindings, value sets, lifecycle state.
-5. **Integration:** awb CLI (a kg option; config for base URIs, OPTs, and the locations of the RM ontologies and `ikmopenehr.owl`); awbGui reports window, next to the knowledge graph; the `kg/` cleanup change; the catalogue; docs; a run on CKM (size, time); check in Protégé.
+5. **Integration:** *done* (see above), but for a check in the GUI and in Protégé: awb CLI (a kg option; config for base URIs, OPTs, and the locations of the RM ontologies and `ikmopenehr.owl`); awbGui reports window, next to the knowledge graph; the `kg/` cleanup change; the catalogue; docs; a run on CKM (size, time); check in Protégé.
 
 ## Open decisions
 
