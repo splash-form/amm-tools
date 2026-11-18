@@ -77,6 +77,20 @@ I will initially test manually with the Protege tool.
 * RM ontology header: `owl:versionIRI` `…/ontology/ikm-<safe model id>/_history/<release>`, `owl:versionInfo` the release (was `0.5.0`), the English label without its leading space.
 * amm-tools `ammParser` depends on `org.splashform:bmmOntology`, and on Eclipse RDF4J 5.3.2 (`rdf4j-model`, `rdf4j-rio-api`, `rdf4j-rio-rdfxml`; `rdf4jVersion` in `gradle.properties`). RDF4J 6.x needs Java 25; the toolchain is Java 17.
 
+## Done: phase 2 (archetypes)
+
+* Package `org.splashform.archetypeIkm` (ammParser):
+  * `IkmVocab`: the `ikm:` and `ehr:` classes and properties used (RDF4J IRIs, from `IkmIriScheme`); `IkmElementKind` (object, attribute, slot, use);
+  * `ArchetypeIkmIris`: artefact IRIs `…/id/ikmopenehr:archetype/<library>/<physical id>`, element IRIs `…/id/ikmopenehr:<class>/<library>/<physical id>/definition/<path tag>`, the path made a tag as interface tags are (`InterfaceTags.fromDescription`, delimiter `_`): `/data[id2]/items[id3.1]/value` → `data_id2_items_id3_1_value`, the root `/` → `root` (several constraints with one tag, e.g. unnamed alternatives, get `_2`, `_3`…; none in the CKM), the ontology name `ikm-<safe model id>-<library>`; `<library>` is the library name in lower case, other characters than letters, digits, `.`, `_` as `-` (e.g. `ckm-mirror`);
+  * `RmLinks`: the RM type of a constraint (the class of its type name), and the RM attribute (under the class declaring it: the class or its nearest ancestor with the property), with the IRIs of `RmOntologyIris`;
+  * `ArchetypeIkmMapper`: an archetype → its `ehr:archetype` resource (identifier, version, ADL version, uid, build uid, serialisation format, source lifecycle state, library, source file, reference model, specializes, definition, elements) and an element for each constraint of its definition: `objectconstraint` (C_COMPLEX_OBJECT, proxies, primitive objects with their constraint as `expression`), `attributeconstraint`, `archetypeslot`, `archetypeuse` (their specific properties in phase 3); each with owner, parent, children, local id, source path, AOM type, RM type or attribute, occurrences, existence, cardinality. Labels: the term text of the node id in the original language (else the RM type; an attribute by its name);
+  * `IkmLibraryExporter`: one file per BMM model, `ikm-<safe model id>-<library>.owl`, plain RDF/XML (an `rdf:Description` per individual; the RDF4J pretty writer nests individuals), streamed one archetype at a time; the ontology imports `ikm-<safe model id>`; replaces only the library's IKM files in the output directory.
+* `ArchetypeLibraryInterface.exportIkm(form, outputDir)` (default: differential form, `kg/`); `ikmLibraryName` (the library name, else its key).
+* Archetypes are from the differential form (path-compressed attributes are resolved in the flat form for their RM types; the texts of terms are from the flat form). Templates, overlays and OPTs are not exported yet (phase 3).
+* Module: `IkmLibraryExporter.MODULE_ID`, as that of the RM ontologies (`openehr-draft-example`), pending the decision on modules.
+* Test `IkmExportTest` (the tpl library, 21 archetypes, 10791 statements): the file reads back; one archetype resource per selected archetype; the import of the RM ontology; every RM type and attribute linked to is one the IKM publisher writes; every element owned by an archetype, with parent and children in the same archetype; `problem-diagnosis` specialises `problem`.
+* Checked on the openEHR CKM (646 valid archetypes): exported in about 1 s after compiling, 80 MB, 36803 individuals (646 archetypes, 22434 object constraints, 12743 attribute constraints, 979 slots); every reference is to an individual of the file or of the published RM ontology.
+
 ## Problems remaining in the inputs
 
 1. *(Solved in phase 1: the RM IRI scheme is in `bmmOntology`.)*
@@ -88,7 +102,7 @@ I will initially test manually with the Protege tool.
    * archetype: `…/id/ikmopenehr:archetype/<lib>/<physical id>` (`template`, `operationaltemplate` alike);
    * element: `…/id/ikmopenehr:<type>/<lib>/<physical id>/definition/<%-encoded path>`;
    * plus `/overlay/<overlay id>/…` and `/terminology/<lang>/<code>` for overlays and terms.
-7. **Output size.** The CKM (1559 archetypes) gives several hundred thousand individuals, many more with OPT definitions (each a whole flattened tree). The export must be streamed (one archetype at a time), and OPT definitions optional.
+7. **Output size.** The export is streamed (phase 2). The openEHR CKM's 646 archetypes give 80 MB of RDF/XML (about 2 KB per individual); OPT definitions (each a whole flattened tree) would add much more, so should be optional. Turtle would be smaller (not measured), if Protégé use allows.
 8. **The KG export deletes the whole `kg/` directory**, so the tables and the IKM file would delete each other. It needs per-file-type cleanup, as for `gen/`.
 9. **Opening in Protégé:** the archetype file imports the RM ontology (`…/ontology/ikm-<safe model id>`), which imports `ikmopenehr`, `tirs` and `ikm`. These are in different places (BMM publisher output, the openehr-owl directory), so a `catalog-v001.xml` next to the output is needed, mapping the ontology IRIs to files; the locations of the RM ontologies and of `ikmopenehr.owl` must come from the config.
 10. **A SPLASH model error:** `Container.bmml:59` (`representation/org.splashform/builtin_types/structures`) declares `func match (test: (V) -> Boolean): List<T>` in `Container<V>`; `T` should be `V`. It is now reported, but the SPLASH RM ontologies are wrong there until fixed.
@@ -128,7 +142,7 @@ Every individual gets `rdfs:label`, `ikm:thing.dp.kgdisplay`, `ikm:thing.dp.kgur
 ## Phases
 
 1. **Prerequisites (bmm-tools):** *done* (see above), except the module of the RM ontologies (problem 3), deferred.
-2. **Archetypes:** each archetype as a resource, with its definition tree of object and attribute constraints linked to the RM types and attributes; ontology header and imports; library module; streamed RDF/XML writer. Test on the tpl library: each RM IRI written exists in the generated RM ontology; the file parses back.
+2. **Archetypes:** *done* (see above): each archetype as a resource, with its definition tree of object and attribute constraints linked to the RM types and attributes; ontology header and imports; library module; streamed RDF/XML writer. Test on the tpl library: each RM IRI written exists in the generated RM ontology; the file parses back.
 3. **Templates:** templates, overlays, archetype uses, slots, specialisation, OPTs (OPT definition optional).
 4. **Descriptions and terminology:** descriptions, terminology, term bindings, value sets, lifecycle state.
 5. **Integration:** awb CLI (a kg option; config for base URIs, OPTs, and the locations of the RM ontologies and `ikmopenehr.owl`); awbGui reports window, next to the knowledge graph; the `kg/` cleanup change; the catalogue; docs; a run on CKM (size, time); check in Protégé.

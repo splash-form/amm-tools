@@ -16,6 +16,7 @@ import org.splashform.archetypeCompiler.ArchetypeLibraryExporter
 import org.splashform.archetypeCompiler.ExportFileType
 import org.splashform.archetypeCompiler.ExportForm
 import org.splashform.archetypeCompiler.ExportSyntax
+import org.splashform.archetypeIkm.IkmLibraryExporter
 import org.splashform.archetypeGraph.KgExportProfile
 import org.splashform.archetypeGraph.KgLibraryView
 import org.splashform.archetypeGraph.KgSourceForm
@@ -252,6 +253,25 @@ class ArchetypeLibraryInterface(rootPath: String) {
             reporter.summary
         }
     }
+
+    /**
+     * Generate the IKM ontologies of this library (see `org.splashform.archetypeIkm`), after
+     * compiling it, from the [form] of each archetype, in [outputDir] (by default `kg/` under the
+     * library root): one per BMM model, `ikm-<safe model id>-<library>.owl`. Only the IKM
+     * ontology files of the library in [outputDir] are replaced.
+     */
+    fun exportIkm(form: KgSourceForm = KgSourceForm.DIFFERENTIAL, outputDir: File = libraryKgDir(rootPath)): ArchetypeReportSummary =
+        withCompiledLibrary { library ->
+            val view = KgLibraryView(library, form, PublisherKgUriScheme.forLibrary(definition))
+            val root = File(rootPath)
+            IkmLibraryExporter(view, ikmLibraryName, outputDir, sourceFile = { ala ->
+                legacySourceFile(File(ala.sourcePath), ala.id)?.relativeTo(root)?.path
+            }).export()
+        }
+
+    /** Name of this library in its IKM ontologies: its name, else its key. */
+    val ikmLibraryName: String
+        get() = definition.name.ifEmpty { key }
 
     // -------------------------------- Implementation --------------------------------
 
