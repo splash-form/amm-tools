@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.splashform.adl2Shredder.ShreddedArchetypeWriter
+import org.splashform.adlLanguage.CadlToken
 import org.splashform.amm2Materializer.ArchetypeMaterializer
 import org.splashform.aom2.persistence.AomForm
 import org.splashform.aom2.persistence.AomFormat
@@ -37,6 +38,7 @@ import org.splashform.workbenchUi.StyledSpan
 import org.splashform.workbenchUi.TableColumn
 import org.splashform.workbenchUi.TableView
 import org.splashform.workbenchUi.TabsState
+import org.splashform.workbenchUi.isDarkTheme
 
 /** The formats in which the flat form and OPT of an archetype are shown. */
 enum class SerialisationFormat(val title: String) {
@@ -55,7 +57,7 @@ fun SourceView(state: LibraryState, archetype: ArchLibArchetype) {
     }
     when (val source = text) {
         null -> CentredText("")
-        else -> ReadOnlyText(source, archetype)
+        else -> ReadOnlyText(source, SourceSyntax.ADL, archetype)
     }
 }
 
@@ -76,7 +78,7 @@ fun DefinitionSourceView(archetype: ArchLibArchetype) {
     }
     when (val source = text) {
         null -> CentredText("")
-        else -> ReadOnlyText(source, archetype)
+        else -> ReadOnlyText(source, SourceSyntax.CADL, archetype)
     }
 }
 
@@ -145,7 +147,7 @@ fun FlatView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState) 
             !archetype.isValid -> CentredText(notValidText(archetype, "flat form"))
             else -> {
                 val language = shownLanguage(state, archetype)
-                GeneratedText(state, archetype, format, language) {
+                GeneratedText(state, archetype, syntaxOf(format), format, language) {
                     when (format) {
                         SerialisationFormat.JSON.name -> prettyJson(archetype.serialiseDto(AomForm.FLAT, AomFormat.JSON))
                         else -> archetype.serialiseFlatAdl2(language)
@@ -167,7 +169,7 @@ fun OptView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState) {
         archetype.compilationState != CompilationState.VALIDATED -> CentredText(notValidText(archetype, "operational template"))
         else -> SubTabbedPane(tabs) { format ->
             val language = shownLanguage(state, archetype)
-            GeneratedText(state, archetype, format, language) {
+            GeneratedText(state, archetype, syntaxOf(format), format, language) {
                 when (format) {
                     SerialisationFormat.JSON.name -> prettyJson(archetype.serialiseDto(AomForm.OPT, AomFormat.JSON))
                     else -> archetype.serialiseOptAdl2(language)
@@ -177,6 +179,13 @@ fun OptView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState) {
     }
 }
 
+/** The syntax of the text of the sub-tab [format] (see [SerialisationFormat]). */
+private fun syntaxOf(format: String): SourceSyntax =
+    when (format) {
+        SerialisationFormat.ADL2.name -> SourceSyntax.ADL
+        else -> SourceSyntax.PLAIN
+    }
+
 private fun notValidText(archetype: ArchLibArchetype, what: String): String =
     when {
         archetype.compileAttempted -> "No $what: ${archetype.compilationState.displayName.lowercase()} (see Validity)"
@@ -184,12 +193,12 @@ private fun notValidText(archetype: ArchLibArchetype, what: String): String =
     }
 
 /**
- * The text made by [generate] (e.g. a serialisation of [archetype]), generated as by
+ * The text made by [generate] (e.g. a serialisation of [archetype]), in [syntax], generated as by
  * [generatedValue], afresh when [archetype], its compile state, or [keys] change; read only.
  */
 @Composable
-private fun GeneratedText(state: LibraryState, archetype: ArchLibArchetype, vararg keys: Any?, generate: () -> String) {
-    GeneratedContent(generatedValue(state, archetype, *keys, generate = generate)) { it -> ReadOnlyText(it, archetype, *keys) }
+private fun GeneratedText(state: LibraryState, archetype: ArchLibArchetype, syntax: SourceSyntax, vararg keys: Any?, generate: () -> String) {
+    GeneratedContent(generatedValue(state, archetype, *keys, generate = generate)) { it -> ReadOnlyText(it, syntax, archetype, *keys) }
 }
 
 /**
@@ -220,11 +229,24 @@ fun <T> GeneratedContent(result: Result<T>?, content: @Composable (T) -> Unit) {
     }
 }
 
-/** [text] in a read-only editor, kept (e.g. its scroll position) while [keys] do not change. */
+/**
+ * [text] in a read-only editor, kept (e.g. its scroll position) while [keys] do not change,
+ * coloured as [syntax] once its tokens are found (off the UI thread, since an OPT may be large).
+ */
 @Composable
-private fun ReadOnlyText(text: String, vararg keys: Any?) {
+private fun ReadOnlyText(text: String, syntax: SourceSyntax, vararg keys: Any?) {
     val editorState = remember(text, *keys) { CodeEditorState(text) }
-    CodeEditor(editorState, PlainText, Modifier.fillMaxSize(), readOnly = true)
+    val tokens by produceState<List<CadlToken>>(emptyList(), text, syntax) {
+        value = withContext(Dispatchers.Default) { syntax.tokens(text) }
+    }
+    val dark = isDarkTheme()
+    val language = remember(tokens, dark) {
+        when {
+            tokens.isEmpty() -> PlainText
+            else -> TokenColouredText(tokens, cadlStyles(dark))
+        }
+    }
+    CodeEditor(editorState, language, Modifier.fillMaxSize(), readOnly = true)
 }
 
 /** [bytes] of JSON, indented. */
