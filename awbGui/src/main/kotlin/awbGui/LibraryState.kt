@@ -23,8 +23,8 @@ import org.splashform.workbenchUi.consoleLogger
 
 /** The trees of a library that can be shown: of the archetypes by RM class, or by file. */
 enum class LibraryTreeMode(val title: String) {
-    SEMANTIC("Archetypes by RM class"),
-    FILES("Archetypes by file")
+    SEMANTIC("By RM class"),
+    FILES("By file")
 }
 
 /** The progress of a compile of a library: [done] archetypes attempted of [total]. */
@@ -45,7 +45,10 @@ class LibraryState(app: AwbApp) {
     /** Where the messages of the library go: the [console] only. */
     private val libraryLogger: Logger = consoleLogger(console)
 
-    var isConsoleExpanded: Boolean by mutableStateOf(false)
+    var isConsoleExpanded: Boolean by mutableStateOf(true)
+
+    /** True if the console is pinned under the panes, false if it lies over them when expanded. */
+    var isConsolePinned: Boolean by mutableStateOf(true)
 
     /** Name of the library shown (of the config); null if none. */
     var libraryName: String? by mutableStateOf(null)
@@ -72,8 +75,12 @@ class LibraryState(app: AwbApp) {
     var treeMode: LibraryTreeMode by mutableStateOf(LibraryTreeMode.SEMANTIC)
         private set
 
-    /** The state of the tree of each [LibraryTreeMode] shown so far, kept when switching. */
-    private val treeStates: MutableMap<LibraryTreeMode, TreeState> = mutableMapOf()
+    /** The kind of the artefacts of the tree shown (its tab). */
+    var treeKind: LibraryArtefactKind by mutableStateOf(LibraryArtefactKind.ARCHETYPES)
+        private set
+
+    /** The state of the tree of each [LibraryTreeMode] and [LibraryArtefactKind] shown so far, kept when switching. */
+    private val treeStates: MutableMap<Pair<LibraryTreeMode, LibraryArtefactKind>, TreeState> = mutableMapOf()
 
     var treeState: TreeState? by mutableStateOf(null)
         private set
@@ -271,12 +278,13 @@ class LibraryState(app: AwbApp) {
 
     // ---- Tree ----
 
-    /** Show the tree of the library in [mode], keeping the node selected if it is in it. */
-    fun showTree(mode: LibraryTreeMode) {
+    /** Show the tree of the artefacts of [kind] of the library in [mode], keeping the node selected if it is in it. */
+    fun showTree(mode: LibraryTreeMode, kind: LibraryArtefactKind = treeKind) {
         val library = library ?: return
         treeMode = mode
-        val source = LibraryTreeSource(library, mode)
-        val state = treeStates.getOrPut(mode) {
+        treeKind = kind
+        val source = LibraryTreeSource(library, mode, kind)
+        val state = treeStates.getOrPut(Pair(mode, kind)) {
             TreeState(source).also { it ->
                 when (mode) {
                     LibraryTreeMode.SEMANTIC -> expandClassHierarchy(it, source)
@@ -320,10 +328,11 @@ class LibraryState(app: AwbApp) {
     }
 
     /**
-     * Select [archetype] in the tree shown, expanding the nodes above it, and scroll to it;
-     * false if it is not in it.
+     * Select [archetype] in the tree shown, of its kind (switching to it if need be), expanding the
+     * nodes above it, and scroll to it; false if it is not in it.
      */
     fun showArchetype(archetype: ArchLibArchetype): Boolean {
+        LibraryArtefactKind.of(archetype).takeIf { it -> it != treeKind }?.let { it -> showTree(treeMode, it) }
         val id = LibraryTreeSource.archetypeId(archetype)
         val path = treeState?.findPath { it -> it.id == id } ?: return false
         reveal(path)

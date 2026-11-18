@@ -60,7 +60,8 @@ import org.splashform.bmmCompiler.BmmEnv
 import org.jetbrains.skia.Image as SkiaImage
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.LoggerConfig
-import org.splashform.workbenchUi.ConsolePane
+import org.splashform.workbenchUi.ConsoleFrame
+import org.splashform.workbenchUi.MiniTabs
 import org.splashform.workbenchUi.HorizontalSplitPane
 import org.splashform.workbenchUi.IconImage
 import org.splashform.workbenchUi.PlacedWindowEffects
@@ -163,11 +164,16 @@ private fun FrameWindowScope.AwbMenuBar(app: AwbApp, awbWindow: AwbWindow) {
             Item("Knowledge graph...", enabled = state.library != null) { state.knowledgeGraphTool.open() }
         }
         Menu("View", mnemonic = 'V') {
+            LibraryArtefactKind.entries.forEach { kind ->
+                RadioButtonItem(kind.title, selected = state.treeKind == kind, enabled = state.library != null) { state.showTree(state.treeMode, kind) }
+            }
+            Separator()
             LibraryTreeMode.entries.forEach { mode ->
                 RadioButtonItem(mode.title, selected = state.treeMode == mode, enabled = state.library != null) { state.showTree(mode) }
             }
             Separator()
             CheckboxItem("Console", checked = state.isConsoleExpanded) { it -> state.isConsoleExpanded = it }
+            CheckboxItem("Pin console", checked = state.isConsolePinned) { it -> state.isConsolePinned = it }
         }
     }
 }
@@ -204,21 +210,29 @@ private fun FrameWindowScope.ReloadConfigOnFocus(app: AwbApp) {
 private fun WindowContent(app: AwbApp, state: LibraryState) {
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            HorizontalSplitPane(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                initialFirstWidth = TREE_WIDTH.dp,
-                first = { LibraryPanel(app, state) },
-                second = {
-                    Column(Modifier.fillMaxSize()) {
-                        ArchetypesToolBar(state) {
-                            state.treeSearch?.let { it -> TreeSearch(state, it, Modifier.width(SEARCH_WIDTH.dp)) }
+            ConsoleFrame(
+                state.console,
+                state.isConsoleExpanded,
+                onToggle = { state.isConsoleExpanded = !state.isConsoleExpanded },
+                pinned = state.isConsolePinned,
+                onPinToggle = { state.isConsolePinned = !state.isConsolePinned },
+                modifier = Modifier.weight(1f)
+            ) {
+                HorizontalSplitPane(
+                    modifier = Modifier.fillMaxSize(),
+                    initialFirstWidth = TREE_WIDTH.dp,
+                    first = { LibraryPanel(app, state) },
+                    second = {
+                        Column(Modifier.fillMaxSize()) {
+                            ArchetypesToolBar(state) {
+                                state.treeSearch?.let { it -> TreeSearch(state, it, Modifier.width(SEARCH_WIDTH.dp)) }
+                            }
+                            HorizontalDivider()
+                            ArchetypeTabsPane(state, Modifier.fillMaxSize())
                         }
-                        HorizontalDivider()
-                        ArchetypeTabsPane(state, Modifier.fillMaxSize())
                     }
-                }
-            )
-            ConsolePane(state.console, state.isConsoleExpanded, onToggle = { state.isConsoleExpanded = !state.isConsoleExpanded })
+                )
+            }
             HorizontalDivider()
             StatusBar(state)
         }
@@ -248,7 +262,8 @@ private fun LibraryPanel(app: AwbApp, state: LibraryState) {
                         state.compileRevision
                         libraryTreeIcon(it)
                     },
-                    toolBarEnd = { TreeModeToggle(state) }
+                    toolBarEnd = { TreeModeToggle(state) },
+                    header = { TreeKindTabs(state) }
                 )
                 state.compileProgress?.let { it -> CompileProgressBar(it) }
             }
@@ -342,6 +357,18 @@ private fun LibrarySelector(app: AwbApp, state: LibraryState) {
             }
         }
     }
+}
+
+/** The tabs choosing the kind of the artefacts of the tree of the library of [state], each with their number. */
+@Composable
+private fun TreeKindTabs(state: LibraryState) {
+    val library = state.library ?: return
+    val kinds = LibraryArtefactKind.entries
+    MiniTabs(
+        titles = kinds.map { it -> "${it.title}(${it.count(library)})" },
+        selectedIndex = kinds.indexOf(state.treeKind),
+        onSelect = { it -> state.showTree(state.treeMode, kinds[it]) }
+    )
 }
 
 /** The button switching between the trees of the library of [state], showing the icon of the one shown. */

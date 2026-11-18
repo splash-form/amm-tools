@@ -49,6 +49,9 @@ models, used by `ammParser` for those of archetype libraries.)
 * `awbGui`: the archetype workbench, a desktop GUI (Compose Multiplatform) browsing archetype
   libraries, one per window:
   `./gradlew :awbGui:run --args="[--cfg <awb.cfg.json>] [--bmm-cfg <bmmwb.cfg.json>] [<library>]"`.
+  Its library tree has a tab each for the archetypes and the templates (with their overlays under
+  them), by RM class or by file (`LibraryTreeSource`, `LibraryArtefactKind`); its console is pinned
+  under the panes by default, or can lie over them.
   Its Tools menu has a dialog each (Task015) to export a library (`gen/`), write its reports
   (`reports/`), and its knowledge graph and IKM ontologies (`kg/`), each a grid of the outputs
   to tick (`ExportOutput`, `ReportOutput`); the settings, the same for all libraries, are kept in

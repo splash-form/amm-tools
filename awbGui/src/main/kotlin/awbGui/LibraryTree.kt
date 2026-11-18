@@ -18,6 +18,7 @@ import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.bmmModel.metaModel.metaClass.BmmClass
+import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.bmmUi.BmmIcons
 import org.splashform.bmmUi.RmIconSource
@@ -27,17 +28,46 @@ import org.splashform.workbenchUi.TreeItem
 import org.splashform.workbenchUi.TreeSource
 
 /**
- * The tree of the archetypes of [library] in [mode]: by RM class ([ArchetypeLibrary.semanticTree],
- * with each specialised archetype under its parent), or by file (the tree of the directories of
- * its source, [org.splashform.archetypeLibrary.ArchetypeLibrarySource.itemTree]). Only the nodes
- * with archetypes under them are shown. An archetype has the same id in both trees, so that it can
- * be found again when switching between them.
+ * The kinds of the artefacts of a library, each shown in a tree of its own: the archetypes, and
+ * the templates (with their overlays). The [countedTypes] are those counted in the tree, of
+ * [AmmDefinitions.ARTEFACT_TYPES], the [shownTypes] those shown in it.
  */
-class LibraryTreeSource(library: ArchetypeLibrary, mode: LibraryTreeMode) : TreeSource {
+enum class LibraryArtefactKind(val title: String, val countedTypes: List<String>, val shownTypes: List<String>) {
+    ARCHETYPES("Archetypes", listOf(AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE), listOf(AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE)),
+    TEMPLATES(
+        "Templates",
+        listOf(AmmDefinitions.ARTEFACT_TYPE_TEMPLATE),
+        listOf(AmmDefinitions.ARTEFACT_TYPE_TEMPLATE, AmmDefinitions.ARTEFACT_TYPE_TEMPLATE_OVERLAY)
+    );
+
+    /** True if [archetype] is of this kind. */
+    fun includes(archetype: ArchLibArchetype): Boolean = archetype.artefactType in shownTypes
+
+    /** The number of the artefacts of this kind in [library]. */
+    fun count(library: ArchetypeLibrary): Int = library.semanticTree.subtreeArtefactCount(countedTypes)
+
+    companion object {
+        /** The kind of [archetype]. */
+        fun of(archetype: ArchLibArchetype): LibraryArtefactKind = entries.firstOrNull { it -> it.includes(archetype) } ?: ARCHETYPES
+    }
+}
+
+/**
+ * The tree of the artefacts of [kind] of [library] in [mode]: by RM class ([ArchetypeLibrary.semanticTree]),
+ * or by file (the tree of the directories of its source,
+ * [org.splashform.archetypeLibrary.ArchetypeLibrarySource.itemTree]). By RM class, each specialised
+ * archetype is under its parent; each template is under its RM class, or the template it specialises,
+ * with its overlays under it (rather than under the archetypes they and it specialise). Only the nodes
+ * with artefacts of [kind] under them are shown. An artefact has the same id in all the trees, so that it
+ * can be found again when switching between them.
+ */
+class LibraryTreeSource(library: ArchetypeLibrary, mode: LibraryTreeMode, kind: LibraryArtefactKind) : TreeSource {
 
     val library: ArchetypeLibrary = library
 
     val mode: LibraryTreeMode = mode
+
+    val kind: LibraryArtefactKind = kind
 
     private val root: ArchLibItem
         get() = when (mode) {
@@ -45,30 +75,68 @@ class LibraryTreeSource(library: ArchetypeLibrary, mode: LibraryTreeMode) : Tree
             LibraryTreeMode.FILES -> library.libraryAccess.source.itemTree
         }
 
+    private val isSemantic: Boolean
+        get() = mode == LibraryTreeMode.SEMANTIC
+
     override fun roots(): List<TreeItem> = items(root, mode.name)
 
     override fun children(item: TreeItem): List<TreeItem> =
         when (val payload = item.payload) {
-            // the specialisations of an archetype are under it in the semantic tree only
-            is ArchLibArchetype -> if (mode == LibraryTreeMode.SEMANTIC) items(payload, item.id) else emptyList()
             is ArchLibItem -> items(payload, item.id)
             else -> emptyList()
         }
 
-    /** The nodes of the children of [parent] (whose node has [parentId]) with archetypes. */
+    /** The nodes of the children of [parent] (whose node has [parentId]) shown. */
     private fun items(parent: ArchLibItem, parentId: String): List<TreeItem> =
-        parent.children
-            .filter { it -> it is ArchLibArchetype || it.subtreeArtefactTotal > 0 }
-            .map { it -> treeItem(it, parentId) }
+        shownChildren(parent).map { it -> treeItem(it, parentId) }
+
+    /** The children of [parent] shown in this tree (see [LibraryTreeSource]). */
+    private fun shownChildren(parent: ArchLibItem): List<ArchLibItem> =
+        when {
+            // the specialisations of an artefact are under it in the tree by RM class only
+            parent is ArchLibArchetype && !isSemantic -> emptyList()
+            parent is ArchLibTemplate && isSemantic -> templatesUnder(parent) + parent.overlays
+            isSemantic && kind == LibraryArtefactKind.TEMPLATES -> parent.children.flatMap { it ->
+                when (it) {
+                    is ArchLibTemplate -> listOf(it)
+                    is ArchLibArchetype -> templatesUnder(it)
+                    else -> listOfNotNull(it.takeIf { _ -> hasShownArtefacts(it) })
+                }
+            }
+            else -> parent.children.filter { it ->
+                when (it) {
+                    is ArchLibArchetype -> kind.includes(it)
+                    else -> hasShownArtefacts(it)
+                }
+            }
+        }
+
+    /** The templates under [item] in [ArchetypeLibrary.semanticTree], not under another template. */
+    private fun templatesUnder(item: ArchLibItem): List<ArchLibTemplate> =
+        item.children.flatMap { it ->
+            when (it) {
+                is ArchLibTemplate -> listOf(it)
+                is ArchLibTemplateOverlay -> emptyList()
+                is ArchLibArchetype -> templatesUnder(it)
+                else -> emptyList()
+            }
+        }
+
+    /**
+     * True if [item] has artefacts shown under it; by RM class, those counted, since the overlays
+     * are not under their template in [ArchetypeLibrary.semanticTree].
+     */
+    private fun hasShownArtefacts(item: ArchLibItem): Boolean =
+        item.subtreeArtefactCount(if (isSemantic) kind.countedTypes else kind.shownTypes) > 0
 
     private fun treeItem(item: ArchLibItem, parentId: String): TreeItem =
         when (item) {
-            is ArchLibArchetype -> TreeItem(archetypeId(item), item.name, item.artefactType, mode == LibraryTreeMode.SEMANTIC && item.hasChildren, item)
-            else -> TreeItem("$parentId/${item.qualifiedName}", "${item.name} (${item.subtreeArtefactTotal})", item.groupName, true, item)
+            is ArchLibArchetype -> TreeItem(archetypeId(item), item.name, item.artefactType, shownChildren(item).isNotEmpty(), item)
+            else -> TreeItem("$parentId/${item.qualifiedName}", "${item.name} (${item.subtreeArtefactCount(kind.countedTypes)})", item.groupName, true, item)
         }
 
     companion object {
-        /** The id of the node of [archetype], in either tree. */
+        /** The id of the node of [archetype], in any tree. */
         fun archetypeId(archetype: ArchLibArchetype): String = "archetype:${archetype.qualifiedName}"
     }
 }
