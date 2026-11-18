@@ -104,6 +104,19 @@ I will initially test manually with the Protege tool.
 * Checked: tpl library: 21 archetypes, 4 templates, 15 overlays, 4 OPTs, no unresolved references; 1.9 MB, 3.8 MB with OPT definitions. CKM (646 archetypes): 76 MB. Reference library: two files, one per BMM model (`org.openehr_healthcare`, `org.openehr_test`).
 * Constraints on RM functions (not properties: `DV_QUANTITY.property`, `DV_PROPORTION.is_integral`, `POINT_EVENT.offset`) have no `rmattribute` link: the RM ontologies have attributes for properties only.
 
+## Done: phase 4 (descriptions, terminology, lifecycle state)
+
+* Descriptions (`ehr:modeldescription`), one per language of the description of an archetype or template: `…:modeldescription/<library>/<physical id>/description/<language>`; language, name and description (the concept term in that language), purpose, use, misuse, keywords; linked by `openehrobject.op.descriptions`. Overlays and OPTs have none.
+* Terminology (`ehr:terminology`), that of the form exported (differential), `…:terminology/<library>/<physical id>/terminology/main`, linked by `modelartifact.op.terminologies`, with:
+  * terms (`ehr:termdefinition`), one per language and code, `…/terminology/main/<language>/<code>`: code, language, text, description;
+  * bindings (`ehr:terminologybinding`), `…/terminology/main/<key>/<terminology id>` (a path key by its tag): terminology id, code (the last segment of the target URI), target value (the URI), `localterm` the terms of the key code (all languages); `targetconcept` not set (no concept individuals);
+  * value sets (`ehr:valueset`), `…/terminology/main/<ac code>`: code, `members` the terms of the member codes.
+  Each is an element of the artefact (owner, and in its `elements`); terms, bindings and value sets have the terminology as parent. OPTs have none (their template's and archetypes' are in the ontology).
+* Lifecycle state: `modelartifact.op.lifecyclestate` the catalogue state (`lifecyclestate.<name>`, as in the IKM example) matching the source state: `in_development` → `draft`, `release_candidate` → `inreview`, `published`, `deprecated`/`rejected` → `deprecated`; none for `unmanaged` (nearly all the archetypes of the libraries) or others; the source state stays in `sourcelifecyclestate`.
+* Test `IkmExportTest` (5 tests): also descriptions, terms, a binding with its local terms, a value set with its members, lifecycle state names.
+* Size, with all the languages: tpl library 4.0 MB; CKM 170 MB (was 76 MB), 42019 terms in 30 languages (English 35%), exported in 1.3 s. With the original language only (the default): tpl library 2.9 MB; CKM 112 MB (14547 English terms, a few archetypes in German or Portuguese).
+* Languages: by default, the terms and descriptions of each artefact are in its original language only (an ontology with all the languages has no use); `exportIkm(languages = listOf("en", "sv"))` exports those in the languages given, each with its variants (`en` also `en-gb`); labels are in the first of them an artefact has, else its original language. CKM with `en, sv`: 117 MB (14695 English, 2701 Swedish terms); tpl library with `en`: 2.9 MB.
+
 ## Problems remaining in the inputs
 
 1. *(Solved in phase 1: the RM IRI scheme is in `bmmOntology`.)*
@@ -157,7 +170,7 @@ Every individual gets `rdfs:label`, `ikm:thing.dp.kgdisplay`, `ikm:thing.dp.kgur
 1. **Prerequisites (bmm-tools):** *done* (see above), except the module of the RM ontologies (problem 3), deferred.
 2. **Archetypes:** *done* (see above): each archetype as a resource, with its definition tree of object and attribute constraints linked to the RM types and attributes; ontology header and imports; library module; streamed RDF/XML writer. Test on the tpl library: each RM IRI written exists in the generated RM ontology; the file parses back.
 3. **Templates:** *done* (see above): templates, overlays, archetype uses, slots, specialisation, OPTs (OPT definition optional).
-4. **Descriptions and terminology:** descriptions, terminology, term bindings, value sets, lifecycle state.
+4. **Descriptions and terminology:** *done* (see above): descriptions, terminology, term bindings, value sets, lifecycle state.
 5. **Integration:** awb CLI (a kg option; config for base URIs, OPTs, and the locations of the RM ontologies and `ikmopenehr.owl`); awbGui reports window, next to the knowledge graph; the `kg/` cleanup change; the catalogue; docs; a run on CKM (size, time); check in Protégé.
 
 ## Open decisions

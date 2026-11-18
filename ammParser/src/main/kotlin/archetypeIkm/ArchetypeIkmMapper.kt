@@ -32,7 +32,9 @@ import java.util.IdentityHashMap
  * form (for the texts of its terms, the RM types of path-compressed attributes, and its metadata,
  * if [hasMetadata]); [links] are links of the artefact to others (property, IRI), e.g. to the
  * archetype it specialises; [sourceFile] is its source file, if known. If not [withDefinition],
- * the elements of its definition are left out (e.g. those of an OPT, a whole flattened tree).
+ * the elements of its definition are left out (e.g. those of an OPT, a whole flattened tree); if
+ * not [withDescriptions], its descriptions (by language); if not [withTerminology], its
+ * terminology (terms, bindings, value sets).
  */
 data class IkmArtefact(
     val kind: IkmArtefactKind,
@@ -42,7 +44,9 @@ data class IkmArtefact(
     val links: List<Pair<IRI, String>> = emptyList(),
     val sourceFile: String? = null,
     val hasMetadata: Boolean = true,
-    val withDefinition: Boolean = true
+    val withDefinition: Boolean = true,
+    val withDescriptions: Boolean = hasMetadata,
+    val withTerminology: Boolean = true
 )
 
 /**
@@ -64,7 +68,13 @@ data class ArchetypeIkmResult(val statements: List<Statement>, val elements: Int
  * each owned by the artefact, with its parent and children, and linked to the RM type or
  * attribute it constrains (see [RmLinks]). Primitive object constraints are object constraints
  * with their constraint as `expression`; an archetype use is linked to the archetype, template
- * or overlay it uses (by [resolveRef]), and a slot has its includes and excludes.
+ * or overlay it uses (by [resolveRef]), and a slot has its includes and excludes. Its other
+ * elements are its descriptions (`ehr:modeldescription`, one per language), and its terminology
+ * (`ehr:terminology`) with its terms (`ehr:termdefinition`, one per language and code), bindings
+ * (`ehr:terminologybinding`) and value sets (`ehr:valueset`). Its lifecycle state is that of the
+ * catalogue matching its own ([lifecycleStateName]), if any. Only the terms and descriptions in
+ * [languages] are written (see [isLanguageIncluded]), or if none, in the original language of the
+ * artefact.
  *
  * The individuals of an artefact are made in order, each with all its statements, so that a
  * writer can stream them; the IRIs are those of [iris]; each individual is in the module [moduleIri].
@@ -74,12 +84,38 @@ class ArchetypeIkmMapper(
     iris: ArchetypeIkmIris,
     rmLinks: RmLinks,
     moduleIri: String,
-    resolveRef: (String) -> IkmRefTarget? = { _ -> null }
+    resolveRef: (String) -> IkmRefTarget? = { _ -> null },
+    languages: List<String> = emptyList()
 ) {
 
     companion object {
         /** Serialisation format of the archetypes of a library. */
         const val SERIALISATION_FORMAT: String = "ADL2"
+
+        /**
+         * Name of the catalogue lifecycle state (`lifecyclestate.<name>`) of the resource lifecycle
+         * state [state] of an artefact, if one matches: `in_development` → `draft`,
+         * `release_candidate` → `inreview`, `published`, `deprecated` and `rejected` →
+         * `deprecated`; none for `unmanaged` or another state.
+         */
+        fun lifecycleStateName(state: String): String? =
+            when (state.lowercase()) {
+                "in_development", "draft" -> "draft"
+                "release_candidate", "in_review" -> "inreview"
+                "published" -> "published"
+                "deprecated", "rejected", "obsolete", "superseded" -> "deprecated"
+                else -> null
+            }
+
+        /** [key], the key of a binding (a code, or a path), as an IRI segment: a path by its tag (see [ArchetypeIkmIris.pathTag]). */
+        fun bindingKeySegment(key: String): String = if (key.startsWith(ArchetypeIkmIris.ROOT_PATH)) ArchetypeIkmIris.pathTag(key) else key
+
+        /** The code in the URI [target] of a binding: its last segment, e.g. `123456` for `http://snomed.info/id/123456`. */
+        fun targetCode(target: String): String = target.trimEnd('/').substringAfterLast('/')
+
+        /** True if [language] is one of [languages], or a variant of one, e.g. `en-gb` of `en` (case-insensitive). */
+        fun isLanguageIncluded(language: String, languages: List<String>): Boolean =
+            languages.any { it -> language.equals(it, true) || language.lowercase().startsWith(it.lowercase() + "-") }
 
         /** Name of the AOM class of [constraint], e.g. `C_COMPLEX_OBJECT`, `ARCHETYPE_SLOT`, `C_DATE_TIME`. */
         fun aomTypeName(constraint: ArchetypeConstraint): String =
@@ -99,6 +135,9 @@ class ArchetypeIkmMapper(
 
     val resolveRef: (String) -> IkmRefTarget? = resolveRef
 
+    /** Languages of the terms and descriptions written (and their variants); if none, the original language of each artefact. */
+    val languages: List<String> = languages
+
     /** Archetype references of `use_archetype` nodes not found by the mappings so far. */
     val unresolvedRefs: MutableSet<String> = sortedSetOf()
 
@@ -107,7 +146,9 @@ class ArchetypeIkmMapper(
         val mapping = Mapping(artefact)
         mapping.writeArtefact()
         mapping.nodes.forEach { it -> mapping.writeNode(it) }
-        return ArchetypeIkmResult(mapping.statements, mapping.nodes.size, mapping.unresolvedRm)
+        mapping.writeDescriptions()
+        mapping.writeTerminology()
+        return ArchetypeIkmResult(mapping.statements, mapping.elementIris.size, mapping.unresolvedRm)
     }
 
     // ---- Implementation ----
@@ -132,8 +173,13 @@ class ArchetypeIkmMapper(
 
         val unresolvedRm: MutableList<String> = mutableListOf()
 
-        /** Language of the labels: the original language of the archetype. */
-        val language: String = flat.originalLanguage
+        /** Languages of the terms and descriptions: [languages], else the original language of the artefact. */
+        val artefactLanguages: List<String> = languages.ifEmpty { listOf(flat.originalLanguage) }
+
+        /** Language of the labels: the first of [artefactLanguages] the artefact has, else its original language. */
+        val language: String = artefactLanguages.firstNotNullOfOrNull { wanted ->
+            flat.languagesAvailable.sorted().firstOrNull { it -> isLanguageIncluded(it, listOf(wanted)) }
+        } ?: flat.originalLanguage
 
         val artefactIri: IRI = valueFactory.createIRI(iris.artefactIri(artefact.kind, physicalId))
 
@@ -173,6 +219,53 @@ class ArchetypeIkmMapper(
             nodes = result
         }
 
+        /** Languages of the descriptions, with the IRI of each. */
+        val descriptions: List<Pair<String, IRI>> =
+            when {
+                artefact.withDescriptions -> flat.description.details.keys.filter { it -> isLanguageIncluded(it, artefactLanguages) }.sorted()
+                    .map { it -> it to valueFactory.createIRI(iris.descriptionIri(physicalId, it)) }
+                else -> emptyList()
+            }
+
+        /** The terminology mapped: that of the form mapped. */
+        val terminology: ArchetypeTerminology = archetype.terminology
+
+        val terminologyIri: IRI? = if (artefact.withTerminology) valueFactory.createIRI(iris.terminologyIri(IkmElementKind.TERMINOLOGY, physicalId)) else null
+
+        /** The terms of the terminology, by language and code, with their IRIs. */
+        val terms: Map<Pair<String, String>, IRI> =
+            when (terminologyIri) {
+                null -> emptyMap()
+                else -> terminology.termDefinitions.keys.filter { it -> isLanguageIncluded(it, artefactLanguages) }.sorted().flatMap { lang ->
+                    terminology.termDefinitions.getValue(lang).keys.sorted().map { code ->
+                        (lang to code) to valueFactory.createIRI(iris.terminologyIri(IkmElementKind.TERM, physicalId, lang, code))
+                    }
+                }.toMap()
+            }
+
+        /** The bindings of the terminology, by terminology id and key, with their IRIs. */
+        val bindings: Map<Pair<String, String>, IRI> =
+            when (terminologyIri) {
+                null -> emptyMap()
+                else -> terminology.termBindings.keys.sorted().flatMap { terminologyId ->
+                    terminology.termBindings.getValue(terminologyId).keys.sorted().map { key ->
+                        (terminologyId to key) to valueFactory.createIRI(iris.terminologyIri(IkmElementKind.BINDING, physicalId, bindingKeySegment(key), terminologyId))
+                    }
+                }.toMap()
+            }
+
+        /** The value sets of the terminology, by code, with their IRIs. */
+        val valueSets: Map<String, IRI> =
+            when (terminologyIri) {
+                null -> emptyMap()
+                else -> terminology.valueSets.keys.sorted().associateWith { it -> valueFactory.createIRI(iris.terminologyIri(IkmElementKind.VALUE_SET, physicalId, it)) }
+            }
+
+        /** IRIs of all the elements of the artefact, in the order they are written. */
+        val elementIris: List<IRI>
+            get() = nodes.map { it -> it.iri } + descriptions.map { it -> it.second } + listOfNotNull(terminologyIri) +
+                terms.values + bindings.values + valueSets.values
+
         // ---- Artefact ----
 
         fun writeArtefact() {
@@ -187,13 +280,88 @@ class ArchetypeIkmMapper(
                 text(s, vocab.serializationFormat, SERIALISATION_FORMAT)
                 text(s, vocab.sourceLifecycleState, flat.description.lifecycleState)
             }
+            flat.description.lifecycleState.let { it -> lifecycleStateName(it) }?.let { it -> add(s, vocab.lifecycleState, vocab.lifecycleStateClass(it)) }
             text(s, vocab.library, iris.library)
             text(s, vocab.sourceFile, artefact.sourceFile)
             link(s, vocab.referenceModel, rmLinks.rmIris.referenceModelIri)
             artefact.links.forEach { (p, o) -> link(s, p, o) }
             nodes.firstOrNull()?.let { it -> add(s, vocab.definition, it.iri) }
-            nodes.forEach { it -> add(s, vocab.elements, it.iri) }
+            descriptions.forEach { it -> add(s, vocab.descriptions, it.second) }
+            terminologyIri?.let { it -> add(s, vocab.terminologies, it) }
+            elementIris.forEach { it -> add(s, vocab.elements, it) }
         }
+
+        // ---- Descriptions ----
+
+        fun writeDescriptions() {
+            descriptions.forEach { (lang, s) ->
+                val item = flat.description.details.getValue(lang)
+                val concept = conceptTerm(lang)
+                individual(s, vocab.elementClass(IkmElementKind.DESCRIPTION), concept?.text ?: "${IkmElementKind.DESCRIPTION.className} ($lang)", lang)
+                add(s, vocab.owner, artefactIri)
+                text(s, vocab.descriptionLanguage, lang)
+                text(s, vocab.descriptionName, concept?.text)
+                text(s, vocab.descriptionText, concept?.description)
+                text(s, vocab.purpose, item.purpose)
+                text(s, vocab.use, item.use)
+                text(s, vocab.misuse, item.misuse)
+                item.keywords.forEach { it -> text(s, vocab.keywords, it) }
+            }
+        }
+
+        /** The term of the concept (root node) of the artefact in [lang], if defined. */
+        private fun conceptTerm(lang: String) =
+            archetype.definition.nodeId.let { code -> flat.terminology.takeIf { it -> it.hasTermDefinition(lang, code) }?.termDefinition(lang, code) }
+
+        // ---- Terminology ----
+
+        fun writeTerminology() {
+            val s = terminologyIri ?: return
+            individual(s, vocab.elementClass(IkmElementKind.TERMINOLOGY), "${IkmElementKind.TERMINOLOGY.className} ($physicalId)")
+            add(s, vocab.owner, artefactIri)
+            terms.values.forEach { it -> add(s, vocab.terms, it) }
+            bindings.values.forEach { it -> add(s, vocab.bindings, it) }
+            valueSets.values.forEach { it -> add(s, vocab.valueSets, it) }
+
+            terms.forEach { (key, iri) ->
+                val (lang, code) = key
+                val term = terminology.termDefinitions.getValue(lang).getValue(code)
+                individual(iri, vocab.elementClass(IkmElementKind.TERM), term.text.ifEmpty { code }, lang)
+                add(iri, vocab.owner, artefactIri)
+                add(iri, vocab.parent, s)
+                text(iri, vocab.termCode, code)
+                text(iri, vocab.termLanguage, lang)
+                text(iri, vocab.termText, term.text)
+                text(iri, vocab.termDescription, term.description)
+            }
+
+            bindings.forEach { (key, iri) ->
+                val (terminologyId, bindingKey) = key
+                val target = terminology.termBindings.getValue(terminologyId).getValue(bindingKey)
+                individual(iri, vocab.elementClass(IkmElementKind.BINDING), "$bindingKey: $terminologyId ${targetCode(target)}")
+                add(iri, vocab.owner, artefactIri)
+                add(iri, vocab.parent, s)
+                text(iri, vocab.bindingTerminologyId, terminologyId)
+                text(iri, vocab.bindingCode, targetCode(target))
+                text(iri, vocab.bindingTargetValue, target)
+                termsOfCode(bindingKey).forEach { it -> add(iri, vocab.localTerm, it) }
+            }
+
+            valueSets.forEach { (code, iri) ->
+                individual(iri, vocab.elementClass(IkmElementKind.VALUE_SET), termTextOf(code) ?: code)
+                add(iri, vocab.owner, artefactIri)
+                add(iri, vocab.parent, s)
+                text(iri, vocab.valueSetCode, code)
+                terminology.valueSets.getValue(code).members.forEach { member -> termsOfCode(member).forEach { it -> add(iri, vocab.members, it) } }
+            }
+        }
+
+        /** The terms of the terminology for [code], in all languages (none if [code] is a path, or not defined here). */
+        private fun termsOfCode(code: String): List<IRI> = terms.filterKeys { it -> it.second == code }.values.toList()
+
+        /** Text of the term [code] in the original language, from the flat form, if defined. */
+        private fun termTextOf(code: String): String? =
+            flat.terminology.takeIf { it -> it.hasTermDefinition(language, code) }?.termDefinition(language, code)?.text
 
         // ---- Elements ----
 
@@ -258,10 +426,10 @@ class ArchetypeIkmMapper(
         // ---- Statements ----
 
         /** The statements common to all individuals: types, label, display text, PURI, module. */
-        private fun individual(s: IRI, type: IRI, label: String) {
+        private fun individual(s: IRI, type: IRI, label: String, labelLanguage: String = language) {
             add(s, RDF.TYPE, OWL.NAMEDINDIVIDUAL)
             add(s, RDF.TYPE, type)
-            add(s, RDFS.LABEL, valueFactory.createLiteral(label, language))
+            add(s, RDFS.LABEL, valueFactory.createLiteral(label, labelLanguage))
             add(s, vocab.kgDisplay, valueFactory.createLiteral(label))
             add(s, vocab.kgUri, valueFactory.createLiteral(s.stringValue(), XSD.ANYURI))
             add(s, vocab.module, moduleIri)

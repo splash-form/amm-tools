@@ -52,6 +52,58 @@ class IkmExportTest {
     }
 
     @Test
+    fun lifecycleStatesAreThoseOfTheCatalogue() {
+        assertEquals("draft", ArchetypeIkmMapper.lifecycleStateName("in_development"))
+        assertEquals("inreview", ArchetypeIkmMapper.lifecycleStateName("release_candidate"))
+        assertEquals("published", ArchetypeIkmMapper.lifecycleStateName("published"))
+        assertEquals("deprecated", ArchetypeIkmMapper.lifecycleStateName("rejected"))
+        assertEquals(null, ArchetypeIkmMapper.lifecycleStateName("unmanaged"))
+        assertEquals("526", ArchetypeIkmMapper.targetCode("http://openehr.org/id/526"))
+        assertEquals("data_id2", ArchetypeIkmMapper.bindingKeySegment("/data[id2]"))
+        assertEquals("at70", ArchetypeIkmMapper.bindingKeySegment("at70"))
+    }
+
+    @Test
+    fun languagesIncludeTheirVariants() {
+        assertTrue(ArchetypeIkmMapper.isLanguageIncluded("en", listOf("en", "sv")))
+        assertTrue(ArchetypeIkmMapper.isLanguageIncluded("en-GB", listOf("en", "sv")))
+        assertTrue(ArchetypeIkmMapper.isLanguageIncluded("sv", listOf("en", "sv")))
+        assertTrue(!ArchetypeIkmMapper.isLanguageIncluded("pt-br", listOf("en", "sv")))
+        assertTrue(!ArchetypeIkmMapper.isLanguageIncluded("eng", listOf("en")))
+    }
+
+    @Test
+    fun byDefaultTheTermsAndDescriptionsAreInTheOriginalLanguage() {
+        withExport(templateLibrary(), optDefinitions = false) { model, _ ->
+            // each artefact's terms are in one language, its original one (as its label), e.g. Brazilian Portuguese for the address archetype
+            val originals = libraryArtefacts(TestRepositories.libraryInterface(TestRepositories.templateRepoPath).key)
+                .associate { it -> iri(iris.artefactIri(if (it is ArchLibTemplate) IkmArtefactKind.TEMPLATE else IkmArtefactKind.ARCHETYPE, it.id.physicalId)) to it.safeFlatArchetype.originalLanguage }
+            val byOwner = model.filter(null, vocab.termLanguage, null).groupBy { it -> Models.objectIRI(model.filter(it.subject, vocab.owner, null)).get() }
+            byOwner.forEach { (owner, statements) ->
+                val languages = statements.map { it -> it.`object`.stringValue() }.toSet()
+                assertEquals(1, languages.size, "$owner: $languages")
+                originals[owner]?.let { it -> assertEquals(setOf(it), languages, "$owner") }
+            }
+            assertTrue(byOwner.keys.count { it -> it in originals } > originals.size / 2)
+            val address = iri(iris.artefactIri(IkmArtefactKind.ARCHETYPE, ADDRESS_ID))
+            assertEquals("pt-br", originals[address])
+            assertEquals("pt-br", Models.objectLiteral(model.filter(address, RDFS.LABEL, null)).get().language.get())
+        }
+    }
+
+    @Test
+    fun onlyTheTermsAndDescriptionsInTheLanguagesAreExported() {
+        withExport(templateLibrary(), optDefinitions = false, languages = listOf("en")) { model, _ ->
+            val languages = model.filter(null, vocab.termLanguage, null).objects().map { it -> it.stringValue() }.toSet() +
+                model.filter(null, vocab.descriptionLanguage, null).objects().map { it -> it.stringValue() }.toSet()
+            assertEquals(setOf("en"), languages)
+            // an archetype whose original language is not English is labelled in English, if it has English
+            val address = iri(iris.artefactIri(IkmArtefactKind.ARCHETYPE, ADDRESS_ID))
+            assertEquals("en", Models.objectLiteral(model.filter(address, RDFS.LABEL, null)).get().language.get())
+        }
+    }
+
+    @Test
     fun elementIrisEndInTheTagsOfTheirPaths() {
         assertEquals("root", ArchetypeIkmIris.pathTag("/"))
         assertEquals("data_id2_items_id3_1_value", ArchetypeIkmIris.pathTag("/data[id2]/items[id3.1]/value"))
@@ -86,6 +138,7 @@ class IkmExportTest {
             assertProblemDiagnosis(model)
             assertClinicalInfoTemplate(model)
             assertUsesAndSlots(model)
+            assertDescriptionsAndTerminology(model)
             // without their definitions, OPTs have no elements
             subjectsOf(model, IkmArtefactKind.OPT).forEach { it -> assertTrue(model.filter(it, vocab.elements, null).isEmpty(), "$it has elements") }
             println("IKM ontology of $LIBRARY_NAME: ${archetypes.size} archetypes, ${templates.size} templates, ${model.size} statements")
@@ -211,6 +264,42 @@ class IkmExportTest {
         assertTrue(slots.any { it -> !model.filter(it, vocab.slotIncludes, null).isEmpty() }, "no slot includes")
     }
 
+    /** Descriptions by language; terms by language and code; bindings with their local terms; value sets with their member terms; none for OPTs. */
+    private fun assertDescriptionsAndTerminology(model: Model) {
+        val problem = iri(iris.artefactIri(IkmArtefactKind.ARCHETYPE, PROBLEM_ID))
+        val descriptions = model.filter(problem, vocab.descriptions, null).objects()
+        assertTrue(descriptions.isNotEmpty())
+        descriptions.forEach { it ->
+            val s = it as Resource
+            val lang = Models.objectLiteral(model.filter(s, vocab.descriptionLanguage, null)).get().label
+            assertEquals(iri(iris.descriptionIri(PROBLEM_ID, lang)), s)
+            assertTrue(Models.objectLiteral(model.filter(s, vocab.purpose, null)).isPresent, "$s has no purpose")
+            assertTrue(Models.objectLiteral(model.filter(s, vocab.descriptionName, null)).isPresent, "$s has no name")
+        }
+
+        val terminology = Models.objectIRI(model.filter(problem, vocab.terminologies, null)).get()
+        assertEquals(iri(iris.terminologyIri(IkmElementKind.TERMINOLOGY, PROBLEM_ID)), terminology)
+        val terms = model.filter(terminology, vocab.terms, null).objects()
+        assertTrue(terms.size > 10, "${terms.size} terms")
+        val ac1 = iri(iris.terminologyIri(IkmElementKind.VALUE_SET, PROBLEM_ID, "ac1"))
+        assertTrue(ac1 in model.filter(terminology, vocab.valueSets, null).objects())
+        val members = model.filter(ac1, vocab.members, null).objects().map { it -> Models.objectLiteral(model.filter(it as Resource, vocab.termCode, null)).get().label }.toSet()
+        assertEquals(setOf("at7", "at8", "at9"), members)
+        terms.forEach { it -> assertEquals(terminology, Models.objectIRI(model.filter(it as Resource, vocab.parent, null)).get()) }
+
+        val binding = iri(iris.terminologyIri(IkmElementKind.BINDING, PROCEDURE_ID, "at70", "openehr"))
+        assertEquals("526", Models.objectLiteral(model.filter(binding, vocab.bindingCode, null)).get().label)
+        assertEquals("http://openehr.org/id/526", Models.objectLiteral(model.filter(binding, vocab.bindingTargetValue, null)).get().label)
+        val localTerms = model.filter(binding, vocab.localTerm, null).objects()
+        assertTrue(localTerms.isNotEmpty() && localTerms.all { it -> Models.objectLiteral(model.filter(it as Resource, vocab.termCode, null)).get().label == "at70" })
+
+        // all the source states are unmanaged, so no lifecycle state; OPTs have neither descriptions nor terminology
+        assertTrue(model.filter(null, vocab.lifecycleState, null).isEmpty())
+        subjectsOf(model, IkmArtefactKind.OPT).forEach { it ->
+            assertTrue(model.filter(it, vocab.descriptions, null).isEmpty() && model.filter(it, vocab.terminologies, null).isEmpty(), "$it")
+        }
+    }
+
     // ---- Implementation ----
 
     private fun templateLibrary(): ArchetypeLibraryInterface {
@@ -219,10 +308,10 @@ class IkmExportTest {
     }
 
     /** [check] the ontology exported from the library of [libraryInterface] (to a temporary directory), read back. */
-    private fun withExport(libraryInterface: ArchetypeLibraryInterface, optDefinitions: Boolean, check: (Model, ArchetypeReportSummary) -> Unit) {
+    private fun withExport(libraryInterface: ArchetypeLibraryInterface, optDefinitions: Boolean, languages: List<String> = emptyList(), check: (Model, ArchetypeReportSummary) -> Unit) {
         val outputDir = Files.createTempDirectory("ikm-export").toFile()
         try {
-            val summary = libraryInterface.exportIkm(outputDir = outputDir, optDefinitions = optDefinitions)
+            val summary = libraryInterface.exportIkm(outputDir = outputDir, optDefinitions = optDefinitions, languages = languages)
             assertEquals(0, summary.failed, "export failures: $summary")
             val files = outputDir.listFiles().orEmpty().filter { it -> IkmLibraryExporter.isOntologyFile(it, libraryInterface.ikmLibraryName) }
             assertEquals(listOf("ikm-org.openehr_healthcare-splash-adl2-tpl.owl"), files.map { it -> it.name })
@@ -266,6 +355,8 @@ class IkmExportTest {
     companion object {
         private const val LIBRARY_NAME = "SPLASH-ADL2-TPL"
         private const val PROBLEM_ID = "openEHR-EHR-EVALUATION.problem.v1.0.0"
+        private const val ADDRESS_ID = "openEHR-DEMOGRAPHIC-ADDRESS.address.v1.0.0"
+        private const val PROCEDURE_ID = "openEHR-EHR-ACTION.procedure.v1.4.3"
         private const val PROBLEM_DIAGNOSIS_ID = "openEHR-EHR-EVALUATION.problem-diagnosis.v1.0.0"
         private const val CLINICAL_INFO_ID = "openEHR-EHR-COMPOSITION.t_clinical_info_ds_sf.v1.0.0"
         private const val CLINICAL_INFO_OVERLAY_COUNT = 8

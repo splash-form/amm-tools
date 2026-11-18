@@ -258,20 +258,23 @@ class ArchetypeLibraryInterface(rootPath: String) {
      * Generate the IKM ontologies of this library (see `org.splashform.archetypeIkm`), after
      * compiling it, from the [form] of each archetype, in [outputDir] (by default `kg/` under the
      * library root): one per BMM model, `ikm-<safe model id>-<library>.owl`, with the archetypes,
-     * templates, overlays and OPTs (the definitions of OPTs only if [optDefinitions]). Only the
-     * IKM ontology files of the library in [outputDir] are replaced.
+     * templates, overlays and OPTs (the definitions of OPTs only if [optDefinitions]), their terms
+     * and descriptions in [languages] (e.g. `en`, `sv`, each with its variants, e.g. `en-gb`), or
+     * if none (the default), in the original language of each. Only the IKM ontology files of the
+     * library in [outputDir] are replaced.
      */
     fun exportIkm(
         form: KgSourceForm = KgSourceForm.DIFFERENTIAL,
         outputDir: File = libraryKgDir(rootPath),
-        optDefinitions: Boolean = false
+        optDefinitions: Boolean = false,
+        languages: List<String> = emptyList()
     ): ArchetypeReportSummary =
         withCompiledLibrary { library ->
             val view = KgLibraryView(library, form, PublisherKgUriScheme.forLibrary(definition))
             val root = File(rootPath)
             IkmLibraryExporter(view, ikmLibraryName, outputDir, sourceFile = { ala ->
                 legacySourceFile(File(ala.sourcePath), ala.id)?.relativeTo(root)?.path
-            }, optDefinitions).export()
+            }, optDefinitions, languages).export()
         }
 
     /** Name of this library in its IKM ontologies: its name, else its key. */

@@ -21,6 +21,13 @@ class ArchetypeIkmIris(libraryName: String, scheme: IkmIriScheme = IkmIriScheme.
         /** Segment of the IRIs of the elements of the definition of an archetype. */
         const val DEFINITION_SEGMENT: String = "definition"
 
+        /** Segment of the IRIs of the descriptions of an artefact, followed by the language. */
+        const val DESCRIPTION_SEGMENT: String = "description"
+
+        /** Segments of the IRIs of the terminology of an artefact (`terminology/main`, as in the IKM example), and of its parts. */
+        const val TERMINOLOGY_SEGMENT: String = "terminology"
+        const val MAIN_TERMINOLOGY_SEGMENT: String = "main"
+
         /**
          * Segment of the IRIs of the elements of the definition of an OPT (whose physical id is
          * that of its template, so its elements are told apart by this segment).
@@ -88,6 +95,19 @@ class ArchetypeIkmIris(libraryName: String, scheme: IkmIriScheme = IkmIriScheme.
         val tag = pathTag(path)
         return scheme.individual(kind.className, library, physicalId, definitionSegment(artefactKind), if (index > 1) "$tag$PATH_TAG_DELIMITER$index" else tag)
     }
+
+    /** IRI of the description in [language] of the artefact with [physicalId]: `…:modeldescription/<library>/<physical id>/description/<language>`. */
+    fun descriptionIri(physicalId: String, language: String): String =
+        scheme.individual(IkmElementKind.DESCRIPTION.className, library, physicalId, DESCRIPTION_SEGMENT, language)
+
+    /**
+     * IRI of the element of [kind] of the terminology of the artefact with [physicalId], identified
+     * by [segments] after `terminology/main`: none for the terminology itself, the language and
+     * code for a term, the key (a code, or the tag of a path) and terminology id for a binding,
+     * the code for a value set.
+     */
+    fun terminologyIri(kind: IkmElementKind, physicalId: String, vararg segments: String): String =
+        scheme.individual(kind.className, library, physicalId, TERMINOLOGY_SEGMENT, MAIN_TERMINOLOGY_SEGMENT, *segments)
 
     /** IRI of the root element of the definition of the artefact of [artefactKind] with [physicalId]. */
     fun rootIri(physicalId: String, artefactKind: IkmArtefactKind = IkmArtefactKind.ARCHETYPE): String =

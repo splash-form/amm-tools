@@ -45,6 +45,7 @@ class IkmVocab(scheme: IkmIriScheme = IkmIriScheme.default) {
 
     val module: IRI = ehr("openehrobject.op.module")
     val elements: IRI = ehr("openehrobject.op.elements")
+    val descriptions: IRI = ehr("openehrobject.op.descriptions")
     val library: IRI = ehr("openehrobject.dp.library")
     val sourceFile: IRI = ehr("openehrobject.dp.sourcefile")
 
@@ -60,6 +61,37 @@ class IkmVocab(scheme: IkmIriScheme = IkmIriScheme.default) {
     val serializationFormat: IRI = ehr("modelartifact.dp.serializationformat")
     val sourceLifecycleState: IRI = ehr("modelartifact.dp.sourcelifecyclestate")
     val specializes: IRI = ehr("archetype.op.specializes")
+    val terminologies: IRI = ehr("modelartifact.op.terminologies")
+    val lifecycleState: IRI = ehr("modelartifact.op.lifecyclestate")
+
+    /** The catalogue lifecycle state [name], e.g. `draft` (`lifecyclestate.draft`). */
+    fun lifecycleStateClass(name: String): IRI = ehr("lifecyclestate.$name")
+
+    // ---- Descriptions ----
+
+    val descriptionLanguage: IRI = ehr("modeldescription.dp.language")
+    val descriptionName: IRI = ehr("modeldescription.dp.name")
+    val descriptionText: IRI = ehr("modeldescription.dp.description")
+    val purpose: IRI = ehr("modeldescription.dp.purpose")
+    val use: IRI = ehr("modeldescription.dp.use")
+    val misuse: IRI = ehr("modeldescription.dp.misuse")
+    val keywords: IRI = ehr("modeldescription.dp.keywords")
+
+    // ---- Terminologies ----
+
+    val terms: IRI = ehr("terminology.op.terms")
+    val bindings: IRI = ehr("terminology.op.bindings")
+    val valueSets: IRI = ehr("terminology.op.valuesets")
+    val termCode: IRI = ehr("termdefinition.dp.code")
+    val termLanguage: IRI = ehr("termdefinition.dp.language")
+    val termText: IRI = ehr("termdefinition.dp.text")
+    val termDescription: IRI = ehr("termdefinition.dp.description")
+    val localTerm: IRI = ehr("terminologybinding.op.localterm")
+    val bindingTerminologyId: IRI = ehr("terminologybinding.dp.terminologyid")
+    val bindingCode: IRI = ehr("terminologybinding.dp.code")
+    val bindingTargetValue: IRI = ehr("terminologybinding.dp.targetvalue")
+    val members: IRI = ehr("valueset.op.members")
+    val valueSetCode: IRI = ehr("valueset.dp.code")
 
     // ---- Templates, overlays and OPTs ----
 
@@ -116,7 +148,10 @@ enum class IkmArtefactKind(val className: String) {
     OPT("operationaltemplate")
 }
 
-/** The kinds of model element of the definition of an archetype, by their catalogue class. */
+/**
+ * The kinds of model element of an artefact, by their catalogue class: those of its definition
+ * ([OBJECT], [ATTRIBUTE], [SLOT], [USE]), its descriptions, and its terminology.
+ */
 enum class IkmElementKind(val className: String) {
     /** A `C_COMPLEX_OBJECT` (or proxy), or a primitive object constraint. */
     OBJECT("objectconstraint"),
@@ -125,5 +160,15 @@ enum class IkmElementKind(val className: String) {
     /** An `ARCHETYPE_SLOT`. */
     SLOT("archetypeslot"),
     /** A `C_ARCHETYPE_ROOT` (`use_archetype`). */
-    USE("archetypeuse")
+    USE("archetypeuse"),
+    /** The description of an artefact in one language. */
+    DESCRIPTION("modeldescription"),
+    /** The terminology of an artefact. */
+    TERMINOLOGY("terminology"),
+    /** The definition of a term (a code) in one language. */
+    TERM("termdefinition"),
+    /** The binding of a code or path to a code of an external terminology. */
+    BINDING("terminologybinding"),
+    /** A value set (an `ac` code and its member codes). */
+    VALUE_SET("valueset")
 }

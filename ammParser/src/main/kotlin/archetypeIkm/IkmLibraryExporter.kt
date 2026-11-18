@@ -41,6 +41,9 @@ import java.io.File
  *  - the OPT of each fully valid template, generated from it, with the archetypes it is made of;
  *    with its definition (a whole flattened tree, so large) only if [optDefinitions].
  *
+ * Each artefact has its descriptions and terminology (an OPT, those of its template), in the
+ * [languages], or if none (the default), in its original language.
+ *
  * The ontologies are streamed, one artefact at a time (each individual an `rdf:Description`, with
  * its types): an artefact whose mapping fails is left out (and counted in the summary), the
  * others are written. [sourceFile] gives the source file of an archetype (relative to the library
@@ -52,6 +55,7 @@ class IkmLibraryExporter(
     outputDir: File,
     sourceFile: (ArchLibAuthoredArchetype) -> String? = { _ -> null },
     optDefinitions: Boolean = false,
+    languages: List<String> = emptyList(),
     scheme: IkmIriScheme = IkmIriScheme.default
 ) {
 
@@ -90,6 +94,9 @@ class IkmLibraryExporter(
     val sourceFile: (ArchLibAuthoredArchetype) -> String? = sourceFile
 
     val optDefinitions: Boolean = optDefinitions
+
+    /** Languages of the terms and descriptions exported (and their variants, e.g. `en-gb` for `en`); if none, the original language of each artefact. */
+    val languages: List<String> = languages
 
     val vocab: IkmVocab = IkmVocab(scheme)
 
@@ -148,7 +155,7 @@ class IkmLibraryExporter(
             Logger.error { "IKM: archetypes of ${model.modelId} not exported: ${it.message}" }
             return ArchetypeReportSummary(failed = alas.size)
         }
-        val mapper = ArchetypeIkmMapper(vocab, iris, RmLinks(model, rmIris), vocab.scheme.module(MODULE_ID)) { it -> refTarget(it) }
+        val mapper = ArchetypeIkmMapper(vocab, iris, RmLinks(model, rmIris), vocab.scheme.module(MODULE_ID), { it -> refTarget(it) }, languages)
         val file = File(outputDir, iris.ontologyName(rmIris) + FILE_EXTENSION)
         var processed = 0
         var failed = 0
@@ -223,7 +230,9 @@ class IkmLibraryExporter(
         val links = mutableListOf<Pair<IRI, String>>(vocab.generatedFrom to iris.artefactIri(IkmArtefactKind.TEMPLATE, template.id.physicalId))
         val sources = listOfNotNull(parentArchetypeIri(template)) + archetypeRoots(opt).mapNotNull { it -> sourceArchetypeIri(it.archetypeRef) }
         sources.distinct().forEach { it -> links.add(vocab.sourceArchetypes to it) }
-        return count(IkmArtefact(IkmArtefactKind.OPT, template.id.physicalId, opt, opt, links, withDefinition = optDefinitions))
+        // its descriptions and terminology are those of its template (and its component archetypes)
+        return count(IkmArtefact(IkmArtefactKind.OPT, template.id.physicalId, opt, opt, links,
+            withDefinition = optDefinitions, withDescriptions = false, withTerminology = false))
     }
 
     /** IRI of the archetype that the reference [ref] in an OPT stands for: the archetype, the one an overlay specialises, or a template's root archetype. */
