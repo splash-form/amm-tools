@@ -138,11 +138,12 @@ class ArchetypeDtoSerialiserTest {
         listOf(false, true).forEach { includeRm ->
             val summary = TestRepositories.libraryInterface(TestRepositories.templateRepoPath).export(ExportForm.FLAT, ExportSyntax.JSON, includeRm)
             assertEquals(0, summary.failed, summary.toString())
-            // the flat forms (never with the RM) in gen/json/flat, the OPTs in gen/json/opt, named apart with the RM
+            // the flat forms (never with the RM) in gen/json/flat, the OPTs in gen/json/opt, or gen/json/opt+rm with the RM
             val genDir = ArchetypeLibraryInterface.libraryGeneratedDir(repoPath, ExportSyntax.JSON)
             val optExtension = if (includeRm) ".opt+rm.json" else ".opt.json"
             val flatFiles = jsonFiles(File(genDir, ArchetypeLibraryInterface.FLAT_FILES_DIR))
-            val optFiles = jsonFiles(File(genDir, ArchetypeLibraryInterface.OPT_FILES_DIR)).filter { it -> it.name.endsWith(optExtension) }
+            val optDir = if (includeRm) ArchetypeLibraryInterface.OPT_FILES_DIR + "+rm" else ArchetypeLibraryInterface.OPT_FILES_DIR
+            val optFiles = jsonFiles(File(genDir, optDir)).filter { it -> it.name.endsWith(optExtension) }
             assertTrue(flatFiles.all { it -> it.name.endsWith(".flat.json") }, flatFiles.map { it -> it.name }.toString())
             assertEquals(summary.filesWritten, flatFiles.size + optFiles.size)
 
