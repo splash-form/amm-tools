@@ -46,6 +46,7 @@ compose.desktop {
             packageName = "archetype-workbench"
             packageVersion = "1.0.0"
             linux {
+                // the SPLASH logo (splash-media images-src/logo/splash-logo4.png), squared on its own background
                 iconFile.set(project.file("src/main/resources/icons/app/splash-logo.png"))
             }
         }
