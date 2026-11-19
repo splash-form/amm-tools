@@ -29,7 +29,7 @@ import org.splashform.workbenchUi.TreeSource
 
 /**
  * The kinds of the artefacts of a library, each shown in a tree of its own: the archetypes, and
- * the templates (with their overlays). The [countedTypes] are those counted in the tree, of
+ * the templates and their overlays (under the archetypes they specialise). The [countedTypes] are those counted in the tree, of
  * [AmmDefinitions.ARTEFACT_TYPES], the [shownTypes] those shown in it.
  */
 enum class LibraryArtefactKind(val title: String, val countedTypes: List<String>, val shownTypes: List<String>) {
@@ -56,9 +56,10 @@ enum class LibraryArtefactKind(val title: String, val countedTypes: List<String>
  * The tree of the artefacts of [kind] of [library] in [mode]: by RM class ([ArchetypeLibrary.semanticTree]),
  * or by file (the tree of the directories of its source,
  * [org.splashform.archetypeLibrary.ArchetypeLibrarySource.itemTree]). By RM class, each specialised
- * archetype is under its parent; each template is under its RM class, or the template it specialises,
- * with its overlays under it (rather than under the archetypes they and it specialise). Only the nodes
- * with artefacts of [kind] under them are shown. An artefact has the same id in all the trees, so that it
+ * archetype, template or overlay is under the archetype (or template) it specialises, as in
+ * [ArchetypeLibrary.semanticTree]: in the tree of the templates, those archetypes are shown too, those
+ * with templates or overlays under them. Only the nodes with artefacts of [kind] under them are shown,
+ * each RM class or package with the number of those. An artefact has the same id in all the trees, so that it
  * can be found again when switching between them.
  */
 class LibraryTreeSource(library: ArchetypeLibrary, mode: LibraryTreeMode, kind: LibraryArtefactKind) : TreeSource {
@@ -95,44 +96,16 @@ class LibraryTreeSource(library: ArchetypeLibrary, mode: LibraryTreeMode, kind: 
         when {
             // the specialisations of an artefact are under it in the tree by RM class only
             parent is ArchLibArchetype && !isSemantic -> emptyList()
-            parent is ArchLibTemplate && isSemantic -> templatesUnder(parent) + parent.overlays
-            isSemantic && kind == LibraryArtefactKind.TEMPLATES -> parent.children.flatMap { it ->
-                when (it) {
-                    is ArchLibTemplate -> listOf(it)
-                    is ArchLibArchetype -> templatesUnder(it)
-                    else -> listOfNotNull(it.takeIf { _ -> hasShownArtefacts(it) })
-                }
-            }
-            else -> parent.children.filter { it ->
-                when (it) {
-                    is ArchLibArchetype -> kind.includes(it)
-                    else -> hasShownArtefacts(it)
-                }
-            }
+            else -> parent.children.filter { it -> (it is ArchLibArchetype && kind.includes(it)) || hasShownArtefacts(it) }
         }
 
-    /** The templates under [item] in [ArchetypeLibrary.semanticTree], not under another template. */
-    private fun templatesUnder(item: ArchLibItem): List<ArchLibTemplate> =
-        item.children.flatMap { it ->
-            when (it) {
-                is ArchLibTemplate -> listOf(it)
-                is ArchLibTemplateOverlay -> emptyList()
-                is ArchLibArchetype -> templatesUnder(it)
-                else -> emptyList()
-            }
-        }
-
-    /**
-     * True if [item] has artefacts shown under it; by RM class, those counted, since the overlays
-     * are not under their template in [ArchetypeLibrary.semanticTree].
-     */
-    private fun hasShownArtefacts(item: ArchLibItem): Boolean =
-        item.subtreeArtefactCount(if (isSemantic) kind.countedTypes else kind.shownTypes) > 0
+    /** True if [item] has artefacts shown in this tree under it. */
+    private fun hasShownArtefacts(item: ArchLibItem): Boolean = item.subtreeArtefactCount(kind.shownTypes) > 0
 
     private fun treeItem(item: ArchLibItem, parentId: String): TreeItem =
         when (item) {
             is ArchLibArchetype -> TreeItem(archetypeId(item), item.name, item.artefactType, shownChildren(item).isNotEmpty(), item)
-            else -> TreeItem("$parentId/${item.qualifiedName}", "${item.name} (${item.subtreeArtefactCount(kind.countedTypes)})", item.groupName, true, item)
+            else -> TreeItem("$parentId/${item.qualifiedName}", "${item.name} (${item.subtreeArtefactCount(kind.shownTypes)})", item.groupName, true, item)
         }
 
     companion object {

@@ -49,8 +49,8 @@ models, used by `ammParser` for those of archetype libraries.)
 * `awbGui`: the archetype workbench, a desktop GUI (Compose Multiplatform) browsing archetype
   libraries, one per window:
   `./gradlew :awbGui:run --args="[--cfg <awb.cfg.json>] [--bmm-cfg <bmmwb.cfg.json>] [<library>]"`.
-  Its library tree has a tab each for the archetypes and the templates (with their overlays under
-  them), by RM class or by file (`LibraryTreeSource`, `LibraryArtefactKind`); its console is pinned
+  Its library tree has a tab each for the archetypes and the templates and overlays (each under
+  the archetype it specialises, those archetypes shown too), by RM class or by file (`LibraryTreeSource`, `LibraryArtefactKind`); its console is pinned
   under the panes by default, or can lie over them.
   The ADL texts shown (source, flat and OPT in ADL, `definition.cdl`) have their definition
   sections (cADL) coloured, by the compiler's cADL lexer (`adlLanguage.Cadl2Tokenizer`, finding the
