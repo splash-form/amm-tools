@@ -243,7 +243,7 @@ class Adl2RulesBuilderVisitor : ElParserBaseVisitor<Unit>() {
     /**
      * The default implementation returns the result of calling [visitChildren] on [ctx].
      */
-    override fun visitElScoper(ctx: ElParser.ElScoperContext) {
+    override fun visitElTopScoper(ctx: ElParser.ElTopScoperContext) {
         this.visitChildren(ctx)
     }
     /**

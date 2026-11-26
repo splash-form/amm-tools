@@ -395,12 +395,12 @@ class Adl2RulesListener: ElParserBaseListener() {
     /**
      * The default implementation does nothing.
      */
-    override fun enterElScoper(ctx: ElParser.ElScoperContext) {}
+    override fun enterElTopScoper(ctx: ElParser.ElTopScoperContext) {}
 
     /**
      * The default implementation does nothing.
      */
-    override fun exitElScoper(ctx: ElParser.ElScoperContext) {}
+    override fun exitElTopScoper(ctx: ElParser.ElTopScoperContext) {}
 
     /**
      * The default implementation does nothing.

@@ -528,14 +528,14 @@ object AmmPhase2Validator {
                 cpo is CInteger && bmmEnum is BmmEnumerationInteger -> {
                     cpo.rmTypeName = rmAttrType
                     val invalidValue = cpo.intervals.filter { it -> it.isPoint }.mapNotNull { it -> it.lower }
-                        .firstOrNull { it -> it !in bmmEnum.itemValueLiterals }
+                        .firstOrNull { it -> it !in bmmEnum.valueLiterals }
                     if (invalidValue != null)
                         ctx.addError("VCORMENV", cpo.rmTypeName, cpo.path, rmAttrType, attrRmType, parentCa.rmAttributeName, invalidValue)
                 }
 
                 cpo is CString && bmmEnum is BmmEnumerationString -> {
                     cpo.rmTypeName = rmAttrType
-                    val invalidValue = cpo.values.firstOrNull { it -> it !in bmmEnum.itemValueLiterals }
+                    val invalidValue = cpo.values.firstOrNull { it -> it !in bmmEnum.valueLiterals }
                     if (invalidValue != null)
                         ctx.addError("VCORMENV", cpo.rmTypeName, cpo.path, rmAttrType, attrRmType, parentCa.rmAttributeName, invalidValue)
                 }
