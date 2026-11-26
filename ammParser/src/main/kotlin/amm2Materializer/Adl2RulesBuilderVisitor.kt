@@ -21,7 +21,7 @@ class Adl2RulesBuilderVisitor : ElParserBaseVisitor<Unit>() {
     /**
      * The default implementation returns the result of calling [visitChildren] on [ctx].
      */
-    override fun visitSimpleTypeId(ctx: ElParser.SimpleTypeIdContext) {
+    override fun visitSimpleTypeDecl(ctx: ElParser.SimpleTypeDeclContext) {
         this.visitChildren(ctx)
     }
     /**

@@ -25,12 +25,12 @@ class Adl2RulesListener: ElParserBaseListener() {
     /**
      * The default implementation does nothing.
      */
-    override fun enterSimpleTypeId(ctx: ElParser.SimpleTypeIdContext) {}
+    override fun enterSimpleTypeDecl(ctx: ElParser.SimpleTypeDeclContext) {}
 
     /**
      * The default implementation does nothing.
      */
-    override fun exitSimpleTypeId(ctx: ElParser.SimpleTypeIdContext) {}
+    override fun exitSimpleTypeDecl(ctx: ElParser.SimpleTypeDeclContext) {}
 
     /**
      * The default implementation does nothing.
