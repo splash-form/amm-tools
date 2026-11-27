@@ -126,7 +126,6 @@ fun DefinitionView(state: LibraryState, archetype: ArchLibArchetype, view: Defin
                     previous.value = it
                 }
             }
-            val rmColour = RM_COLOUR
             Column(Modifier.fillMaxSize()) {
                 DefinitionOptionsBar(view)
                 HorizontalDivider()
@@ -134,7 +133,7 @@ fun DefinitionView(state: LibraryState, archetype: ArchLibArchetype, view: Defin
                     state = treeState,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                     icon = { it -> definitionIcon(it, view.isDomainView, refModel) },
-                    labelParts = { it -> definitionLabel(it, view.isDomainView, rmColour) },
+                    labelParts = { it -> definitionLabel(it, view.isDomainView) },
                     columns = definitionColumns(texts, language),
                     treeColumnTitle = "Node",
                     treeColumnWeight = 0.52f
@@ -159,7 +158,7 @@ private fun DefinitionOptionsBar(view: DefinitionViewState) {
         ToggleChip("RM properties", view.isRmOverlay) { view.isRmOverlay = !view.isRmOverlay }
         Spacer(Modifier.width(16.dp))
         StatusKey()
-        Text("RM", Modifier.padding(horizontal = 4.dp), color = RM_COLOUR, style = MaterialTheme.typography.labelMedium)
+        Text("RM", Modifier.padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -349,9 +348,9 @@ fun expandStructure(state: TreeState, source: TreeSource, isParentClass: ((Strin
 /**
  * The label of a node: an object, if [isDomainView], as the text of its code (or its RM type if
  * none), else as its RM type and the text of its code; with its node id if shown, in the form
- * `id4.1|text|`; an attribute as its name; an RM property (not constrained) in [rmColour].
+ * `id4.1|text|`; an attribute as its name; an RM property (not constrained) subdued, as node ids.
  */
-private fun definitionLabel(item: TreeItem, isDomainView: Boolean, rmColour: Color): List<TextPart>? =
+private fun definitionLabel(item: TreeItem, isDomainView: Boolean): List<TextPart>? =
     when (val payload = item.payload) {
         is ConstraintNode -> {
             val colour = statusColour(payload.status)?.takeIf { _ -> payload.status != SpecialisationStatus.ADDED }
@@ -365,7 +364,7 @@ private fun definitionLabel(item: TreeItem, isDomainView: Boolean, rmColour: Col
             }
         }
         is SlotAssertionNode -> listOf(TextPart(if (payload.isInclude) "include" else "exclude", isSubdued = true))
-        is RmPropertyNode, is ClosureNode -> listOf(TextPart(item.label, color = rmColour))
+        is RmPropertyNode, is ClosureNode -> listOf(TextPart(item.label, isSubdued = true))
         else -> null
     }
 
@@ -534,8 +533,6 @@ private const val MAX_EXPANDED_ROWS: Int = 5000
 /** The colour of the constraints of the RM that hold where the archetype has none (e.g. the existence of an attribute). */
 private val RM_DEFAULT_COLOUR: Color = Color(0xFF7A7F89)
 
-/** The colour of the properties of the RM shown over the definition. */
-private val RM_COLOUR: Color = Color(0xFF3FA39A)
 private val ADDED_COLOUR: Color = Color(0xFF3B7DDD)
 private val REDEFINED_COLOUR: Color = Color(0xFFE07B24)
 private val INHERITED_COLOUR: Color = Color(0xFF8C919B)
