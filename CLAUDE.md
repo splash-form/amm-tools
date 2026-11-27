@@ -60,6 +60,10 @@ models, used by `ammParser` for those of archetype libraries.)
   to tick (`ExportOutput`, `ReportOutput`); the settings, the same for all libraries, are kept in
   the `outputs` member of `awb.cfg.json` (`OutputSettings`), saved on each run. Only the files of
   the outputs ticked are written afresh. (`awb` itself does not use these settings yet.)
+  File > Add library... (also a button under the list of libraries, when none is shown) adds a
+  library directory the user chooses to the config, named by its key, if
+  `ArchetypeLibraries.validCandidateLibrary` and not in the config already (`AwbApp.addLibrary`,
+  else a dialog says why), saves the config, and opens the library.
   Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.
 
 The IKM ontologies (`org.splashform.archetypeIkm`, Task014) are OWL (RDF/XML, via Eclipse RDF4J)

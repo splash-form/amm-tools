@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.widthIn
@@ -55,6 +56,7 @@ import androidx.compose.ui.window.application
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
+import javax.swing.JFileChooser
 import kotlinx.coroutines.launch
 import org.splashform.bmmCompiler.BmmEnv
 import org.jetbrains.skia.Image as SkiaImage
@@ -149,6 +151,7 @@ private fun FrameWindowScope.AwbMenuBar(app: AwbApp, awbWindow: AwbWindow) {
                     Item(name, enabled = !state.isLoading) { openLibrary(app, state, name) }
                 }
             }
+            Item("Add library...", enabled = !state.isLoading) { addLibrary(app, state) }
             Separator()
             Item("Close window") { app.closeWindow(awbWindow) }
             Item("Exit") { app.exit() }
@@ -188,6 +191,47 @@ private fun openLibrary(app: AwbApp, state: LibraryState, name: String) {
         null -> app.scope.launch { state.openLibrary(name) }
         else -> other.toFront()
     }
+}
+
+/**
+ * Add the archetype library whose root directory the user chooses to the config of [app] (see
+ * [AwbApp.addLibrary]), and open it in the window of [state]; if it is not one that can be
+ * added, say why, in a dialog and in the console.
+ */
+private fun addLibrary(app: AwbApp, state: LibraryState) {
+    val start = state.libraryInterface?.rootPath?.let { it -> File(it).parent } ?: System.getProperty("user.home")
+    val path = chooseDirectory(start, "Add archetype library") ?: return
+    when (val result = app.addLibrary(path)) {
+        is LibraryAddition.Added -> openLibrary(app, state, result.name)
+        is LibraryAddition.Rejected -> {
+            Logger.error { "Cannot add the archetype library: ${result.reason}" }
+            state.libraryAdditionError = result.reason
+        }
+    }
+}
+
+/** Directory chosen by the user in a dialog titled [title], starting in [startPath]; null if cancelled. */
+private fun chooseDirectory(startPath: String?, title: String): String? {
+    val chooser = JFileChooser(startPath?.takeIf { it -> it.isNotBlank() }).apply {
+        dialogTitle = title
+        fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+    }
+    return when (chooser.showOpenDialog(null)) {
+        JFileChooser.APPROVE_OPTION -> chooser.selectedFile.absolutePath
+        else -> null
+    }
+}
+
+/** Why the library chosen could not be added (see [addLibrary]), if any, until dismissed. */
+@Composable
+private fun LibraryAdditionErrorDialog(state: LibraryState) {
+    val error = state.libraryAdditionError ?: return
+    AlertDialog(
+        onDismissRequest = { state.libraryAdditionError = null },
+        confirmButton = { TextButton(onClick = { state.libraryAdditionError = null }) { Text("OK") } },
+        title = { Text("Cannot add the library") },
+        text = { Text(error) }
+    )
 }
 
 /** Read the config file of [app] again whenever the window is focused, if it was changed meanwhile. */
@@ -236,6 +280,7 @@ private fun WindowContent(app: AwbApp, state: LibraryState) {
             HorizontalDivider()
             StatusBar(state)
         }
+        LibraryAdditionErrorDialog(state)
     }
 }
 
@@ -398,7 +443,7 @@ private fun CompileProgressBar(progress: CompileProgress) {
     }
 }
 
-/** The libraries of the config, to open one in the window of [state]. */
+/** The libraries of the config, to open one in the window of [state], or to add one. */
 @Composable
 private fun LibraryChoice(app: AwbApp, state: LibraryState, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(8.dp)) {
@@ -410,6 +455,9 @@ private fun LibraryChoice(app: AwbApp, state: LibraryState, modifier: Modifier =
                     Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        }
+        OutlinedButton(onClick = { addLibrary(app, state) }, Modifier.padding(top = 8.dp)) {
+            Text("Add library...")
         }
     }
 }

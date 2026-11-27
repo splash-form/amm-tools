@@ -70,6 +70,9 @@ class LibraryState(app: AwbApp) {
     /** The message of the status bar. */
     var status: String by mutableStateOf("")
 
+    /** Why the library chosen to be added to the config could not be (see [AwbApp.addLibrary]), shown until dismissed; null if none. */
+    var libraryAdditionError: String? by mutableStateOf(null)
+
     // ---- Tree ----
 
     var treeMode: LibraryTreeMode by mutableStateOf(LibraryTreeMode.SEMANTIC)

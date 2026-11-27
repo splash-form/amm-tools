@@ -79,6 +79,12 @@ class AwbConfig(file: File) {
         return libraries.entries.firstOrNull { it -> File(it.value).absoluteFile == directory }?.key
     }
 
+    /** Add the library [name] at [path] to the [libraries], last. Requires [name] not to be one already. */
+    fun addLibrary(name: String, path: String) {
+        require(name !in libraries) { "library $name already in the config" }
+        libraries = libraries + (name to path)
+    }
+
     // ---- File ----
 
     /**

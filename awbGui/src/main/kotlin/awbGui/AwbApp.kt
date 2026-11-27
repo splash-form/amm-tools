@@ -14,6 +14,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.splashform.adl2Common.ArchetypeEnv
+import org.splashform.archetypeLibrary.ArchetypeLibraries
+import org.splashform.archetypeLibrary.ArchetypeLibraryDefinition
+import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.grammarUtils.Logger
 import org.splashform.workbenchUi.PlacedWindow
 import org.splashform.workbenchUi.WindowPlacement
@@ -149,6 +152,56 @@ class AwbApp(config: AwbConfig, bmmConfigFile: File, scope: CoroutineScope, onEx
         saveConfig()
     }
 
+    // ---- Libraries ----
+
+    /**
+     * Add the archetype library at [path] to the libraries of the [config], named by its key
+     * (`issuer-name`, from its definition file), and save the config (after reading it again if
+     * changed by something else); if it cannot be saved now, it is on exit. The library must be
+     * a valid new one ([ArchetypeLibraries.validCandidateLibrary]) not in the config already;
+     * if not, the result says why.
+     */
+    fun addLibrary(path: String): LibraryAddition {
+        reloadConfigIfChanged()
+        val canonicalPath = File(path).canonicalPath
+        val isCandidate = runCatching { ArchetypeEnv.libraries.validCandidateLibrary(canonicalPath) }.getOrDefault(false)
+        val rejection = when {
+            !isCandidate -> whyNotCandidate(canonicalPath)
+            else -> {
+                val name = ArchetypeLibraryDefinition.readFrom(ArchetypeLibraryInterface.definitionFile(canonicalPath)).key
+                when {
+                    config.nameOf(canonicalPath) != null -> "$canonicalPath is already in the list of libraries, as ${config.nameOf(canonicalPath)}"
+                    name in config.libraries -> "a library with the key $name is already in the list, at ${config.libraries[name]}"
+                    else -> {
+                        config.addLibrary(name, canonicalPath)
+                        saveConfig()
+                        return LibraryAddition.Added(name)
+                    }
+                }
+            }
+        }
+        return LibraryAddition.Rejected(rejection)
+    }
+
+    /** Why [path] is not a library that can be added ([ArchetypeLibraries.validCandidateLibrary] being false). */
+    private fun whyNotCandidate(path: String): String {
+        val definitionFile = ArchetypeLibraryInterface.definitionFile(path)
+        val definition = runCatching { ArchetypeLibraryDefinition.readFrom(definitionFile) }
+        return when {
+            !File(path).isDirectory -> "$path is not a directory"
+            !definitionFile.isFile ->
+                "$path has no ${ArchetypeLibraryInterface.DEFINITION_FILE_NAME} file, so is not the root directory of an archetype library"
+            !ArchetypeLibraryInterface.libraryLegacyDir(path).isDirectory ->
+                "$path has no ${ArchetypeLibraryInterface.LEGACY_FILES_DIR} directory (of the archetype sources), so is not an archetype library"
+            definition.isFailure ->
+                "the ${ArchetypeLibraryInterface.DEFINITION_FILE_NAME} file of $path cannot be read: ${definition.exceptionOrNull()?.message}"
+            config.nameOf(path) != null || ArchetypeEnv.libraries.hasPath(path) ->
+                "$path is already in the list of libraries${config.nameOf(path)?.let { it -> ", as $it" } ?: ""}"
+            else ->
+                "a library with the key ${definition.getOrNull()?.key} is already open"
+        }
+    }
+
     /** Save the [config]; returns why it could not be, also said in the log; null if it was. */
     fun saveConfig(): String? =
         config.save()?.also { it -> Logger.warn { "Cannot save the config: $it" } }
@@ -172,4 +225,11 @@ class AwbWindow(state: LibraryState, placement: WindowPlacement?, initialLibrary
 
     /** The config of this window: the library shown, and its placement; null if none shown. */
     fun config(): WindowConfig? = libraryName?.let { it -> WindowConfig(it, placement()) }
+}
+
+/** The result of [AwbApp.addLibrary]: the library [Added], by its name in the config, or [Rejected], and why. */
+sealed interface LibraryAddition {
+    data class Added(val name: String) : LibraryAddition
+
+    data class Rejected(val reason: String) : LibraryAddition
 }
