@@ -1,5 +1,7 @@
 package org.splashform.awbGui
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,6 +73,13 @@ class DefinitionViewState {
     var isNodeIds: Boolean by mutableStateOf(false)
 
     var isRmOverlay: Boolean by mutableStateOf(false)
+
+    /**
+     * True to show the removed nodes, with their subtrees: objects with `occurrences matches {0}`
+     * and attributes with `existence matches {0}` (prohibitions, common in flat templates); false
+     * to hide them.
+     */
+    var isShowRemoved: Boolean by mutableStateOf(true)
 }
 
 /** The sub-tabs of the definition of an archetype: its tree, and its source (cADL). */
@@ -113,7 +122,8 @@ fun DefinitionView(state: LibraryState, archetype: ArchLibArchetype, view: Defin
             CentredText(if (archetype.compileAttempted) "Not parsed: ${archetype.compilationState.displayName.lowercase()} (see Validity)" else "Not compiled yet")
         else -> {
             val refModel = runCatching { archetype.refModel }.getOrNull()
-            val options = DefinitionOptions(language, view.isNodeIds, view.isRmOverlay)
+            val colours = definitionColours()
+            val options = DefinitionOptions(language, view.isNodeIds, view.isRmOverlay, view.isShowRemoved)
             // the texts of the codes inherited are in the terminology of the flat archetype only
             val texts = (if (archetype.isValid) archetype.flatArchetype else null) ?: shown
             val source = remember(shown, options) { DefinitionTreeSource(shown, texts, refModel, options) }
@@ -127,14 +137,15 @@ fun DefinitionView(state: LibraryState, archetype: ArchLibArchetype, view: Defin
                 }
             }
             Column(Modifier.fillMaxSize()) {
-                DefinitionOptionsBar(view)
+                DefinitionOptionsBar(view, colours)
                 HorizontalDivider()
                 TreeView(
                     state = treeState,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                    contextMenu = { it -> definitionContextMenu(state, it) },
                     icon = { it -> definitionIcon(it, view.isDomainView, refModel) },
-                    labelParts = { it -> definitionLabel(it, view.isDomainView) },
-                    columns = definitionColumns(texts, language),
+                    labelParts = { it -> definitionLabel(it, view.isDomainView, colours) },
+                    columns = definitionColumns(texts, language, colours),
                     treeColumnTitle = "Node",
                     treeColumnWeight = 0.52f
                 )
@@ -143,9 +154,23 @@ fun DefinitionView(state: LibraryState, archetype: ArchLibArchetype, view: Defin
     }
 }
 
+/**
+ * The context menu of [item] of the definition tree: for a `use_archetype` node, Show in library
+ * tree, selecting the archetype, template or template overlay it refers to in the library tree
+ * (on its tab), if it is in the library; else (said in the status) nothing.
+ */
+private fun definitionContextMenu(state: LibraryState, item: TreeItem): List<ContextMenuItem> {
+    val root = (item.payload as? ConstraintNode)?.constraint as? CArchetypeRoot ?: return emptyList()
+    val target = state.library?.archetypeMatchingRef(root.archetypeRef) ?: return emptyList()
+    return listOf(ContextMenuItem("Show in library tree") {
+        if (!state.showArchetype(target))
+            state.status = "${target.id.physicalId} is not in the library tree"
+    })
+}
+
 /** The choices of how the definition is shown, and the key of the colours of the specialisation statuses. */
 @Composable
-private fun DefinitionOptionsBar(view: DefinitionViewState) {
+private fun DefinitionOptionsBar(view: DefinitionViewState, colours: DefinitionColours) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -156,20 +181,21 @@ private fun DefinitionOptionsBar(view: DefinitionViewState) {
         Spacer(Modifier.width(12.dp))
         ToggleChip("Node ids", view.isNodeIds) { view.isNodeIds = !view.isNodeIds }
         ToggleChip("RM properties", view.isRmOverlay) { view.isRmOverlay = !view.isRmOverlay }
+        ToggleChip(if (view.isShowRemoved) "Hide removed" else "Show removed", !view.isShowRemoved) { view.isShowRemoved = !view.isShowRemoved }
         Spacer(Modifier.width(16.dp))
-        StatusKey()
-        Text("RM", Modifier.padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        StatusKey(colours)
+        Text("RM", Modifier.padding(horizontal = 4.dp), color = colours.rmDefault, style = MaterialTheme.typography.labelMedium)
     }
 }
 
-/** The colours of the specialisation statuses. */
+/** The colours of the specialisation statuses, the same as those of the nodes (see [DefinitionColours]). */
 @Composable
-private fun StatusKey() {
+private fun StatusKey(colours: DefinitionColours) {
     listOf(SpecialisationStatus.ADDED, SpecialisationStatus.REDEFINED, SpecialisationStatus.INHERITED).forEach { status ->
         Text(
             status.name.lowercase(),
             Modifier.padding(horizontal = 4.dp),
-            color = statusColour(status) ?: MaterialTheme.colorScheme.onSurface,
+            color = colours.status(status) ?: MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.labelMedium
         )
     }
@@ -177,8 +203,11 @@ private fun StatusKey() {
 
 // ---- Tree ----
 
-/** What the tree of a definition shows (beyond the archetype): its texts in [language], with node ids, with the RM properties not constrained. */
-data class DefinitionOptions(val language: String, val isNodeIds: Boolean, val isRmOverlay: Boolean)
+/**
+ * What the tree of a definition shows (beyond the archetype): its texts in [language], with node
+ * ids, with the RM properties not constrained, with the removed (prohibited) nodes.
+ */
+data class DefinitionOptions(val language: String, val isNodeIds: Boolean, val isRmOverlay: Boolean, val isShowRemoved: Boolean = true)
 
 /**
  * The definition of [archetype] as a tree: objects, with their attributes under them, and the
@@ -212,10 +241,14 @@ class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: Bmm
                 is CComplexObjectProxy -> emptyList()
                 is CComplexObject -> {
                     val rmProperties = rmClass(node)?.asFlatProperties()?.features?.values?.filterIsInstance<BmmProperty>()?.associateBy { it -> it.name } ?: emptyMap()
-                    node.attributes.map { it -> attributeItem(item.id, it, payload.status, rmProperties[it.rmAttributeName].takeIf { _ -> it.differentialPath == null }) } +
+                    node.attributes.filter { it -> options.isShowRemoved || !it.isProhibited }
+                        .map { it -> attributeItem(item.id, it, payload.status, rmProperties[it.rmAttributeName].takeIf { _ -> it.differentialPath == null }) } +
                         rmPropertyItems(item.id, node)
                 }
-                is CAttribute -> node.children.mapIndexed { index, it -> objectItem(item.id, it, index, payload.status) }
+                // the indexes (in the item ids) are those of the objects, whether the removed ones are shown or not
+                is CAttribute -> node.children.mapIndexed { index, it -> Pair(index, it) }
+                    .filter { (_, it) -> options.isShowRemoved || !it.isProhibited }
+                    .map { (index, it) -> objectItem(item.id, it, index, payload.status) }
                 is ArchetypeSlot ->
                     node.includes.map { it -> TreeItem("${item.id}/+${it.sourceText}", it.sourceText, "", false, SlotAssertionNode(it, true, payload.status)) } +
                         node.excludes.map { it -> TreeItem("${item.id}/-${it.sourceText}", it.sourceText, "", false, SlotAssertionNode(it, false, payload.status)) }
@@ -350,10 +383,10 @@ fun expandStructure(state: TreeState, source: TreeSource, isParentClass: ((Strin
  * none), else as its RM type and the text of its code; with its node id if shown, in the form
  * `id4.1|text|`; an attribute as its name; an RM property (not constrained) subdued, as node ids.
  */
-private fun definitionLabel(item: TreeItem, isDomainView: Boolean): List<TextPart>? =
+private fun definitionLabel(item: TreeItem, isDomainView: Boolean, colours: DefinitionColours): List<TextPart>? =
     when (val payload = item.payload) {
         is ConstraintNode -> {
-            val colour = statusColour(payload.status)?.takeIf { _ -> payload.status != SpecialisationStatus.ADDED }
+            val colour = colours.status(payload.status)
             when (val node = payload.constraint) {
                 is CObject -> {
                     val rmType = TextPart(node.rmTypeName, color = colour).takeIf { _ -> !isDomainView || payload.text == null }
@@ -364,7 +397,7 @@ private fun definitionLabel(item: TreeItem, isDomainView: Boolean): List<TextPar
             }
         }
         is SlotAssertionNode -> listOf(TextPart(if (payload.isInclude) "include" else "exclude", isSubdued = true))
-        is RmPropertyNode, is ClosureNode -> listOf(TextPart(item.label, isSubdued = true))
+        is RmPropertyNode, is ClosureNode -> listOf(TextPart(item.label, color = colours.rmDefault))
         else -> null
     }
 
@@ -459,13 +492,36 @@ fun multiplicityName(node: ArchetypeConstraint): String {
 }
 
 /** The colour of the specialisation [status] (as in the icons); null for none. */
-fun statusColour(status: SpecialisationStatus): Color? =
-    when (status) {
-        SpecialisationStatus.ADDED -> ADDED_COLOUR
-        SpecialisationStatus.REDEFINED -> REDEFINED_COLOUR
-        SpecialisationStatus.INHERITED -> INHERITED_COLOUR
-        SpecialisationStatus.UNDEFINED -> null
-    }
+/**
+ * The colours of the definition tree in the dark theme if [isDark], else the light: those of the
+ * specialisation statuses of the nodes ([status]), the same in the key of the toolbar; and of the
+ * RM ([rmDefault]: the properties not constrained, and the constraints of the RM that hold where
+ * the archetype has none, e.g. the existence of an attribute).
+ */
+class DefinitionColours(isDark: Boolean) {
+
+    /** Added nodes: bright, near-white with a touch of blue (dark theme); near-black with a touch of blue (light). */
+    val added: Color = if (isDark) Color(0xFFF3F8FF) else Color(0xFF14213D)
+
+    val redefined: Color = if (isDark) Color(0xFFF68728) else Color(0xFFE07B24)
+
+    /** Inherited nodes: a light grey (dark theme), a mid grey (light). */
+    val inherited: Color = if (isDark) Color(0xFFD2D8E0) else Color(0xFF8C919B)
+
+    val rmDefault: Color = if (isDark) Color(0xFFB9BFCA) else Color(0xFF7A7F89)
+
+    fun status(status: SpecialisationStatus): Color? =
+        when (status) {
+            SpecialisationStatus.ADDED -> added
+            SpecialisationStatus.REDEFINED -> redefined
+            SpecialisationStatus.INHERITED -> inherited
+            SpecialisationStatus.UNDEFINED -> null
+        }
+}
+
+/** The colours of the definition tree in the current theme. */
+@Composable
+fun definitionColours(): DefinitionColours = DefinitionColours(isSystemInDarkTheme())
 
 /** The columns of the tree-table of the definition of [archetype], in [language]. */
 /**
@@ -473,9 +529,9 @@ fun statusColour(status: SpecialisationStatus): Color? =
  * an attribute; the occurrences of an object, or the cardinality of an attribute (each a
  * constraint of one kind of node only); and the constraint of a leaf node.
  */
-private fun definitionColumns(archetype: Archetype, language: String): List<TableColumn<TreeItem>> =
+private fun definitionColumns(archetype: Archetype, language: String, colours: DefinitionColours): List<TableColumn<TreeItem>> =
     listOf(
-        TableColumn("Existence", 0.08f, monospace = true, links = { it -> existenceParts(it) }) { it -> existenceParts(it).joinToString("") { part -> part.text } },
+        TableColumn("Existence", 0.08f, monospace = true, links = { it -> existenceParts(it, colours) }) { it -> existenceParts(it, colours).joinToString("") { part -> part.text } },
         TableColumn("Occ./Card.", 0.1f, monospace = true) { it -> occurrencesOrCardinalityText(it) },
         TableColumn("Constraint", 0.3f, monospace = true) { it -> constraintText(it, archetype, language) }
     )
@@ -484,16 +540,16 @@ private fun definitionColumns(archetype: Archetype, language: String): List<Tabl
  * The existence of an attribute: that of the archetype; else (in grey) that of the RM property
  * it constrains; and that of an RM property shown over the definition.
  */
-private fun existenceParts(item: TreeItem): List<TextPart> =
+private fun existenceParts(item: TreeItem, colours: DefinitionColours): List<TextPart> =
     when (val payload = item.payload) {
         is ConstraintNode -> when (val node = payload.constraint) {
             is CAttribute -> when (val existence = node.existence) {
-                null -> payload.rmProperty?.let { it -> listOf(TextPart(rmExistence(it), color = RM_DEFAULT_COLOUR)) } ?: emptyList()
+                null -> payload.rmProperty?.let { it -> listOf(TextPart(rmExistence(it), color = colours.rmDefault)) } ?: emptyList()
                 else -> listOf(TextPart(existence.asString()))
             }
             else -> emptyList()
         }
-        is RmPropertyNode -> listOf(TextPart(rmExistence(payload.property), color = RM_DEFAULT_COLOUR))
+        is RmPropertyNode -> listOf(TextPart(rmExistence(payload.property), color = colours.rmDefault))
         else -> emptyList()
     }
 
@@ -530,9 +586,3 @@ private fun constraintText(item: TreeItem, archetype: Archetype, language: Strin
 private val amIcons: SvgIcons = SvgIcons("icons/am")
 
 private const val MAX_EXPANDED_ROWS: Int = 5000
-/** The colour of the constraints of the RM that hold where the archetype has none (e.g. the existence of an attribute). */
-private val RM_DEFAULT_COLOUR: Color = Color(0xFF7A7F89)
-
-private val ADDED_COLOUR: Color = Color(0xFF3B7DDD)
-private val REDEFINED_COLOUR: Color = Color(0xFFE07B24)
-private val INHERITED_COLOUR: Color = Color(0xFF8C919B)

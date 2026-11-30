@@ -65,6 +65,16 @@ models, used by `ammParser` for those of archetype libraries.)
   library directory the user chooses to the config, named by its key, if
   `ArchetypeLibraries.validCandidateLibrary` and not in the config already (`AwbApp.addLibrary`,
   else a dialog says why), saves the config, and opens the library.
+  The definition tree shows removed nodes (objects with `occurrences matches {0}`, common in flat
+  templates, and attributes with `existence matches {0}`), with their subtrees, unless hidden by
+  its "Hide removed" toggle. Flat forms keep removed nodes, with their subtrees (the flattener
+  marks a node prohibited by its own id rather than deleting it, and keeps the objects of a
+  prohibited attribute); OPTs have none (`OperationalTemplateBuilder` removes them, and the
+  attributes left with no objects).
+  A `use_archetype` node of the definition tree has a context menu item Show in library tree,
+  selecting the archetype, template or overlay it refers to in the library tree.
+  File > Config... opens `awb.cfg.json` in the editor of the platform (as the BMM workbench's
+  File > Config...), read again when a window is next focused.
   Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.
 
 The IKM ontologies (`org.splashform.archetypeIkm`, Task014) are OWL (RDF/XML, via Eclipse RDF4J)
@@ -114,6 +124,19 @@ is made by the comparator in ADL 1.4 mode, and given the parent's languages it l
 `adl2/**/<id>.adls` (replacing the `.adls` files there), `_repo.json` given `"id_coding":
 "adl14"`, and an entry (the time, e.g. `2026-04-01T13:20:01`, and the statistics, then the
 messages) appended to the log `logs/adl14_conversion.txt`; awb runs it with `--convert-adl14`.
+It also converts the repository's `.oet` templates (Task17): `OetReader` reads them,
+`OetTemplateConverter` makes the template and an overlay per constrained inclusion, by applying
+the rules (occurrences, renames and clones as specialised codes, inclusions as `use_archetype`
+nodes, `hide_on_form` as `rm_overlay` visibility) and `OetConstraints` (texts, coded terms,
+exclusions, types, quantities, counts, durations, events, names) to a copy of the saved form of
+each archetype one level deeper, then differentiating it with the comparator; an archetype
+referenced in a version not there is taken in its newest major version.
+
+AOM 2 here also has constraint strengths (`CAttribute.constraintStatus`, cADL
+`matches {preferred ...}`, also `extensible`, `example`) and the `rm_overlay` section
+(`Archetype.rmOverlay`: `rm_visibility` by path, a visibility and an alias), read from
+`rm_overlay.json`, serialised, flattened, differentiated, and merged into OPTs (an included
+archetype's settings under the path of its root).
 
 `ammParser/build.gradle.kts` then references `grammar-core`/`testFixtures` (from `grammar-tools`),
 `elParser` (from `bmm-tools`), and `grammarUtils` (from `grammar-tools`) all by coordinate rather

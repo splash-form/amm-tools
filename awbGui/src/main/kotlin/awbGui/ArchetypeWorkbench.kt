@@ -3,6 +3,7 @@
 package org.splashform.awbGui
 
 import androidx.compose.foundation.background
+import java.awt.Desktop
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -153,6 +154,8 @@ private fun FrameWindowScope.AwbMenuBar(app: AwbApp, awbWindow: AwbWindow) {
             }
             Item("Add library...", enabled = !state.isLoading) { addLibrary(app, state) }
             Separator()
+            Item("Config...") { editConfig(app, state) }
+            Separator()
             Item("Close window") { app.closeWindow(awbWindow) }
             Item("Exit") { app.exit() }
         }
@@ -209,6 +212,50 @@ private fun addLibrary(app: AwbApp, state: LibraryState) {
         }
     }
 }
+
+/**
+ * Open the config file of [app] in the editor of the platform (creating it first if there is
+ * none yet), as the BMM workbench does; if it cannot be, say why in the status of [state] and the
+ * log. The edits saved there are read again when a window of the workbench is next focused (see
+ * [AwbApp.reloadConfigIfChanged]).
+ */
+private fun editConfig(app: AwbApp, state: LibraryState) {
+    val file = app.config.file
+    if (!file.isFile)
+        app.saveConfig()
+    Thread {
+        openInEditor(file)?.let { it ->
+            state.status = "Cannot open ${file.path}: $it"
+            Logger.warn { "Cannot open ${file.path}: $it" }
+        }
+    }.apply { isDaemon = true }.start()
+}
+
+/**
+ * Open [file] in the editor of the platform (or failing that, the application it is opened with,
+ * or `xdg-open`, e.g. on Linux desktops not supported by AWT). Returns why it could not be; null
+ * if it was.
+ */
+private fun openInEditor(file: File): String? {
+    val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
+    val attempts: List<() -> Unit> = listOfNotNull(
+        desktop?.takeIf { it -> it.isSupported(Desktop.Action.EDIT) }?.let { it -> { it.edit(file) } },
+        desktop?.takeIf { it -> it.isSupported(Desktop.Action.OPEN) }?.let { it -> { it.open(file) } },
+        { ProcessBuilder(XDG_OPEN, file.absolutePath).start().let { _ -> } }
+    )
+    var error: String? = null
+    for (attempt in attempts) {
+        error = try {
+            attempt()
+            return null
+        } catch (e: Exception) {
+            e.message ?: e.toString()
+        }
+    }
+    return error
+}
+
+private const val XDG_OPEN: String = "xdg-open"
 
 /** Directory chosen by the user in a dialog titled [title], starting in [startPath]; null if cancelled. */
 private fun chooseDirectory(startPath: String?, title: String): String? {

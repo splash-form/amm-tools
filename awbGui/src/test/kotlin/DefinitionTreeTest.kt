@@ -72,6 +72,35 @@ class DefinitionTreeTest {
         assertNull((source.roots().single().payload as ConstraintNode).code)
     }
 
+    /** The events of [archetype] with a removed (prohibited) POINT_EVENT[id4] added after EVENT[id3]. */
+    private fun withRemovedEvent(isShowRemoved: Boolean): Pair<DefinitionTreeSource, TreeItem> {
+        val archetype = archetype()
+        val events = archetype.definition.attributeAtPath("/data[id2]/events")
+        events.putChild(CComplexObject("POINT_EVENT", "id4").also { it -> it.setOccurrences(MultiplicityInterval.makeProhibited()) })
+        val source = DefinitionTreeSource(archetype, archetype, null, DefinitionOptions("en", true, false, isShowRemoved))
+        return Pair(source, source.child(source.child(source.child(source.roots().single(), "data"), "HISTORY"), "events"))
+    }
+
+    @Test
+    fun removedNodesCanBeHidden() {
+        val (shown, shownEvents) = withRemovedEvent(true)
+        assertEquals(listOf("EVENT", "POINT_EVENT"), shown.children(shownEvents).map { it -> it.label })
+        val (hidden, hiddenEvents) = withRemovedEvent(false)
+        assertEquals(listOf("EVENT"), hidden.children(hiddenEvents).map { it -> it.label })
+    }
+
+    @Test
+    fun removedAttributesCanBeHidden() {
+        fun protocolShown(isShowRemoved: Boolean): Boolean {
+            val archetype = archetype()
+            archetype.definition.putAttribute(CAttribute.makeSingle("protocol").also { it -> it.setProhibited() })
+            val source = DefinitionTreeSource(archetype, archetype, null, DefinitionOptions("en", true, false, isShowRemoved))
+            return source.children(source.roots().single()).any { it -> it.label == "protocol" }
+        }
+        assertTrue(protocolShown(true))
+        assertTrue(!protocolShown(false))
+    }
+
     @Test
     fun withoutAReferenceModelThereAreNoRmProperties() {
         val source = source()
