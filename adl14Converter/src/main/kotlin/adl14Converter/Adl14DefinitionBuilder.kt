@@ -38,6 +38,7 @@ import org.splashform.aom2.model.primitive.ValueInterval
 import org.splashform.bmmModel.metaModel.feature.BmmContainerProperty
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.bmmModel.metaModel.type.BmmContainerType
+import org.splashform.terminology.TerminologyAccess
 import java.math.BigDecimal
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -60,6 +61,7 @@ import java.util.IdentityHashMap
  *    ADL 1.4 default), and then any occurrences, existence or cardinality the same as the RM
  *    default is removed; `CLUSTER.items` cardinality `{0..*}` becomes `{1..*}`; an attribute
  *    with no constraint left (`matches {*}`) is removed;
+ *  - the units of `C_DV_QUANTITY` are checked against the units repository (see [checkUnits]);
  *  - the archetype id regexes of slots get any minor version (`\.v1` -> `\.v1\..*`);
  *  - the node ids of objects under single-valued attributes whose terms are `@ internal @` are
  *    listed in [internalCodes], so that their terms are left out of the terminology.
@@ -72,8 +74,12 @@ class Adl14DefinitionBuilder(
     terminology: Adl14TerminologyBuilder,
     termConstraints: Adl14TermConstraintConverter,
     messages: Adl14ConversionMessages,
-    parent: Adl14Conversion? = null
+    parent: Adl14Conversion? = null,
+    terminologyAccess: TerminologyAccess? = null
 ) {
+
+    /** The units repository, for checking the units of quantities, if there is one. */
+    private val units: TerminologyAccess? = terminologyAccess?.takeIf { it -> it.units.isValid }
 
     /**
      * The conversion of the specialisation parent, if any: its saved (flat) form, with ADL 2
@@ -240,13 +246,15 @@ class Adl14DefinitionBuilder(
         uncodedObjects.add(quantity)
         attr.putChild(quantity)
 
+        val items = (odin["list"] as? JsonObject)?.values?.mapNotNull { it -> it as? JsonObject } ?: emptyList()
+        checkUnits(stringOf(odin, "property"), items.mapNotNull { it -> stringOf(it, "units") }, attr.path)
+
         (odin["property"] as? JsonPrimitive)?.contentOrNull?.let { property ->
             val constraint = Adl14TermCodeConstraint.parse(property)
             termConstraints.convert(constraint, quantity)?.let { (code, _) ->
                 quantity.putAttribute(CAttribute.makeSingle("property").also { it -> it.putChild(CTerminologyCode().also { c -> c.constraint = code }) })
             }
         }
-        val items = (odin["list"] as? JsonObject)?.values?.mapNotNull { it -> it as? JsonObject } ?: emptyList()
         val assumed = odin["assumed_value"] as? JsonObject
         when {
             items.size == 1 -> {
@@ -285,6 +293,38 @@ class Adl14DefinitionBuilder(
             }
         }
     }
+
+    /**
+     * Check the [unitSymbols] of a `C_DV_QUANTITY` at [path] against the units repository, if
+     * there is one: its [property] (`[openehr::122]`) must be a property of the repository, and
+     * each unit (a UCUM code, or a symbol of the repository) a unit of it; with no property, each
+     * unit must be a unit of some property.
+     * Problems are reported as warnings, naming the properties a unit is of, if any.
+     */
+    private fun checkUnits(property: String?, unitSymbols: List<String>, path: String) {
+        val access = units ?: return
+        val propertyCode = property?.let { it -> Adl14TermCodeConstraint.parse(it) }
+            ?.takeIf { it -> it.terminologyId.equals(TerminologyAccess.OPENEHR, ignoreCase = true) }?.codes?.firstOrNull()
+        val measurableProperty = propertyCode?.let { it -> access.property(it) }
+        if (property != null && measurableProperty == null)
+            messages.warning("$C_DV_QUANTITY at $path: property $property not in the units repository")
+        val allUnits = access.units.units.values.flatten()
+        unitSymbols.forEach { symbol ->
+            // archetypes give UCUM codes (e.g. mm[Hg], ug), the repository both those and display symbols (μg)
+            val propertiesOfSymbol = allUnits.filter { it -> it.ucum == symbol || it.symbol == symbol }.map { it -> it.property }.distinct()
+            when {
+                measurableProperty != null && measurableProperty !in propertiesOfSymbol ->
+                    messages.warning("$C_DV_QUANTITY at $path: units \"$symbol\" not a unit of $measurableProperty ($property)" +
+                        unitOf(propertiesOfSymbol))
+                measurableProperty == null && propertiesOfSymbol.isEmpty() ->
+                    messages.warning("$C_DV_QUANTITY at $path: units \"$symbol\" not in the units repository")
+            }
+        }
+    }
+
+    /** The properties a unit is of, for a message; empty if none. */
+    private fun unitOf(properties: List<Any>): String =
+        if (properties.isEmpty()) "; not in the units repository" else "; a unit of ${properties.joinToString()}"
 
     /** An ordinal constraint, as a `DV_ORDINAL` (or `DV_SCALE`) object with a `[value, symbol]` tuple. */
     private fun buildOrdinal(ctx: Cadl14Parser.COrdinalContext, attr: CAttribute) {

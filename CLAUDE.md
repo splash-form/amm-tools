@@ -102,7 +102,8 @@ reads an archetype with its own grammars (`Adl14Lexer`/`Adl14Parser`, line-orien
 ADL 1.4 domain types `C_DV_QUANTITY <...>` and term constraints `[local::at1, at2]`), the ODIN
 sections by the shredder's `OdinReader`. `Adl14ArchetypeConverter` builds an AOM 2 archetype with
 ADL 2 codes (`Adl14Codes`: the shredder's conversions, and new codes from 9000 as in Archie),
-with `Adl14DefinitionBuilder`, `Adl14TermConstraintConverter` (value sets, bindings, rubrics
+with `Adl14DefinitionBuilder` (which also checks the units of `C_DV_QUANTITY` against the
+units repository, as warnings), `Adl14TermConstraintConverter` (value sets, bindings, rubrics
 from the SPLASH terminology) and `Adl14TerminologyBuilder`; `Adl14Conversion.legacyAdl2`
 serialises it and restores the ADL 1.4 codes (`Adl14CodeRestorer`). A specialised archetype is
 converted after its parent, in its saved (flat) form, its objects with no node ids taking those

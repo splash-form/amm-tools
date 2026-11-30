@@ -150,7 +150,7 @@ class Adl14ArchetypeConverter(rmModel: BmmModel, terminologyAccess: TerminologyA
         terminologyBuilder.parentTerminology = parent?.archetype?.terminology
         terminologyBuilder.parentCodeMaps = parent?.lineageCodeMaps ?: emptyList()
         val termConstraints = Adl14TermConstraintConverter(codes, terminologyBuilder, terminologyAccess, messages)
-        val definitionBuilder = Adl14DefinitionBuilder(rmModel, codes, terminologyBuilder, termConstraints, messages, parent)
+        val definitionBuilder = Adl14DefinitionBuilder(rmModel, codes, terminologyBuilder, termConstraints, messages, parent, terminologyAccess)
 
         val definition = definitionBuilder.build(definitionCtx)
 

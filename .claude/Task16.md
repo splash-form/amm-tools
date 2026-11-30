@@ -141,3 +141,16 @@ Use the repository in /home/thomas/dev/karolinska/karolinska-test for testing. T
 - It prints a summary, with the archetypes not converted and why.
 - If the repository is a library of the config, it is shredded again and rebuilt, so that `-k` compiles the new files.
 - Tried on Karolinska with `-k all`: 690 converted, then 687 validated and 2 failed validation, and the exports, reports and knowledge graph were written.
+
+## Unit checks (2026-11-30)
+
+- `Adl14DefinitionBuilder.checkUnits` checks each `C_DV_QUANTITY` against the units repository, if there is one, and reports any problem as a warning in the conversion log, with the path. Three things are checked:
+  - the property (`[openehr::NNN]`) must be a property of the repository;
+  - each unit must be a unit of that property, matched by UCUM code or symbol; the warning names the properties the unit is of, if any;
+  - with no property, each unit must be a unit of some property.
+- Karolinska gives 206 warnings. Most are gaps in the units repository:
+  - frequency and rate units: `1/min`, `1/wk`, `1/d`, `1/mo`, `1/a`, `g/wk`, `cm/wk`;
+  - flow rates: `L/min`, `mL/s`;
+  - `dB`, `mm[h2O]`, `uV.ms`, `dm3`, and the US cooking measures.
+- The repository's `ucum` column also has some lowercase litres (`ml/s`, `ml/h`), which aren't valid UCUM.
+- A few are errors in the sources, e.g. `cc3`, and length rates under the property Arbitrary.
