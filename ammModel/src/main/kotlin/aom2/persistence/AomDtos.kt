@@ -84,6 +84,7 @@ sealed class ArchetypeDto {
     abstract val isGenerated: Boolean
     abstract val definition: CComplexObjectDto
     abstract val rules: List<AssertionDto>?
+    abstract val rmOverlay: RmOverlayDto?
     abstract val terminology: TerminologyDto
 }
 
@@ -116,6 +117,7 @@ data class AuthoredArchetypeDto(
     override val translations: Map<String, TranslationDetailsDto> = emptyMap(),
     override val definition: CComplexObjectDto,
     override val rules: List<AssertionDto>? = null,
+    @SerialName("rm_overlay") override val rmOverlay: RmOverlayDto? = null,
     override val terminology: TerminologyDto,
     override val annotations: Map<String, Map<String, Map<String, String>>>? = null
 ) : ArchetypeDto(), AuthoredArchetypeParts
@@ -136,6 +138,7 @@ data class TemplateDto(
     override val translations: Map<String, TranslationDetailsDto> = emptyMap(),
     override val definition: CComplexObjectDto,
     override val rules: List<AssertionDto>? = null,
+    @SerialName("rm_overlay") override val rmOverlay: RmOverlayDto? = null,
     override val terminology: TerminologyDto,
     override val annotations: Map<String, Map<String, Map<String, String>>>? = null,
     /** Ids of the template's overlays. */
@@ -150,6 +153,7 @@ data class TemplateOverlayDto(
     @SerialName("is_generated") override val isGenerated: Boolean = false,
     override val definition: CComplexObjectDto,
     override val rules: List<AssertionDto>? = null,
+    @SerialName("rm_overlay") override val rmOverlay: RmOverlayDto? = null,
     override val terminology: TerminologyDto
 ) : ArchetypeDto()
 
@@ -169,12 +173,26 @@ data class OperationalTemplateDto(
     override val translations: Map<String, TranslationDetailsDto> = emptyMap(),
     override val definition: CComplexObjectDto,
     override val rules: List<AssertionDto>? = null,
+    @SerialName("rm_overlay") override val rmOverlay: RmOverlayDto? = null,
     override val terminology: TerminologyDto,
     override val annotations: Map<String, Map<String, Map<String, String>>>? = null,
     @SerialName("component_terminologies") val componentTerminologies: Map<String, TerminologyDto> = emptyMap()
 ) : ArchetypeDto(), AuthoredArchetypeParts
 
 /** An assertion, held as source text (as in the model). */
+/** The `rm_overlay` section: the visibility settings, by path. */
+@Serializable
+data class RmOverlayDto(
+    @SerialName("rm_visibility") val rmVisibility: Map<String, RmVisibilityDto> = emptyMap()
+)
+
+/** A visibility setting: `hide` or `show`, and an alias (a term code `terminology::code`). */
+@Serializable
+data class RmVisibilityDto(
+    val visibility: String? = null,
+    val alias: String? = null
+)
+
 @Serializable
 data class AssertionDto(
     @SerialName("source_text") val sourceText: String,
@@ -286,6 +304,8 @@ data class CAttributeDto(
     val existence: MultiplicityDto? = null,
     val cardinality: CardinalityDto? = null,
     @SerialName("differential_path") val differentialPath: String? = null,
+    /** The constraint strength (`extensible`, `preferred`, `example`), if non-binding. */
+    @SerialName("constraint_status") val constraintStatus: String? = null,
     val children: List<CObjectDto> = emptyList()
 )
 

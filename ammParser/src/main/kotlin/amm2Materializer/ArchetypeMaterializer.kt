@@ -1,5 +1,6 @@
 package org.splashform.amm2Materializer
 
+import org.splashform.aom2.model.archetype.RmOverlay
 import org.splashform.adl2Common.ArchetypeEnv
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -59,6 +60,7 @@ class ArchetypeMaterializer(metatype: String, path: String) {
         return readSection(statusReporter, METADATA_FILE) { _ ->
             materializeAuthoredArchetype(parts.metadata, languageDto, description, parts.terminology, parts.annotations).also { it ->
                 it.definition = parts.definition
+                it.rmOverlay = readRmOverlay(statusReporter)
                 if (it is Template)
                     it.setOverlays(overlayIds())
             }
@@ -74,9 +76,16 @@ class ArchetypeMaterializer(metatype: String, path: String) {
         return readSection(statusReporter, METADATA_FILE) { _ ->
             materializeTemplateOverlay(parts.metadata, parts.terminology).also { it ->
                 it.definition = parts.definition
+                it.rmOverlay = readRmOverlay(statusReporter)
             }
         }
     }
+
+    /** The rm_overlay section, from `rm_overlay.json`, if there is one. */
+    private fun readRmOverlay(statusReporter: CompileStatusReporter): RmOverlay? =
+        File(archetypeDir, RM_OVERLAY_FILE).takeIf { it -> it.isFile }?.let { _ ->
+            readSection(statusReporter, RM_OVERLAY_FILE) { it -> materializeRmOverlay(readJsonObject(it)) }
+        }
 
     /** Original language from `language.json`, or null (with errors in [statusReporter]) if it can't be read. */
     fun readOriginalLanguage(statusReporter: CompileStatusReporter): String? =
@@ -266,6 +275,7 @@ class ArchetypeMaterializer(metatype: String, path: String) {
         const val DESCRIPTION_DIR: String = "description"
         const val TERMINOLOGY_DIR: String = "terminology"
         const val DEFINITION_FILE: String = "model/definition.cdl"
+        const val RM_OVERLAY_FILE: String = "rm_overlay.json"
         const val ID_FILE: String = "id"
         const val OVERLAYS_DIR: String = "overlays"
     }

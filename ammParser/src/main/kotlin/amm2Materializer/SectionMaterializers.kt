@@ -1,6 +1,11 @@
 package org.splashform.amm2Materializer
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import org.splashform.aom2.model.archetype.RmOverlay
+import org.splashform.aom2.model.archetype.RmVisibility
+import org.splashform.aom2.model.archetype.VisibilityType
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.splashform.aom2.model.archetype.ArchetypeHrid
@@ -95,6 +100,24 @@ fun materializeTerminology(
     valueSets.forEach { (id, dto) -> terminology.valueSets[id] = dto.toValueSet() }
     return terminology
 }
+
+/**
+ * Builds the [RmOverlay] of an artefact from the decoded contents of its `rm_overlay.json`: the
+ * `rm_visibility` settings by path, each with a `visibility` (`hide`, `show`) and an `alias` (a
+ * term code, e.g. `[local::at12]`, kept as `local::at12`).
+ */
+fun materializeRmOverlay(json: JsonObject): RmOverlay = RmOverlay().also { overlay ->
+    (json[RM_VISIBILITY_KEY] as? JsonObject)?.forEach { (path, value) ->
+        val obj = value as? JsonObject ?: return@forEach
+        val visibility = (obj[VISIBILITY_KEY] as? JsonPrimitive)?.contentOrNull
+        val alias = (obj[ALIAS_KEY] as? JsonPrimitive)?.contentOrNull?.trim()?.removePrefix("[")?.removeSuffix("]")
+        overlay.rmVisibility[path] = RmVisibility(visibility?.let { it -> VisibilityType.fromKeyword(it) }, alias)
+    }
+}
+
+private const val RM_VISIBILITY_KEY: String = "rm_visibility"
+private const val VISIBILITY_KEY: String = "visibility"
+private const val ALIAS_KEY: String = "alias"
 
 /**
  * Builds the [AuthoredArchetype] itself from the decoded contents of `metadata.json`, plus the

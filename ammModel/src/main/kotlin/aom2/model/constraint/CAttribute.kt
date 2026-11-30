@@ -1,5 +1,7 @@
 package org.splashform.aom2.model.constraint
 
+import org.splashform.aom2.model.primitive.ConstraintStatus
+
 import org.splashform.aom2.visitor.CVisitor
 import org.splashform.aom2.model.archetype.MultiplicityInterval
 import org.splashform.aom2.model.primitive.CPrimitiveObject
@@ -59,6 +61,13 @@ class CAttribute(
     var existence: MultiplicityInterval? = existence
 
     var cardinality: Cardinality? = cardinality
+
+    /**
+     * The strength of the constraint on this attribute's values (cADL `matches {preferred ...}`):
+     * non-binding (extensible, preferred, example) if set, else (null) binding, i.e. required, or
+     * in a specialised archetype, that of the parent.
+     */
+    var constraintStatus: ConstraintStatus? = null
 
     /** Takes account of a differential path, if one exists. */
     override val path: String
@@ -403,6 +412,7 @@ class CAttribute(
     override fun deepCopy(): CAttribute =
         CAttribute(rmAttributeName, isMultiple, existence?.deepCopy(), cardinality?.deepCopy()).also { ca ->
             copyStateTo(ca)
+            ca.constraintStatus = constraintStatus
             differentialPath?.let { it -> ca.setDifferentialPath(it) }
             children.forEach { child -> ca.putChild(child.deepCopy()) }
         }

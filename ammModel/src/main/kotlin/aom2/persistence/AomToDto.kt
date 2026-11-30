@@ -1,5 +1,6 @@
 package org.splashform.aom2.persistence
 
+import org.splashform.aom2.model.archetype.RmOverlay
 import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.Assertion
 import org.splashform.aom2.model.archetype.AuthoredArchetype
@@ -55,6 +56,7 @@ object AomToDto {
             translations = translations(archetype.translations),
             definition = complexObject(archetype.definition),
             rules = rules(archetype.rules),
+            rmOverlay = rmOverlay(archetype.rmOverlay),
             terminology = terminology(archetype.terminology),
             annotations = annotations(archetype.annotations),
             componentTerminologies = archetype.componentTerminologies.mapValues { (_, compTerminology) -> terminology(compTerminology) }
@@ -74,6 +76,7 @@ object AomToDto {
             translations = translations(archetype.translations),
             definition = complexObject(archetype.definition),
             rules = rules(archetype.rules),
+            rmOverlay = rmOverlay(archetype.rmOverlay),
             terminology = terminology(archetype.terminology),
             annotations = annotations(archetype.annotations),
             overlayIds = archetype.overlays.toList()
@@ -93,6 +96,7 @@ object AomToDto {
             translations = translations(archetype.translations),
             definition = complexObject(archetype.definition),
             rules = rules(archetype.rules),
+            rmOverlay = rmOverlay(archetype.rmOverlay),
             terminology = terminology(archetype.terminology),
             annotations = annotations(archetype.annotations)
         )
@@ -103,6 +107,7 @@ object AomToDto {
             isGenerated = archetype.isGenerated,
             definition = complexObject(archetype.definition),
             rules = rules(archetype.rules),
+            rmOverlay = rmOverlay(archetype.rmOverlay),
             terminology = terminology(archetype.terminology)
         )
 
@@ -147,6 +152,11 @@ object AomToDto {
     private fun translations(translations: Map<String, TranslationDetails>): Map<String, TranslationDetailsDto> =
         translations.mapValues { (_, trans) -> TranslationDetailsDto(trans.language, trans.author.toMap(), trans.accreditation, trans.otherDetails.toMap()) }
 
+    private fun rmOverlay(rmOverlay: RmOverlay?): RmOverlayDto? =
+        rmOverlay?.takeIf { it -> !it.isEmpty }?.let { it ->
+            RmOverlayDto(it.rmVisibility.mapValues { (_, v) -> RmVisibilityDto(v.visibility?.keyword, v.alias) })
+        }
+
     private fun annotations(annotations: ResourceAnnotations?): Map<String, Map<String, Map<String, String>>>? =
         annotations?.documentation?.mapValues { (_, pathTable) -> pathTable.mapValues { (_, items) -> items.toMap() } }
 
@@ -180,6 +190,7 @@ object AomToDto {
         existence = multiplicity(ca.existence),
         cardinality = ca.cardinality?.let { it -> cardinality(it) },
         differentialPath = ca.differentialPath,
+        constraintStatus = ca.constraintStatus?.keyword,
         children = ca.children.map { it -> cObject(it) }
     )
 

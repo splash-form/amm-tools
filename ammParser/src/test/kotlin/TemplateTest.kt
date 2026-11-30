@@ -1,4 +1,7 @@
 import org.splashform.adl2Common.ArchetypeEnv
+import org.splashform.aom2.model.archetype.RmOverlay
+import org.splashform.aom2.model.archetype.RmVisibility
+import org.splashform.aom2.model.archetype.VisibilityType
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.BeforeEach
@@ -20,6 +23,7 @@ import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
@@ -101,6 +105,11 @@ class TemplateTest {
         assertTrue(opt.componentTerminologies.keys.containsAll(CLINICAL_INFO_OVERLAY_IDS + PATIENT_EVENT_INFO_ID), opt.componentTerminologies.keys.toString())
         assertTrue(opt.componentTerminologies.keys.containsAll(listOf("openEHR-EHR-ADMIN_ENTRY.t_patient_event_info_ds_sf-1.v1.0.0", "openEHR-EHR-ADMIN_ENTRY.t_patient_event_info_ds_sf-2.v1.0.0")))
 
+        // the removed (prohibited) objects and attributes of the flat forms are not in the OPT
+        CIterator(opt.definition).doAllOnEntry { node, _ ->
+            if (node is CObject || node is CAttribute) assertTrue(!node.isProhibited, "prohibited node in the OPT: ${node.path}")
+        }
+
         // every use_archetype node refers to a full archetype id, and has the filler's structure grafted in
         val cArchRoots = archetypeRoots(opt.definition)
         assertTrue(cArchRoots.isNotEmpty())
@@ -119,6 +128,27 @@ class TemplateTest {
         // OPT paths
         assertEquals("/content[Allergies & adverse reactions]", opt.annotatedPath("/content[id0.2]", "en", false))
         assertEquals("/content[id0.2]/data[id3:openEHR-EHR-EVALUATION.t_clinical_info_ds_sf-1.v1.0.0]", opt.optPath("/content[id0.2]/data[id3]"))
+    }
+
+    /**
+     * The rm_overlay settings of the template and of the overlays it includes are in the OPT, those
+     * of an overlay at their paths from its root (`use_archetype` node) in the template.
+     */
+    @Test
+    fun operationalTemplateHasRmOverlays() {
+        val template = compileTemplate(CLINICAL_INFO_ID)
+        val library = ArchetypeEnv.libraries.currentLibrary
+        template.safeFlatArchetype.rmOverlay = RmOverlay().also { it ->
+            it.rmVisibility["/content[id0.3]"] = RmVisibility(VisibilityType.HIDE, null)
+        }
+        library.archetypeWithId(CLINICAL_INFO_OVERLAY_IDS.first()).safeFlatArchetype.rmOverlay = RmOverlay().also { it ->
+            it.rmVisibility["/data[id3]"] = RmVisibility(VisibilityType.SHOW, "local::at1")
+            it.rmVisibility["/content[id0.3]"] = RmVisibility(VisibilityType.SHOW, null)
+        }
+        val rmOverlay = assertNotNull(template.opt.rmOverlay)
+        assertEquals(RmVisibility(VisibilityType.HIDE, null), rmOverlay.rmVisibility["/content[id0.3]"])
+        assertEquals(RmVisibility(VisibilityType.SHOW, "local::at1"), rmOverlay.rmVisibility["/content[id0.2]/data[id3]"])
+        assertEquals(RmVisibility(VisibilityType.SHOW, null), rmOverlay.rmVisibility["/content[id0.2]/content[id0.3]"])
     }
 
     @Test

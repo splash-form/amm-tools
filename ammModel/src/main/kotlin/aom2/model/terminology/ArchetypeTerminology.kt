@@ -66,6 +66,12 @@ class ArchetypeTerminology private constructor(
     var conceptCode: String = conceptCode
         private set
 
+    /** Set [conceptCode], e.g. to that of a specialisation of the archetype being made from a copy of its parent. */
+    fun setConceptCode(code: String) {
+        require(Adl2TermCodeTools.isValidRootIdCode(code)) { "root_code_valid" }
+        conceptCode = code
+    }
+
     /** Term definitions, keyed by code, keyed by language. */
     val termDefinitions: MutableMap<String, MutableMap<String, ArchetypeTerm>> = mutableMapOf()
 

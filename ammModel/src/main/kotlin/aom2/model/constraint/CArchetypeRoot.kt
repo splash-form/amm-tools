@@ -32,7 +32,8 @@ class CArchetypeRoot(
             return p.asString()
         }
 
-    fun validArchetypeRef(id: String): Boolean = ArchetypeHrid.isValidOpenRef(id)
+    /** True if [id] is a reference to an archetype, or (in a flat form, see [convertToFlat]) an archetype id, e.g. `...v0.0.1-alpha`. */
+    fun validArchetypeRef(id: String): Boolean = ArchetypeHrid.isValidOpenRef(id) || ArchetypeHrid.isValidAdl2Id(id)
 
     /** As [CObject.cCongruentTo], plus: [archetypeRef] must also match. */
     override fun cCongruentTo(other: CObject): Boolean =

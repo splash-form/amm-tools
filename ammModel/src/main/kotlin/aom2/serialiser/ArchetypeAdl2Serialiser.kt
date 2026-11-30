@@ -17,6 +17,7 @@ import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_SPECIALIZE
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_TEMPLATE
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_TEMPLATE_OVERLAY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_TERMINOLOGY
+import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_RM_OVERLAY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_UID
 import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.AuthoredArchetype
@@ -41,8 +42,7 @@ import org.splashform.aom2.visitor.CObjectVisitorIterator
  * `ADL_2_ENGINE.serialise_native` (generation of the sections): the definition is serialised by
  * [Cadl2SyntaxSerialiser], and the ODIN sections by [OdinSyntaxWriter].
  *
- * Not serialised yet: the rules section (not yet in the model, since rules are not converted),
- * and the rm_overlay section (not in the model).
+ * Not serialised yet: the rules section (not yet in the model, since rules are not converted).
  */
 class ArchetypeAdl2Serialiser : AnySerialiser {
 
@@ -84,6 +84,9 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
         visitor.finalise()
         val defSerialised = visitor.result.toString()
 
+        // rm_overlay
+        val rmOverlaySerialised = archetype.rmOverlay?.takeIf { it -> !it.isEmpty }?.let { it -> odinWriter.rmOverlaySection(it) } ?: ""
+
         // terminology
         val termSerialised = odinWriter.terminologySection(archetype.terminology)
 
@@ -98,7 +101,7 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
             ""
 
         // put it all together
-        return serialiseFromParts(archetype, asOverlay, langSerialised, descSerialised, defSerialised, termSerialised, annSerialised, compTermsSerialised)
+        return serialiseFromParts(archetype, asOverlay, langSerialised, descSerialised, defSerialised, rmOverlaySerialised, termSerialised, annSerialised, compTermsSerialised)
     }
 
     private fun serialiseFromParts(
@@ -107,6 +110,7 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
         langSerialised: String,
         descSerialised: String,
         defSerialised: String,
+        rmOverlaySerialised: String,
         termSerialised: String,
         annSerialised: String,
         compTermsSerialised: String
@@ -143,6 +147,12 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
                 append(formatItem(FMT_NEWLINE))
             append(applyStyle(symbol(SYM_DEFINITION), STYLE_KEYWORD) + formatItem(FMT_NEWLINE))
             append(defSerialised)
+        }
+
+        // rm_overlay section
+        if (rmOverlaySerialised.isNotEmpty()) {
+            append(formatItem(FMT_NEWLINE) + applyStyle(symbol(SYM_RM_OVERLAY), STYLE_KEYWORD) + formatItem(FMT_NEWLINE))
+            append(rmOverlaySerialised)
         }
 
         // terminology section

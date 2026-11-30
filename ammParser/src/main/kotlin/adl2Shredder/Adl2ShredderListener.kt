@@ -245,9 +245,11 @@ class Adl2ShredderListener(
 
     override fun exitRulesSection(ctx: Adl2Parser.RulesSectionContext) {}
 
+    /** If the artefact is ADL 1.4-coded, the codes of the section (in its paths and aliases) are converted. */
     override fun enterRmOverlaySection(ctx: Adl2Parser.RmOverlaySectionContext) {
-        current.rmOverlay = readOdinSection(ctx.odinText(),
+        val rmOverlay = readOdinSection(ctx.odinText(),
             Adl2ReaderDefinitions.RM_OVERLAY_SECTION_NAME, ctx.RM_OVERLAY_HEADER().symbol.line)
+        current.rmOverlay = rmOverlay?.let { it -> codeConverters[current]?.convertRmOverlay(it) ?: it }
     }
 
     override fun exitRmOverlaySection(ctx: Adl2Parser.RmOverlaySectionContext) {}

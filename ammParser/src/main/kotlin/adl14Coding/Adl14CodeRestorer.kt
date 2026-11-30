@@ -115,8 +115,15 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
      * ADL 1.4 codes restored from [codeMaps] (ADL 2 to ADL 1.4 codes): its own, then those of its
      * parents, in order.
      */
-    fun restoreAdl(text: String, archetypeId: String, codeMaps: List<Map<String, String>>): String {
-        codeLookups[archetypeId] = CodeLookup(archetypeId, codeMaps)
+    fun restoreAdl(text: String, archetypeId: String, codeMaps: List<Map<String, String>>): String =
+        restoreAdl(text, mapOf(archetypeId to codeMaps))
+
+    /**
+     * [text], artefacts serialised by `ArchetypeAdl2Serialiser` (e.g. a template followed by its
+     * overlays), with the ADL 1.4 codes of each restored from its code maps in [codeMapsById].
+     */
+    fun restoreAdl(text: String, codeMapsById: Map<String, List<Map<String, String>>>): String {
+        codeMapsById.forEach { (id, maps) -> codeLookups[id] = CodeLookup(id, maps) }
         val state = AdlState()
         return text.split(LINE_SEPARATOR).mapNotNull { it -> restoreAdlLine(it, state) }.joinToString(LINE_SEPARATOR)
             .also { _ -> state.reportUnrestored() }
@@ -287,6 +294,7 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
                 when (state.section) {
                     DEFINITION_SECTION, RULES_SECTION -> restoreCadlLine(line, indent, state)
                     TERMINOLOGY_SECTION, ANNOTATIONS_SECTION, COMPONENT_TERMINOLOGIES_SECTION -> restoreOdinLine(line, indent, state)
+                    RM_OVERLAY_SECTION -> restoreRmOverlayLine(line, state)
                     else -> line
                 }
             }
@@ -342,6 +350,31 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
                 null
             }
         }
+    }
+
+    /**
+     * An rm_overlay [line]: the node ids of the path keying a setting, and an alias code, are
+     * restored. A path of a template runs through the archetype roots it includes, into the codes
+     * of those archetypes, which may not be in the template's code maps: a node id not found is
+     * restored by the inverse of the conversion of ADL 1.4 node ids (`id5` -> `at0004`, `id9001`
+     * -> `at9001`), which is the same for all archetypes.
+     */
+    private fun restoreRmOverlayLine(line: String, state: AdlState): String {
+        val withPaths = ODIN_KEY_REGEX.find(line)?.let { m ->
+            val path = m.groupValues[1]
+            val restored = PATH_ID_CODE_REGEX.replace(path) { it -> "[" + (state.lookup.find(it.groupValues[1]) ?: inverseIdCode(it.groupValues[1])) + "]" }
+            line.replaceFirst("[\"$path\"]", "[\"$restored\"]")
+        } ?: line
+        return LOCAL_TERM_CODE_REGEX.replace(withPaths) { it -> "[local::" + restoreCode(it.groupValues[1], state.lookup) + "]" }
+    }
+
+    /** The ADL 1.4 code converted to the ADL 2 node id [code] by `Adl2TermCodeTools.adl14IdCodeToAdl2IdCode`. */
+    private fun inverseIdCode(code: String): String {
+        val topLevel = code.removePrefix(ID_CODE_LEADER).substringBefore(".")
+        val rest = code.removePrefix(ID_CODE_LEADER).substring(topLevel.length)
+        val n = topLevel.toIntOrNull() ?: return code
+        val legacyTop = if (n in 1..ZERO_PADDED_LIMIT) "%04d".format(n - 1) else topLevel
+        return "at$legacyTop$rest"
     }
 
     // -------- JSON --------
@@ -491,11 +524,22 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
         const val RULES_SECTION: String = "rules"
         const val TERMINOLOGY_SECTION: String = "terminology"
         const val ANNOTATIONS_SECTION: String = "annotations"
+        const val RM_OVERLAY_SECTION: String = "rm_overlay"
+        const val ID_CODE_LEADER: String = "id"
+
+        /** The largest ADL 2 node id converted from a zero-padded ADL 1.4 code (`at0999` -> `id1000`). */
+        const val ZERO_PADDED_LIMIT: Int = 1000
+
+        /** A local term code, e.g. the alias `[local::at12]` of an rm_overlay setting. */
+        val LOCAL_TERM_CODE_REGEX: Regex = Regex("""\[local::((?:at|ac)[0-9]+(?:\.[0-9]+)*)\]""")
+
+        /** A node id code in a path. */
+        val PATH_ID_CODE_REGEX: Regex = Regex("""\[(id[0-9]+(?:\.[0-9]+)*)\]""")
         const val COMPONENT_TERMINOLOGIES_SECTION: String = "component_terminologies"
 
         val SECTION_KEYWORDS: Set<String> = setOf(
             "specialize", "specialise", "language", "description", DEFINITION_SECTION, RULES_SECTION,
-            "rm_overlay", TERMINOLOGY_SECTION, ANNOTATIONS_SECTION, COMPONENT_TERMINOLOGIES_SECTION
+            RM_OVERLAY_SECTION, TERMINOLOGY_SECTION, ANNOTATIONS_SECTION, COMPONENT_TERMINOLOGIES_SECTION
         )
 
         /** An archetype root node, e.g. `[id5, openEHR-EHR-CLUSTER.device.v1.0.0]` (group 1: the archetype id). */

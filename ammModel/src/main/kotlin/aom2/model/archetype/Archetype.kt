@@ -105,6 +105,9 @@ open class Archetype protected constructor(
 
     var rules: MutableList<Assertion>? = null
 
+    /** The `rm_overlay` section, if any: the visibility and aliases of RM attributes and nodes. */
+    var rmOverlay: RmOverlay? = null
+
     var terminology: ArchetypeTerminology = terminology
 
     // -------- Status --------
@@ -568,6 +571,7 @@ open class Archetype protected constructor(
         target.parentArchetypeId = parentArchetypeId
         // assertions are immutable, so can be shared with the copy
         target.rules = rules?.toMutableList()
+        target.rmOverlay = rmOverlay?.deepCopy()
         target.isDifferential = isDifferential
         target.isValid = isValid
         target.isDirty = isDirty

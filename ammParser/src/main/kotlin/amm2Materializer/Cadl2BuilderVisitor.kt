@@ -21,6 +21,7 @@ import org.splashform.aom2.model.primitive.CPrimitiveObject
 import org.splashform.aom2.model.primitive.CReal
 import org.splashform.aom2.model.primitive.CString
 import org.splashform.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.model.primitive.ConstraintStatus
 import org.splashform.aom2.model.primitive.CTime
 import org.splashform.aom2.model.primitive.ValueInterval
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
@@ -171,7 +172,10 @@ class Cadl2BuilderVisitor(
         else
             buildDifferentialPathAttribute(ctx.adlPath()!!.text, ctx, existence, explicitCardinality)
 
-        attribute?.let { attr -> children.forEach { attr.putChild(it) } }
+        attribute?.let { attr ->
+            attr.constraintStatus = tailCtx.constraintStrength()?.let { it -> ConstraintStatus.fromKeyword(it.text) }
+            children.forEach { attr.putChild(it) }
+        }
         attributeStack.addLast(attribute)
     }
 

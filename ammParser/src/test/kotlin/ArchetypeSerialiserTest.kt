@@ -12,6 +12,13 @@ import org.splashform.amm2Materializer.MATERIALIZER_JSON
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.serialiser.Cadl2SyntaxSerialiser
+import org.splashform.aom2.serialiser.ArchetypeAdl2Serialiser
+import org.splashform.aom2.model.archetype.RmVisibility
+import org.splashform.aom2.model.archetype.VisibilityType
+import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CIterator
+import org.splashform.aom2.model.primitive.CTerminologyCode
+import org.splashform.aom2.model.primitive.ConstraintStatus
 import org.splashform.aom2.visitor.CObjectVisitorIterator
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
@@ -90,6 +97,49 @@ class ArchetypeSerialiserTest {
             assertEquals(flat.allPaths, materialised.allPaths)
             assertEquals(flat.terminology.termCodes, materialised.terminology.termCodes)
         }
+    }
+
+    /** A constraint strength (`matches {preferred ...}`) is read into its attribute, and serialised again. */
+    @Test
+    fun constraintStrengthRoundTrips() {
+        useCkmLibrary()
+        val ara = compile(CERVIX_INSPECTION_ID)
+        val adl = ara.serialiseFlatAdl2(includeRm = false)
+        val marker = "defining_code matches {["
+        assertTrue(marker in adl, "no terminology constraint in $CERVIX_INSPECTION_ID")
+        val withStrength = adl.replaceFirst(marker, "defining_code matches {preferred [")
+
+        val reporter = CompileStatusReporter(CERVIX_INSPECTION_ID)
+        val materialised = assertNotNull(ArchetypeMaterializer(AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE,
+            reshred(withStrength, CERVIX_INSPECTION_ID, "strength").path).materialize(reporter), reporter.statuses.toString())
+        val attrs = mutableListOf<CAttribute>()
+        CIterator(materialised.definition).doAllOnEntry { node, _ -> (node as? CAttribute)?.let { it -> attrs.add(it) } }
+        val preferred = attrs.filter { it -> it.constraintStatus == ConstraintStatus.PREFERRED }
+        assertEquals(1, preferred.size)
+        assertEquals(ConstraintStatus.PREFERRED, (preferred[0].children.single() as CTerminologyCode).effectiveConstraintStatus)
+        assertTrue("defining_code matches {preferred [" in definitionText(materialised), definitionText(materialised))
+    }
+
+    /** An rm_overlay section is read into the archetype's [RmOverlay], and serialised again. */
+    @Test
+    fun rmOverlayRoundTrips() {
+        useCkmLibrary()
+        val ara = compile(CERVIX_INSPECTION_ID)
+        val flat = ara.flatArchetypeProcessed(false)
+        val path = flat.allPaths.first { it -> it.count { c -> c == '/' } >= 2 }
+        val section = "rm_overlay\n\trm_visibility = <\n\t\t[\"$path\"] = <\n\t\t\tvisibility = <\"hide\">\n\t\t\talias = <[local::at3]>\n\t\t>\n" +
+            "\t\t[\"/subject\"] = <\n\t\t\tvisibility = <\"show\">\n\t\t>\n\t>\n\n"
+        val adl = ara.serialiseFlatAdl2(includeRm = false).replaceFirst("\nterminology\n", "\n$section" + "terminology\n")
+
+        val reporter = CompileStatusReporter(CERVIX_INSPECTION_ID)
+        val materialised = assertNotNull(ArchetypeMaterializer(AmmDefinitions.ARTEFACT_TYPE_ARCHETYPE,
+            reshred(adl, CERVIX_INSPECTION_ID, "rm-overlay").path).materialize(reporter), reporter.statuses.toString())
+        val rmOverlay = assertNotNull(materialised.rmOverlay)
+        assertEquals(RmVisibility(VisibilityType.HIDE, "local::at3"), rmOverlay.rmVisibility[path])
+        assertEquals(RmVisibility(VisibilityType.SHOW, null), rmOverlay.rmVisibility["/subject"])
+
+        val serialised = ArchetypeAdl2Serialiser().serialise(materialised)
+        assertTrue("\nrm_overlay\n" in serialised && "alias = <[local::at3]>" in serialised && "visibility = <\"show\">" in serialised, serialised)
     }
 
     /**

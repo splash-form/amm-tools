@@ -1,5 +1,8 @@
 package org.splashform.amm2Flattener
 
+import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.archetype.RmOverlay
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.OperationalTemplate
@@ -48,9 +51,31 @@ class OperationalTemplateBuilder private constructor(template: Template, include
     private fun execute() {
         fillersOnCurrentPath.clear()
         overlayFillerDefinitions(opt, 0)
+        removeProhibited(opt.definition)
         opt.removeTerminologyUnusedCodes()
         opt.rebuild()
     }
+
+    /**
+     * Remove the prohibited nodes below [obj], with their subtrees, which the flat forms keep
+     * (e.g. the prohibition of a node redefined by a specialised code), but which have no
+     * instances: objects with `occurrences matches {0}`, and attributes with `existence matches
+     * {0}`, or whose objects are all removed.
+     */
+    private fun removeProhibited(obj: CComplexObject) {
+        obj.attributes.toList().forEach { attr ->
+            if (obj.isTupleAttribute(attr)) return@forEach
+            val hadChildren = attr.hasChildren
+            attr.children.filter { it -> it.isProhibited }.forEach { it -> attr.removeChild(it) }
+            if (attr.isProhibited || (hadChildren && !attr.hasChildren))
+                obj.removeAttribute(attr)
+            else
+                attr.children.forEach { it -> (it as? CComplexObject)?.let { child -> removeProhibited(child) } }
+        }
+    }
+
+    private fun CComplexObject.isTupleAttribute(attr: CAttribute): Boolean =
+        attributeTuples.any { it -> it.members.any { m -> m === attr } }
 
     /**
      * Used to track usage of the same archetype on the current descent path, due to recursive /
@@ -130,6 +155,11 @@ class OperationalTemplateBuilder private constructor(template: Template, include
                         // perform overlays on supplier archetype first
                         overlayFillerDefinitions(suppExpandedArch, depth + 1)
                         suppExpandedArchRootCco.attributes.forEach { attr -> cArchRoot.putAttribute(attr.deepCopy()) }
+
+                        // and its rm_overlay settings, under the path of the root (those of the including archetype prevail)
+                        suppExpandedArch.rmOverlay?.let { suppOverlay ->
+                            (flatArch.rmOverlay ?: RmOverlay().also { it -> flatArch.rmOverlay = it }).mergeFrom(suppOverlay, cArchRoot.path)
+                        }
                     }
                 }
             }

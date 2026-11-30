@@ -48,7 +48,7 @@ object ShreddedArchetypeWriter {
         archetype.description?.let { it -> writeDescription(it, archetypeDir) }
         archetype.terminology?.let { it -> writeTerminology(it, archetypeDir) }
         archetype.annotations?.let { it -> writeAnnotations(it, archetypeDir) }
-        archetype.rmOverlay?.let { it -> writeJson(it, File(archetypeDir, "rm_overlay.json")) }
+        archetype.rmOverlay?.let { it -> writeJson(it, File(archetypeDir, org.splashform.amm2Materializer.ArchetypeMaterializer.RM_OVERLAY_FILE)) }
         archetype.componentTerminologies?.let { it ->
             writeJson(it, File(archetypeDir, "component_terminologies.json"))
         }

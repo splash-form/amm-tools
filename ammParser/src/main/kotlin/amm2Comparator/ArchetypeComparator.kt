@@ -120,6 +120,7 @@ class ArchetypeComparator private constructor(flatParent: AuthoredArchetype, fla
         reduceTranslations()
         differentiateRules()
         differentiateAnnotations()
+        differentiateRmOverlay()
 
         result.setGeneratedDifferential()
         result.isValid = false
@@ -243,6 +244,14 @@ class ArchetypeComparator private constructor(flatParent: AuthoredArchetype, fla
         result.rules?.removeAll { it -> parentRules.remove(it.asString()) }
         if (result.rules?.isEmpty() == true)
             result.rules = null
+    }
+
+    /** Remove the rm_overlay settings the same as the parent's. */
+    private fun differentiateRmOverlay() {
+        val rmOverlay = result.rmOverlay ?: return
+        flatParent.rmOverlay?.let { parent -> rmOverlay.rmVisibility.entries.removeAll { (path, v) -> parent.rmVisibility[path] == v } }
+        if (rmOverlay.isEmpty)
+            result.rmOverlay = null
     }
 
     /** Remove the annotations the same as the parent's. */

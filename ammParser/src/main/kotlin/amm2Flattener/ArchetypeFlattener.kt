@@ -1,5 +1,6 @@
 package org.splashform.amm2Flattener
 
+import org.splashform.aom2.model.archetype.RmOverlay
 import org.splashform.amm2Validator.ArchetypePathAnalyser
 import org.splashform.ammUtils.objectGraph.OgPath
 import org.splashform.aom2.model.archetype.Archetype
@@ -151,6 +152,11 @@ class ArchetypeFlattener private constructor(
             archFlatOut.mergeAnnotationsFromResource(archDiffChild)
         }
 
+        // rm_overlay: the parent's settings, with the child's added or overriding them
+        archDiffChild.rmOverlay?.let { childOverlay ->
+            (archFlatOut.rmOverlay ?: RmOverlay().also { it -> archFlatOut.rmOverlay = it }).mergeFrom(childOverlay, overriding = true)
+        }
+
         archFlatOut.isValid = true
         archFlatOut.rebuild()
     }
@@ -238,15 +244,21 @@ class ArchetypeFlattener private constructor(
         // --------------------- STEP 3: perform C_ATTRIBUTE overrides -------------------------
         if (caDiff.isProhibited) {
             // existence = {0}; for correct data validation we need the attribute marked as
-            // prohibited, otherwise it appears that the attribute is allowed; it will be removed
-            // during full template expansion
+            // prohibited, otherwise it appears that the attribute is allowed; it is kept in the
+            // flat form, with its objects (shown as removed), and removed in operational
+            // templates (see OperationalTemplateBuilder)
             caOutput.setProhibited()
-            caOutput.removeAllChildren()
             caOutput.specialisationStatus = SpecialisationStatus.REDEFINED
         } else {
             // all attributes: overlay the attribute existence if that has been changed
             caDiff.existence?.let { ex ->
                 caOutput.existence = ex.deepCopy()
+                caOutput.specialisationStatus = SpecialisationStatus.REDEFINED
+            }
+
+            // and its constraint strength
+            caDiff.constraintStatus?.let { it ->
+                caOutput.constraintStatus = it
                 caOutput.specialisationStatus = SpecialisationStatus.REDEFINED
             }
 
@@ -487,9 +499,12 @@ class ArchetypeFlattener private constructor(
                         coOverrideTarget = target
 
                         if (coChildDiff.isProhibited) {
-                            // ------ REMOVE: delete node in output; capture insert point before doing deletion --------
-                            (caOutput.childAfter(target) ?: caOutput.childBefore(target))?.let { it -> coOutputInsertPos = it }
-                            caOutput.removeChild(target)
+                            // ------ REMOVE: the node is kept in the flat form, prohibited (occurrences {0}), with
+                            // its subtree (shown as removed); it is removed in operational templates (see
+                            // OperationalTemplateBuilder) --------
+                            target.setOccurrences(MultiplicityInterval.makeProhibited())
+                            target.specialisationStatus = SpecialisationStatus.REDEFINED
+                            coOutputInsertPos = target
                         } else {
                             overlayCoNode(caOutput, target, coChildDiff)
 

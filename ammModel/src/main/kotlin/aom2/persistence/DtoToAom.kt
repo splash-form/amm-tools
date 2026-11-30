@@ -1,5 +1,8 @@
 package org.splashform.aom2.persistence
 
+import org.splashform.aom2.model.archetype.RmOverlay
+import org.splashform.aom2.model.archetype.RmVisibility
+import org.splashform.aom2.model.archetype.VisibilityType
 import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.Assertion
@@ -89,6 +92,13 @@ object DtoToAom {
         }
         result.parentArchetypeId = dto.parentArchetypeId
         result.rules = rules?.toMutableList()
+        result.rmOverlay = dto.rmOverlay?.let { it ->
+            RmOverlay().also { overlay ->
+                it.rmVisibility.forEach { (path, v) ->
+                    overlay.rmVisibility[path] = RmVisibility(v.visibility?.let { vis -> VisibilityType.fromKeyword(vis) }, v.alias)
+                }
+            }
+        }
         if (isDifferential)
             result.setDifferential()
         else
@@ -184,6 +194,7 @@ object DtoToAom {
     private fun attribute(dto: CAttributeDto): CAttribute =
         CAttribute(dto.rmAttributeName, dto.isMultiple, multiplicity(dto.existence), dto.cardinality?.let { it -> cardinality(it) }).also { ca ->
             dto.differentialPath?.let { it -> ca.setDifferentialPath(it) }
+            ca.constraintStatus = dto.constraintStatus?.let { it -> ConstraintStatus.fromKeyword(it) }
             dto.children.forEach { it -> ca.putChild(cObject(it)) }
         }
 

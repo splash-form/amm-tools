@@ -14,6 +14,9 @@ enum class ConstraintStatus {
 
     companion object {
         fun fromDisplayName(name: String): ConstraintStatus? = entries.firstOrNull { it.displayName == name }
+
+        /** The status of the cADL keyword [keyword] (e.g. `preferred`); null if none. */
+        fun fromKeyword(keyword: String): ConstraintStatus? = entries.firstOrNull { it.keyword == keyword }
     }
 
     val displayName: String
@@ -23,6 +26,10 @@ enum class ConstraintStatus {
             PREFERRED -> "Preferred"
             EXAMPLE -> "Example"
         }
+
+    /** The cADL keyword of this status, at the start of an attribute's constraint, e.g. `matches {preferred [ac1]}`. */
+    val keyword: String
+        get() = name.lowercase()
 
     override fun toString(): String = displayName
 }

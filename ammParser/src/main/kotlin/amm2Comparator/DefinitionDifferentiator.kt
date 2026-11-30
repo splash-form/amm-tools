@@ -140,10 +140,10 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
             removeSameExistenceAndCardinality(obj, attr, parentAttr)
             attr.specialisationStatus = when {
                 parentAttr == null -> SpecialisationStatus.ADDED
-                attr.existence != null || attr.cardinality != null -> SpecialisationStatus.REDEFINED
+                attr.existence != null || attr.cardinality != null || attr.constraintStatus != null -> SpecialisationStatus.REDEFINED
                 else -> SpecialisationStatus.INHERITED
             }
-            if (parentAttr != null && !attr.hasChildren && attr.existence == null && attr.cardinality == null)
+            if (parentAttr != null && !attr.hasChildren && attr.existence == null && attr.cardinality == null && attr.constraintStatus == null)
                 obj.removeAttribute(attr)
         }
     }
@@ -304,6 +304,9 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
             parentCardinality != null -> if (attr.cardinality == parentCardinality) attr.cardinality = null
             attr.cardinality == rmCardinality(obj.rmTypeName, attr.rmAttributeName) -> attr.cardinality = null
         }
+        // the constraint strength, if the same as the parent's (inherited)
+        if (attr.constraintStatus == parentAttr?.constraintStatus)
+            attr.constraintStatus = null
     }
 
     /** The existence of the property [propName] of [typeName] in the reference model; null if it has no such property. */

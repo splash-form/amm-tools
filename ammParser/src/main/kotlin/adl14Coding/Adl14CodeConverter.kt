@@ -75,6 +75,9 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
         private val PATH_CODE_REGEX: Regex = Regex("""\[(at$CODE_PATTERN)\]""")
 
         private const val TERM_DEFINITIONS_KEY: String = "term_definitions"
+        private const val RM_VISIBILITY_KEY: String = "rm_visibility"
+        private const val ALIAS_KEY: String = "alias"
+        private val LOCAL_CODE_REGEX: Regex = Regex("""(local::)((?:at|ac)[0-9]+(?:\.[0-9]+)*)""")
         private const val TERM_BINDINGS_KEY: String = "term_bindings"
         private const val VALUE_SETS_KEY: String = "value_sets"
         private const val VALUE_SET_ID_KEY: String = "id"
@@ -152,6 +155,30 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
                 else -> value
             }
         })
+    }
+
+    /**
+     * Converted rm_overlay section, in JSON form: the paths keying the `rm_visibility` settings
+     * (node ids), and their aliases (value codes, e.g. `[local::at0012]`).
+     */
+    fun convertRmOverlay(rmOverlay: JsonElement): JsonElement {
+        val obj = rmOverlay as? JsonObject ?: return rmOverlay
+        return JsonObject(obj.mapValues { (key, value) ->
+            if (key == RM_VISIBILITY_KEY && value is JsonObject)
+                JsonObject(value.entries.associate { (path, setting) ->
+                    convertPaths(path) to ((setting as? JsonObject)?.let { it ->
+                        JsonObject(it.mapValues { (k, v) -> if (k == ALIAS_KEY) convertAlias(v) else v })
+                    } ?: setting)
+                })
+            else
+                value
+        })
+    }
+
+    /** An alias term code, e.g. `[local::at0012]`, with its code converted as a value code. */
+    private fun convertAlias(alias: JsonElement): JsonElement {
+        val text = (alias as? JsonPrimitive)?.contentOrNull ?: return alias
+        return JsonPrimitive(LOCAL_CODE_REGEX.replace(text) { it -> it.groupValues[1] + convertValueCode(it.groupValues[2]) })
     }
 
     /** Converted annotations section, in JSON form: the paths keying the documentation. */

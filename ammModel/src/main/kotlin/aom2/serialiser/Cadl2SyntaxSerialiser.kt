@@ -1,5 +1,7 @@
 package org.splashform.aom2.serialiser
 
+import org.splashform.aom2.model.primitive.ConstraintStatus
+
 import org.splashform.aom2.common.Adl2SyntaxDefinitions
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_AFTER
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_ANY
@@ -103,8 +105,9 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
         // output occurrences
         serialiseOccurrences(node)
 
-        // output 'matches {%N', unless prohibited or any allowed
-        if (!node.isProhibited && !node.anyAllowed) {
+        // output 'matches {%N', unless any allowed; a prohibited object (occurrences {0}) of a flat
+        // form keeps its subtree (shown as removed)
+        if (hasBlock(node)) {
             result.append(applyStyle(symbol(SYM_MATCHES), STYLE_OPERATOR) + formatItem(FMT_SPACE))
             result.append(symbol(SYM_START_CBLOCK))
             result.append(formatItem(FMT_NEWLINE))
@@ -112,7 +115,7 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
     }
 
     override fun endCComplexObject(node: CComplexObject, depth: Int) {
-        if (!node.isProhibited && !node.anyAllowed) {
+        if (hasBlock(node)) {
             // deal with attribute tuples
             node.attributeTuples.forEach { attrTuple ->
                 startCAttributeTuple(attrTuple, depth + 1)
@@ -125,6 +128,9 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
         }
         result.append(formatItem(FMT_NEWLINE))
     }
+
+    /** True if [node] has a `matches {...}` block: if it has attributes (or tuples). */
+    private fun hasBlock(node: CComplexObject): Boolean = node.hasAttributes || node.hasAttributeTuples
 
     override fun startArchetypeSlot(node: ArchetypeSlot, depth: Int) {
         serialiseSiblingOrder(node, depth)
@@ -180,10 +186,14 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
             serialiseExistence(node)
             serialiseCardinality(node)
 
-            // output 'matches {%N'
-            if (!node.anyAllowed && !node.isProhibited) {
+            // output 'matches {%N', with any constraint strength: 'matches {preferred %N'
+            // a prohibited attribute (existence {0}) of a flat form keeps its objects (shown as removed)
+            if (node.hasChildren) {
                 result.append(applyStyle(symbol(SYM_MATCHES), STYLE_OPERATOR) + formatItem(FMT_SPACE))
                 result.append(symbol(SYM_START_CBLOCK))
+                node.constraintStatus?.takeIf { it -> it != ConstraintStatus.REQUIRED }?.let { it ->
+                    result.append(applyStyle(it.keyword, STYLE_KEYWORD) + formatItem(FMT_SPACE))
+                }
                 result.append(formatItem(FMT_NEWLINE))
             }
         }
@@ -199,7 +209,7 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
                     lastObjectInline = false
                 }
 
-                !node.anyAllowed && !node.isProhibited -> {
+                node.hasChildren -> {
                     result.append(createIndent(depth))
                     result.append(symbol(SYM_END_CBLOCK))
                 }

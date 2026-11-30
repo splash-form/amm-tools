@@ -48,6 +48,7 @@ object Adl2SyntaxDefinitions {
     const val SYM_TERMINOLOGY: Int = 66
     const val SYM_ANNOTATIONS: Int = 67
     const val SYM_COMPONENT_TERMINOLOGIES: Int = 68
+    const val SYM_RM_OVERLAY: Int = 69
 
     /** Literal forms of the cADL symbols. */
     val CADL_SYMBOLS: Map<Int, String> = mapOf(
@@ -88,7 +89,8 @@ object Adl2SyntaxDefinitions {
         SYM_RULES to "rules",
         SYM_TERMINOLOGY to "terminology",
         SYM_ANNOTATIONS to "annotations",
-        SYM_COMPONENT_TERMINOLOGIES to "component_terminologies"
+        SYM_COMPONENT_TERMINOLOGIES to "component_terminologies",
+        SYM_RM_OVERLAY to "rm_overlay"
     )
 
     // ---------------- Other definitions ----------------

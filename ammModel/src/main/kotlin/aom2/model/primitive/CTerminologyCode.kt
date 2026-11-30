@@ -63,8 +63,9 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject(no
     val isConstraintValueSet: Boolean
         get() = Adl2TermCodeTools.isValueSetCode(constraint)
 
+    /** [constraintStatus], else that of the attribute this constraint is on, else required. */
     val effectiveConstraintStatus: ConstraintStatus
-        get() = constraintStatus ?: ConstraintStatus.REQUIRED
+        get() = constraintStatus ?: parent?.constraintStatus ?: ConstraintStatus.REQUIRED
 
     /** True if [value], an at-code, is one of the allowed codes in the value set(s) of this constraint. */
     fun validValue(value: String): Boolean =

@@ -1,5 +1,7 @@
 package org.splashform.aom2.serialiser
 
+import org.splashform.aom2.model.archetype.RmOverlay
+
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.resource.ResourceAnnotations
 import org.splashform.resource.ResourceDescription
@@ -82,6 +84,20 @@ class OdinSyntaxWriter : AnySerialiser {
     /** The terminology section, from [terminology]. */
     fun terminologySection(terminology: ArchetypeTerminology): String =
         OdinBuilder(1).also { it -> writeTerminology(it, terminology) }.toString()
+
+    /** The rm_overlay section, from [rmOverlay]. */
+    fun rmOverlaySection(rmOverlay: RmOverlay): String {
+        val out = OdinBuilder(1)
+        out.obj("rm_visibility") {
+            rmOverlay.rmVisibility.forEach { (path, v) ->
+                out.keyedObj(path) {
+                    v.visibility?.let { it -> out.string("visibility", it.keyword) }
+                    v.alias?.let { it -> out.termCode("alias", it.substringBefore("::"), it.substringAfter("::")) }
+                }
+            }
+        }
+        return out.toString()
+    }
 
     /** The annotations section, from [annotations]. */
     fun annotationsSection(annotations: ResourceAnnotations): String {

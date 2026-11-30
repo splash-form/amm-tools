@@ -304,9 +304,9 @@ class ArchetypeComparatorTest {
                 when {
                     diff == null -> {
                         failed++
-                        if (removesOrAdds(ara, parent)) null else "$id: comparison failed: ${messages(reporter)}"
+                        if (addsLanguages(ara, parent)) null else "$id: comparison failed: ${messages(reporter)}"
                     }
-                    removesOrAdds(ara, parent) -> "$id: comparison not failed"
+                    addsLanguages(ara, parent) -> "$id: comparison not failed"
                     else -> {
                         diff.isValid = true
                         val reflat = ArchetypeFlattener.flatten(parent, diff, ara.refModel)
@@ -329,6 +329,16 @@ class ArchetypeComparatorTest {
      * True if the source of [ara] prohibits an object (one of [parent] it doesn't redefine), or
      * has a language [parent] doesn't.
      */
+    /**
+     * True if the source of [ara] has a language [parent] doesn't. (A prohibition doesn't make the
+     * comparison fail: the flat form keeps the node prohibited, with occurrences {0}.)
+     */
+    private fun addsLanguages(ara: ArchLibArchetype, parent: AuthoredArchetype): Boolean {
+        val diff = ara.safeDifferentialArchetype as AuthoredArchetype
+        val parentLanguages = parent.terminology.termDefinitions.keys + parent.translations.keys
+        return !parentLanguages.containsAll(diff.terminology.termDefinitions.keys + diff.translations.keys)
+    }
+
     private fun removesOrAdds(ara: ArchLibArchetype, parent: AuthoredArchetype): Boolean {
         val diff = ara.safeDifferentialArchetype as AuthoredArchetype
         var prohibits = false
