@@ -173,7 +173,12 @@ class Cadl2BuilderVisitor(
             buildDifferentialPathAttribute(ctx.adlPath()!!.text, ctx, existence, explicitCardinality)
 
         attribute?.let { attr ->
-            attr.constraintStatus = tailCtx.constraintStrength()?.let { it -> ConstraintStatus.fromKeyword(it.text) }
+            attr.constraintStatus = tailCtx.constraintStrength()?.let { it ->
+                ConstraintStatus.fromKeyword(it.text).also { status ->
+                    if (status == null || status == ConstraintStatus.REQUIRED)
+                        reportError(it, AdlMessages.message("VCSTR", it.text))
+                }?.takeIf { status -> status != ConstraintStatus.REQUIRED }
+            }
             children.forEach { attr.putChild(it) }
         }
         attributeStack.addLast(attribute)

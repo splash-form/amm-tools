@@ -131,6 +131,7 @@ object AdlMessages {
             "VCAMs" to "single-valued attribute at path $1 cardinality does not conform to cardinality $2 of container attribute in reference model",
             "WCARMC" to "attribute name '$1' in object node at $2 (type=$3) is a computed property in reference model",
             "VCATU" to "cADL object duplicate attribute '$1'",
+            "VCSTR" to "unknown constraint strength '$1' (one of preferred, extensible, example)",
             // not in Eiffel original (whose parser fails on a precondition instead)
             "VTPLC" to "tuple constraint $1 on object node $2: tuple $3 has $4 value(s), but the tuple has $5 attribute(s)",
 
