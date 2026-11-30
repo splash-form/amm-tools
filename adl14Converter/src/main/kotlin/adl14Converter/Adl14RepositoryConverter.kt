@@ -19,6 +19,10 @@ class Adl14RepositoryConversionSummary {
 
     var convertedSpecialised: Int = 0
 
+    var templateFiles: Int = 0
+
+    var templatesConverted: Int = 0
+
     /** The archetypes not converted (errors), by source file (relative to `adl14/`). */
     val failures: MutableMap<String, List<Adl14ConversionMessage>> = sortedMapOf()
 
@@ -30,7 +34,8 @@ class Adl14RepositoryConversionSummary {
 
     /** The statistics of the conversion, on one line. */
     val statistics: String
-        get() = "$converted of $sourceFiles archetypes converted ($convertedSpecialised specialised), ${failures.size} not converted"
+        get() = "$converted of $sourceFiles archetypes converted ($convertedSpecialised specialised), " +
+            "$templatesConverted of $templateFiles templates converted, ${failures.size} not converted"
 
     /**
      * The entry of this conversion in the log [Adl14RepositoryConverter.LOG_FILE]: the time (e.g.
@@ -78,6 +83,7 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
         const val REPOSITORY_FILE: String = "_repo.json"
         const val LOG_FILE: String = "logs/adl14_conversion.txt"
         const val SOURCE_EXTENSION: String = "adl"
+        const val TEMPLATE_EXTENSION: String = "oet"
         const val TARGET_EXTENSION: String = "adls"
         private const val ID_CODING_KEY: String = "id_coding"
         private const val ADL14_CODING: String = "adl14"
@@ -139,6 +145,31 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
             target.writeText(text)
             summary.converted++
             if (source.parentId != null) summary.convertedSpecialised++
+            result.messages.messages.takeIf { it -> it.isNotEmpty() }?.let { it -> summary.warnings[path] = it }
+        }
+
+        // the templates, on the conversions of the archetypes
+        val templateConverter = OetTemplateConverter(conversions.filterValues { it -> it.archetype != null }, terminologyAccess)
+        val templateFiles = sourceDir.walkTopDown().filter { it -> it.isFile && it.extension == TEMPLATE_EXTENSION }.sorted().toList()
+        summary.templateFiles = templateFiles.size
+        templateFiles.forEach { file ->
+            val path = relativePath(file)
+            val result = try {
+                templateConverter.convert(OetReader.read(file))
+            } catch (e: Exception) {
+                summary.failures[path] = listOf(Adl14ConversionMessage(true, "not read: ${e.message}"))
+                return@forEach
+            }
+            val text = result.legacyAdl2()
+            val template = result.template
+            if (text == null || template == null) {
+                summary.failures[path] = result.messages.messages.filter { it -> it.isError }
+                return@forEach
+            }
+            val target = File(File(targetDir, file.parentFile.relativeTo(sourceDir).path), template.archetypeId.physicalId + "." + TARGET_EXTENSION)
+            target.parentFile.mkdirs()
+            target.writeText(text)
+            summary.templatesConverted++
             result.messages.messages.takeIf { it -> it.isNotEmpty() }?.let { it -> summary.warnings[path] = it }
         }
 

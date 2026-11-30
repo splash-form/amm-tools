@@ -9,11 +9,16 @@ import org.splashform.bmmCompiler.BmmEnv
 import org.splashform.archetypeCompiler.ArchetypeCompilerBuildArgs
 import org.splashform.archetypeCompiler.ArchetypeLibraryCompiler
 import org.splashform.archetypeCompiler.CompilationState
+import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.terminology.TerminologyEnv
 import java.io.File
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.constraint.CIterator
+import org.splashform.aom2.model.constraint.CObject
 
 /**
  * Converts the non-specialised ADL 1.4 archetypes of the Karolinska test repository (`adl14/`)
@@ -39,12 +44,13 @@ class Adl14ConverterTest {
         }
         warnings.forEach { (text, count) -> println("$count x $text") }
         summary.failures.forEach { (file, messages) -> println("$file: ${messages.take(3)}") }
-        println("${summary.converted} converted (${summary.convertedSpecialised} specialised), ${summary.failures.size} failed, of ${summary.sourceFiles}")
+        println(summary.statistics)
         // the conversion's entry is appended to the log, starting with the time and statistics
         val entry = log.readText().substring(logLength).trimStart()
         assertTrue(Regex("""^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d ADL 1.4 conversion: ${Regex.escape(summary.statistics)}\n""").containsMatchIn(entry), entry.take(200))
         // 3 children whose parents are missing; reference_sequence.v1, whose root code is at0018;
-        // person_name-individual_provider.v0, diverging from its parent
+        // person_name-individual_provider.v0, diverging from its parent; 2 templates whose root
+        // archetypes are not found in any version (GECCO core, eReferral)
         assertTrue(summary.failures.size <= EXPECTED_FAILURES, "${summary.failures.size} archetypes not converted")
     }
 
@@ -78,6 +84,45 @@ class Adl14ConverterTest {
             }
         }
         errorCounts.entries.sortedByDescending { it -> it.value }.forEach { (key, count) -> println("$count x ${examples[key]}") }
+        // the operational templates of the valid templates, with the rm_overlay settings of the template merged in
+        var opts = 0
+        var optsWithRmOverlay = 0
+        val optFailures = mutableListOf<String>()
+        library.doAllArchetypes { ara ->
+            if (ara is ArchLibTemplate && ara.compilationState == CompilationState.VALIDATED) {
+                try {
+                    val opt = ara.opt
+                    opts++
+                    if (opt.rmOverlay?.isEmpty == false) optsWithRmOverlay++
+                } catch (e: Exception) {
+                    optFailures.add("${ara.id.physicalId}: ${e::class.simpleName}: ${e.message}")
+                }
+            }
+        }
+        optFailures.take(10).forEach { it -> println("OPT not generated: $it") }
+        val templateStates = sortedMapOf<String, Int>()
+        library.doAllArchetypes { ara -> if (ara is ArchLibTemplate) templateStates.merge(ara.compilationState.displayName, 1, Int::plus) }
+        println("template states: $templateStates")
+        val templateErrors = sortedMapOf<String, Int>()
+        library.doAllArchetypes { ara ->
+            if (ara is ArchLibTemplate && ara.compilationState != CompilationState.VALIDATED)
+                ara.errors.statuses.values.flatten().filter { it -> it.level != LogLevel.WARN }.forEach { st ->
+                    templateErrors.merge(st.message.replace(Regex("""[0-9]+"""), "N").take(160), 1, Int::plus)
+                }
+        }
+        templateErrors.entries.sortedByDescending { it -> it.value }.take(15).forEach { (m, n) -> println("TEMPLATE ERROR $n x $m") }
+        println("$opts OPTs generated ($optsWithRmOverlay with rm_overlay), ${optFailures.size} failed")
+        assertTrue(optFailures.isEmpty(), "${optFailures.size} OPTs not generated")
+
+        // the removed (prohibited) nodes of an overlay are in its flat form, but not in the OPT of its template
+        library.archetypeWithId("openEHR-EHR-INSTRUCTION.t_eprescription_fhir-1.v1.0.0")?.let { overlay ->
+            val flat = overlay.safeFlatArchetype
+            assertTrue(prohibitedObjects(flat.definition) > 0, "no prohibited objects in the flat form of ${overlay.id.physicalId}")
+        }
+        (library.archetypeWithId("openEHR-EHR-COMPOSITION.t_eprescription_fhir.v1.0.0") as? ArchLibTemplate)?.let { template ->
+            assertEquals(0, prohibitedObjects(template.opt.definition), "prohibited objects in the OPT of ${template.id.physicalId}")
+        }
+
         val libraryIds = mutableSetOf<String>()
         library.doAllArchetypes { ara -> libraryIds.add(ara.id.physicalId) }
         val fileIds = File(repo, "adl2").walkTopDown().filter { it -> it.extension == "adls" }.map { it -> it.nameWithoutExtension }.toSet()
@@ -86,8 +131,14 @@ class Adl14ConverterTest {
         assertTrue(validCount >= MIN_VALID, "only $validCount archetypes valid (minimum $MIN_VALID)")
     }
 
+    private fun prohibitedObjects(root: CComplexObject): Int {
+        var count = 0
+        CIterator(root).doAllOnEntry { node, _ -> if (node is CObject && node.isProhibited) count++ }
+        return count
+    }
+
     private companion object {
-        const val EXPECTED_FAILURES: Int = 5
+        const val EXPECTED_FAILURES: Int = 7
 
         /** All but individual_credentials (VACMCO) and composition_metadata_tc (VDTE), errors of their sources. */
         const val MIN_VALID: Int = 687
