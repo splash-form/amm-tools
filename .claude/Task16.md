@@ -154,3 +154,46 @@ Use the repository in /home/thomas/dev/karolinska/karolinska-test for testing. T
   - `dB`, `mm[h2O]`, `uV.ms`, `dm3`, and the US cooking measures.
 - The repository's `ucum` column also has some lowercase litres (`ml/s`, `ml/h`), which aren't valid UCUM.
 - A few are errors in the sources, e.g. `cc3`, and length rates under the property Arbitrary.
+
+## Units repository additions (2026-11-30)
+
+The changes are in `~/Splash/splashlang/units/property_units/units.csv`, which is untracked in its repository and has not been committed.
+
+### UCUM fixes
+
+- Litres take a capital L in UCUM: `l/h`, `l/s`, `ml/h`, `ml/min`, `ml/s` and `g/(100.ml)` are corrected.
+- `l/m` (which meant litres per metre) becomes `L/min`, and `[cft_i]/m` becomes `[cft_i]/min`.
+- `Ps/s` becomes `Pa/s`.
+- `4uV.S` (micro-siemens) becomes `4.uV.s`, the Ashman unit.
+
+### New rows (47)
+
+- **Frequencies:** `/s`, `/h`, `/d`, `/wk`, `/mo`, `/a`; and the Julian year `a_j` under Time.
+- **Time fractions:** `h/d`, `h/wk`, `h/mo`, `h/a`, `d/wk`, `d/mo`, `d/a`, `wk/mo`, `wk/a`, `mo/a`.
+- **Mass rates:** kg, g, mg, ug and `[oz_av]` per day, week and month.
+- **Length rates:** cm and mm per day, week and month.
+- **Volumes:** `dm3`, and US and metric cups, tablespoons and teaspoons.
+- **Others:** `dB`, `uV.ms`, `mV.ms`, `J/min`.
+
+### Checker
+
+- `1/x` is treated as the same unit as `/x`.
+- UCUM annotations (`{SPL}`) are ignored when matching.
+
+### Remaining warnings on Karolinska: 44, all errors in the archetypes
+
+- **Wrong case:** `mm[h2O]` and `mm[h2O]/s` (UCUM is `mm[H2O]`), and `ml/dl`.
+- **Not UCUM:** `cc3`, `nanogm/ml`.
+- **Wrong property:**
+  - `g` under Volume, `[foz_us]` under Mass;
+  - the GFR unit `mL/min/{1.73_m2}` under Flow Rate, Volume;
+  - rates under the property Arbitrary (`755`).
+- **Physically wrong:** `4.uV.ms{Ashman units}` (an Ashman unit is 4 µV·s).
+- **Other:** `[openehr::0]` as a property, and a blank unit.
+
+### Doubtful conversion factors, left unchanged
+
+- `l/h` = 0.36; it should be 2.778e-7.
+- `g/d` and `g/24h` = 6.672e-6; they should be 1.157e-8.
+- `/min` = 1, marked primary; it should be 1.667e-2.
+- `mo` = 0.

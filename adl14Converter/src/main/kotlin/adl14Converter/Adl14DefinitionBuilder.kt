@@ -311,7 +311,7 @@ class Adl14DefinitionBuilder(
         val allUnits = access.units.units.values.flatten()
         unitSymbols.forEach { symbol ->
             // archetypes give UCUM codes (e.g. mm[Hg], ug), the repository both those and display symbols (μg)
-            val propertiesOfSymbol = allUnits.filter { it -> it.ucum == symbol || it.symbol == symbol }.map { it -> it.property }.distinct()
+            val propertiesOfSymbol = allUnits.filter { it -> it.symbol == symbol || sameUcum(it.ucum, symbol) }.map { it -> it.property }.distinct()
             when {
                 measurableProperty != null && measurableProperty !in propertiesOfSymbol ->
                     messages.warning("$C_DV_QUANTITY at $path: units \"$symbol\" not a unit of $measurableProperty ($property)" +
@@ -321,6 +321,16 @@ class Adl14DefinitionBuilder(
             }
         }
     }
+
+    /**
+     * True if the UCUM codes [a] and [b] are the same unit: the same, or the same without their
+     * annotations (`dB[SPL]{SPL}` and `dB[SPL]`), with `1/x` the same as `/x`.
+     */
+    private fun sameUcum(a: String, b: String): Boolean =
+        a.isNotEmpty() && (a == b || normalisedUcum(a) == normalisedUcum(b))
+
+    private fun normalisedUcum(code: String): String =
+        UCUM_ANNOTATION_REGEX.replace(code, "").let { it -> if (it.startsWith("1/")) it.substring(1) else it }
 
     /** The properties a unit is of, for a message; empty if none. */
     private fun unitOf(properties: List<Any>): String =
@@ -704,6 +714,9 @@ class Adl14DefinitionBuilder(
         const val ITEMS: String = "items"
         const val INTERNAL_MARKER: String = "@ internal @"
         val QUANTITY_TUPLE_MEMBERS: List<String> = listOf("magnitude", "units", "precision")
+
+        /** A UCUM annotation, e.g. `{SPL}`, unless it is the whole code. */
+        val UCUM_ANNOTATION_REGEX: Regex = Regex("""(?<=.)\{[^}]*\}""")
 
         /** The major version at the end of an archetype id regex, or of one of its alternatives. */
         val VERSION_END_REGEX: Regex = Regex("""(\\\.v[0-9]+)(\||\)|$)""")
