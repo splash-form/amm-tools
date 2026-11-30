@@ -64,6 +64,15 @@ class SiblingOrderBuilder(refModel: BmmModel, childDepth: Int) {
         refModel.hasTypeClassDefinition(typeName) && refModel.hasProperty(typeName, propName) &&
             (refModel.propertyDefinition(typeName, propName) as? BmmContainerProperty)?.containerBmmType?.containerClass?.name in ORDERED_CONTAINERS
 
+    /**
+     * The node id of the object of [parentAttr] that a sibling order marker placing an object
+     * after or before the child's object [nodeId] refers to: that object if it is inherited, else
+     * the one it redefines (e.g. `id19` for `id19.1`, which may be expressed only in a compressed
+     * path in the differential, not as a sibling).
+     */
+    private fun parentAnchor(nodeId: String, parentAttr: CAttribute): String =
+        matchingObject(nodeId, parentAttr.children)?.nodeId ?: nodeId
+
     /** The object of [objects] with [nodeId], or else one that [nodeId] redefines. */
     private fun matchingObject(nodeId: String, objects: List<CObject>): CObject? =
         objects.firstOrNull { it -> it.nodeId == nodeId } ?: objects.firstOrNull { it -> isRedefinitionOf(nodeId, it.nodeId) }
@@ -95,10 +104,10 @@ class SiblingOrderBuilder(refModel: BmmModel, childDepth: Int) {
                     // after the nearest preceding object in the common subsequence
                     (i - 1 downTo 0).any { j -> lcs.contains(childIds[j]) } -> {
                         val previous = (i - 1 downTo 0).first { j -> lcs.contains(childIds[j]) }
-                        addToOrder(result, SiblingOrder.makeAfter(childIds[previous]), obj)
+                        addToOrder(result, SiblingOrder.makeAfter(parentAnchor(childIds[previous], parentAttr)), obj)
                     }
 
-                    else -> addToOrder(result, SiblingOrder.makeBefore(lcs.sequence.first()), obj)
+                    else -> addToOrder(result, SiblingOrder.makeBefore(parentAnchor(lcs.sequence.first(), parentAttr)), obj)
                 }
             }
         }

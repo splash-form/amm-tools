@@ -38,6 +38,8 @@ import java.io.File
  *    (codes, and the codes in paths), and the value sets' keys, ids and members; an id code and a
  *    value code restored to the same ADL 1.4 code (Task10: a code used both ways) become one entry;
  *  - the codes in the paths keying the annotations;
+ *  - the `adl14_code` items of the term definitions (Task16), which give the ADL 1.4 codes, are
+ *    dropped, being redundant once the codes are restored;
  *  - in an operational template, the codes of each included archetype, below its root node
  *    (`C_ARCHETYPE_ROOT`) and in its component terminology, from that archetype's code map.
  *
@@ -45,10 +47,13 @@ import java.io.File
  * left as it is, and recorded in [unrestoredCodes]. In the ADL text, an archetype with unrestored
  * codes and no code map at all (an ADL 2-coded archetype in a library declared ADL 1.4-coded) is
  * reported with a single warning, rather than with all its codes.
+ *
+ * Without a [library] (e.g. in the ADL 1.4 converter, Task16), the code maps are given to
+ * [restoreAdl] directly, and nothing is logged: the unrestored codes are only in [unrestoredCodes].
  */
-class Adl14CodeRestorer(library: ArchetypeLibrary) {
+class Adl14CodeRestorer(library: ArchetypeLibrary?) {
 
-    val library: ArchetypeLibrary = library
+    val library: ArchetypeLibrary? = library
 
     /** ADL 2 codes that couldn't be restored, keyed by the id of the archetype they were in. */
     val unrestoredCodes: Map<String, Set<String>>
@@ -105,6 +110,18 @@ class Adl14CodeRestorer(library: ArchetypeLibrary) {
         return if (lookup.isEmpty) path else restoreText(path, lookup)
     }
 
+    /**
+     * [text], the archetype with id [archetypeId] serialised by `ArchetypeAdl2Serialiser`, with the
+     * ADL 1.4 codes restored from [codeMaps] (ADL 2 to ADL 1.4 codes): its own, then those of its
+     * parents, in order.
+     */
+    fun restoreAdl(text: String, archetypeId: String, codeMaps: List<Map<String, String>>): String {
+        codeLookups[archetypeId] = CodeLookup(archetypeId, codeMaps)
+        val state = AdlState()
+        return text.split(LINE_SEPARATOR).mapNotNull { it -> restoreAdlLine(it, state) }.joinToString(LINE_SEPARATOR)
+            .also { _ -> state.reportUnrestored() }
+    }
+
     // ---------------- Implementation ----------------
 
     private val unrestored: MutableMap<String, MutableSet<String>> = linkedMapOf()
@@ -132,7 +149,7 @@ class Adl14CodeRestorer(library: ArchetypeLibrary) {
     /** Code lookup for the archetype with id (or ref) [archetypeRef]: its own code map, then its parents'. */
     private fun codeLookup(archetypeRef: String): CodeLookup = codeLookups.getOrPut(archetypeRef) {
         val ara = registered[archetypeRef]
-            ?: if (ArchetypeHrid.isValidAdl2Id(archetypeRef)) library.archetypeMatchingRef(archetypeRef) else null
+            ?: if (ArchetypeHrid.isValidAdl2Id(archetypeRef)) library?.archetypeMatchingRef(archetypeRef) else null
         CodeLookup(archetypeRef, ara?.let { it -> (listOf(it) + it.ancestors).mapNotNull { a -> codeMap(a) } } ?: emptyList())
     }
 
@@ -213,13 +230,14 @@ class Adl14CodeRestorer(library: ArchetypeLibrary) {
         }
 
         fun reportUnrestored() {
+            val logger = library?.logger ?: return
             unrestored.forEach { (archetypeId, codes) ->
                 if (reported.add(archetypeId))
                     when {
                         codeLookup(archetypeId).isEmpty ->
-                            library.logger.warn { "ADL 1.4 codes not restored in $archetypeId: library is declared ADL 1.4-coded, but the archetype has no ADL 1.4 code map (ADL 2-coded source?)" }
+                            logger.warn { "ADL 1.4 codes not restored in $archetypeId: library is declared ADL 1.4-coded, but the archetype has no ADL 1.4 code map (ADL 2-coded source?)" }
                         else ->
-                            library.logger.warn { "ADL 1.4 codes not restored in $archetypeId: ${codes.joinToString()}" }
+                            logger.warn { "ADL 1.4 codes not restored in $archetypeId: ${codes.joinToString()}" }
                     }
             }
         }
@@ -294,6 +312,8 @@ class Adl14CodeRestorer(library: ArchetypeLibrary) {
      * archetype; an entry whose restored key has already been seen in the same object is dropped.
      */
     private fun restoreOdinLine(line: String, indent: Int, state: AdlState): String? {
+        if (state.section == TERMINOLOGY_SECTION && ADL14_CODE_ITEM_REGEX.containsMatchIn(line))
+            return null
         state.seenKeys.keys.removeAll { it -> it > indent }
         val keyMatch = ODIN_KEY_REGEX.find(line)
         val key = keyMatch?.groupValues?.get(1)
@@ -381,7 +401,9 @@ class Adl14CodeRestorer(library: ArchetypeLibrary) {
         mapEntries(obj) { key, value ->
             when (key) {
                 CONCEPT_CODE_KEY, LAST_NEW_DEFINITION_CODE_KEY -> restoreCodeValue(value, lookup)
-                TERM_DEFINITIONS_KEY -> mapEachGroup(value) { group -> mapKeys(group) { it -> restoreCode(it, lookup) } }
+                TERM_DEFINITIONS_KEY -> mapEachGroup(value) { group ->
+                    JsonObject(mapKeys(group) { it -> restoreCode(it, lookup) }.mapValues { (_, term) -> withoutAdl14Code(term) })
+                }
                 TERM_BINDINGS_KEY -> mapEachGroup(value) { group -> mapKeys(group) { it -> restoreKey(it, lookup) } }
                 HIGHEST_REDEFINED_CODE_INDEX_KEY -> (value as? JsonObject)?.let { it -> mapKeys(it) { code -> restoreCode(code, lookup) } } ?: value
                 VALUE_SETS_KEY -> (value as? JsonObject)?.let { valueSets ->
@@ -397,6 +419,15 @@ class Adl14CodeRestorer(library: ArchetypeLibrary) {
                 else -> value
             }
         }
+
+    /** The JSON term [term] without its `adl14_code` other item, if any. */
+    private fun withoutAdl14Code(term: JsonElement): JsonElement {
+        val obj = term as? JsonObject ?: return term
+        val otherItems = obj[OTHER_ITEMS_KEY] as? JsonObject ?: return term
+        if (!otherItems.containsKey(Adl14CodeConverter.ADL14_CODE_KEY)) return term
+        val remaining = JsonObject(otherItems.filterKeys { it -> it != Adl14CodeConverter.ADL14_CODE_KEY })
+        return JsonObject(obj.mapValues { (key, value) -> if (key == OTHER_ITEMS_KEY) remaining else value })
+    }
 
     private fun restoreCodeValue(value: JsonElement, lookup: CodeLookup): JsonElement =
         mapString(value) { it -> restoreCode(it, lookup) }
@@ -474,6 +505,11 @@ class Adl14CodeRestorer(library: ArchetypeLibrary) {
         const val ODIN_BLOCK_END: String = ">"
 
         /** The key of an ODIN entry, e.g. `["id11"] = <` (group 1: the key). */
+        /** The `adl14_code` item of a term definition, in ODIN. */
+        val ADL14_CODE_ITEM_REGEX: Regex = Regex("""^\s*${Adl14CodeConverter.ADL14_CODE_KEY}\s*=""")
+
+        const val OTHER_ITEMS_KEY: String = "other_items"
+
         val ODIN_KEY_REGEX: Regex = Regex("""^\s*\["((?:[^"\\]|\\.)*)"\]\s*=""")
 
         /** An ODIN string (group 1: its content). */

@@ -156,7 +156,7 @@ object AomToDto {
         originalLanguage = terminology.originalLanguage,
         conceptCode = terminology.conceptCode,
         termDefinitions = terminology.termDefinitions.mapValues { (_, terms) ->
-            terms.mapValues { (_, term) -> ArchetypeTermDto(term.text, term.description) }
+            terms.mapValues { (_, term) -> ArchetypeTermDto(term.text, term.description, term.otherItems.toMap()) }
         },
         termBindings = terminology.termBindings.mapValues { (_, bindings) -> bindings.toMap() },
         valueSets = terminology.valueSets.mapValues { (_, vs) -> ValueSetDto(vs.id, vs.members.toList()) }

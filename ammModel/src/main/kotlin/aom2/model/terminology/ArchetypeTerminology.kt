@@ -279,8 +279,7 @@ class ArchetypeTerminology private constructor(
         require(!hasCode(newCode)) { "New_code_valid" }
         for (defsForLang in termDefinitions.values) {
             val term = defsForLang[oldCode] ?: continue
-            val newTerm = ArchetypeTerm.makeAll(newCode, term.text, term.description)
-            defsForLang[newCode] = newTerm
+            defsForLang[newCode] = term.copyWithCode(newCode)
         }
     }
 

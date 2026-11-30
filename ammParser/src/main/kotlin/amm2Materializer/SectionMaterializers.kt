@@ -24,7 +24,7 @@ import org.splashform.resource.TranslationDetails
  */
 
 /** Empty texts are allowed here; their validity is checked by [org.splashform.archetypeCompiler.AmmPhase1Validator]. */
-fun TermDto.toArchetypeTerm(code: String): ArchetypeTerm = ArchetypeTerm.makeAll(code, text, description)
+fun TermDto.toArchetypeTerm(code: String): ArchetypeTerm = ArchetypeTerm.makeAll(code, text, description, otherItems)
 
 fun ValueSetDto.toValueSet(): ValueSet = ValueSet(id, members)
 

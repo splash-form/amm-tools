@@ -122,6 +122,7 @@ class OdinSyntaxWriter : AnySerialiser {
                         out.keyedObj(code) {
                             out.string("text", term.text)
                             out.string("description", term.description)
+                            term.otherItems.forEach { (key, value) -> out.string(key, value) }
                         }
                     }
                 }

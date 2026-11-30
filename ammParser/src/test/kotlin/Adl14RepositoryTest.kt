@@ -73,6 +73,11 @@ class Adl14RepositoryTest {
         assertEquals("at0010", codeMap.getValue("at10").jsonPrimitive.content)
         assertEquals("at0000", codeMap.getValue("id1").jsonPrimitive.content)
 
+        // each converted term definition is tagged with its ADL 1.4 code (Task16)
+        val actionTerms = Json.parseToJsonElement(termDefinitions(action)).jsonObject
+        assertEquals("at0010", actionTerms.getValue("id11").jsonObject.getValue("adl14_code").jsonPrimitive.content)
+        assertEquals("at0010", actionTerms.getValue("at10").jsonObject.getValue("adl14_code").jsonPrimitive.content)
+
         // 9000-range node ids aren't incremented
         assertTrue("DV_CODED_TEXT[id9006]" in File(archetypeDir("entry/observation/openEHR-EHR-OBSERVATION.heartbeat/v0"), "model/definition.cdl").readText())
     }
@@ -97,6 +102,10 @@ class Adl14RepositoryTest {
             // the codes of each definition are those of the source, converted
             val mismatches = definitionMismatches(File(genDir, ArchetypeLibraryInterface.DIFF_FILES_DIR)) { src, gen -> gen in conversions(src) }
             assertTrue(mismatches.isEmpty(), "definitions not matching their source: ${mismatches.take(5)}")
+
+            // the terms give their ADL 1.4 codes (Task16)
+            val action = File(genDir, ArchetypeLibraryInterface.DIFF_FILES_DIR).walkTopDown().first { it -> it.name.startsWith("openEHR-EHR-ACTION.physical_assistance.") }
+            assertTrue("adl14_code = <\"at0010\">" in action.readText(), "no adl14_code items in $action")
         } finally {
             genDir.deleteRecursively()
         }

@@ -187,7 +187,7 @@ class ArchetypeComparator private constructor(flatParent: AuthoredArchetype, fla
             terms.keys.toList().forEach { code ->
                 val term = terms.getValue(code)
                 val parentTerm = parentTerminology.termDefinitions[language]?.get(code)
-                if (isInherited(code) && parentTerm != null && parentTerm.text == term.text && parentTerm.description == term.description)
+                if (isInherited(code) && parentTerm != null && parentTerm.hasSameContent(term))
                     terms.remove(code)
             }
         }

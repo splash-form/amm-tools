@@ -3,6 +3,8 @@ package org.splashform.aom2.model.terminology
 /**
  * Archetype notion of a coded term: a code plus text and description. Either may be empty, so
  * that an archetype with incomplete terms can still be built and then reported on by validation.
+ * Any other items of the term (e.g. `comment`, or `adl14_code`, the ADL 1.4 code of a converted
+ * term) are in [otherItems], in order.
  */
 class ArchetypeTerm private constructor(code: String, text: String, description: String) {
 
@@ -17,9 +19,9 @@ class ArchetypeTerm private constructor(code: String, text: String, description:
             return ArchetypeTerm(code, UNKNOWN_VALUE, UNKNOWN_VALUE)
         }
 
-        fun makeAll(code: String, text: String, description: String): ArchetypeTerm {
+        fun makeAll(code: String, text: String, description: String, otherItems: Map<String, String> = emptyMap()): ArchetypeTerm {
             require(code.isNotEmpty()) { "Code_valid" }
-            return ArchetypeTerm(code, text, description)
+            return ArchetypeTerm(code, text, description).also { it -> it.otherItems.putAll(otherItems) }
         }
     }
 
@@ -31,6 +33,13 @@ class ArchetypeTerm private constructor(code: String, text: String, description:
 
     var description: String = description
         private set
+
+    /** The items of the term other than its text and description, e.g. `comment`, in order. */
+    val otherItems: MutableMap<String, String> = linkedMapOf()
+
+    /** True if [other] has the same text, description and other items as this term. */
+    fun hasSameContent(other: ArchetypeTerm): Boolean =
+        text == other.text && description == other.description && otherItems == other.otherItems
 
     fun item(key: String): String? {
         require(hasKey(key)) { "has_key" }
@@ -65,7 +74,10 @@ class ArchetypeTerm private constructor(code: String, text: String, description:
     }
 
     /** An independent copy of this term. */
-    fun deepCopy(): ArchetypeTerm = makeAll(code, text, description)
+    fun deepCopy(): ArchetypeTerm = makeAll(code, text, description, otherItems)
+
+    /** An independent copy of this term, with [newCode]. */
+    fun copyWithCode(newCode: String): ArchetypeTerm = makeAll(newCode, text, description, otherItems)
 
     /**
      * A new term with the same code, text/description prefixed with '*' and suffixed with

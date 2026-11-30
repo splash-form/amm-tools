@@ -52,7 +52,7 @@ class SectionMaterializerTest {
         assertEquals("published", description.lifecycleState)
         assertEquals(detailsEn, description.detailForLanguage("en"))
 
-        val termDefinitionsEn = decode<Map<String, TermDto>>(File(archetypeDir, "terminology/term_definitions/en.json"))
+        val termDefinitionsEn = decode<Map<String, Map<String, String>>>(File(archetypeDir, "terminology/term_definitions/en.json")).mapValues { (_, items) -> TermDto.fromItems(items) }
         val termBindingsOpenehr = decode<Map<String, String>>(File(archetypeDir, "terminology/term_bindings/openehr.json"))
         val terminology = materializeTerminology(
             originalLanguage = languageDto.originalLanguage,

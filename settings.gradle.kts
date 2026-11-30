@@ -40,6 +40,7 @@ includeBuild("../bmm-tools")
 include(":ammParser")
 include(":ammModel")
 include(":ammUtils")
+include(":adl14Converter")
 
 include("awb")
 include("awbGui")

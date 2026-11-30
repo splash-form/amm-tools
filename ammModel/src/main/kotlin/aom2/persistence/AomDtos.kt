@@ -246,7 +246,9 @@ data class TerminologyDto(
 @Serializable
 data class ArchetypeTermDto(
     val text: String,
-    val description: String
+    val description: String,
+    /** The other items of the term, e.g. `comment` (see [org.splashform.aom2.model.terminology.ArchetypeTerm.otherItems]). */
+    @SerialName("other_items") val otherItems: Map<String, String> = emptyMap()
 )
 
 @Serializable

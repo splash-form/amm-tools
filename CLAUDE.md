@@ -93,6 +93,23 @@ Both read the archetype libraries from `~/.config/splash/awb.cfg.json` (`reposit
 and the reference models from the BMM tools' `~/.config/splash/bmmwb.cfg.json`
 (`reference_models`, see `ArchetypeEnv.loadReferenceModels`).
 
+The ADL 1.4 converter (`adl14Converter`, package `org.splashform.adl14Converter`, Task16)
+converts a repository's ADL 1.4 archetypes (`adl14/`) to legacy ADL 2 (`adl2/`: ADL 2 syntax
+with the ADL 1.4 at-coding, which the shredder converts, `"id_coding": "adl14"`). `Adl14Reader`
+reads an archetype with its own grammars (`Adl14Lexer`/`Adl14Parser`, line-oriented like
+`Adl2Lexer`; `Cadl14Lexer`/`Cadl14Parser`, on the cADL 2 primitive grammars, with tokens for the
+ADL 1.4 domain types `C_DV_QUANTITY <...>` and term constraints `[local::at1, at2]`), the ODIN
+sections by the shredder's `OdinReader`. `Adl14ArchetypeConverter` builds an AOM 2 archetype with
+ADL 2 codes (`Adl14Codes`: the shredder's conversions, and new codes from 9000 as in Archie),
+with `Adl14DefinitionBuilder`, `Adl14TermConstraintConverter` (value sets, bindings, rubrics
+from the SPLASH terminology) and `Adl14TerminologyBuilder`; `Adl14Conversion.legacyAdl2`
+serialises it and restores the ADL 1.4 codes (`Adl14CodeRestorer`). A specialised archetype is
+converted after its parent, in its saved (flat) form, its objects with no node ids taking those
+of the parent's objects they match (or specialisations of them), `Adl14ChildReconciler` making
+its codes and inherited terms consistent with the parent's; its differential form, the output,
+is made by the comparator in ADL 1.4 mode, and given the parent's languages it lacks (terms
+`*text (en)`).
+
 `ammParser/build.gradle.kts` then references `grammar-core`/`testFixtures` (from `grammar-tools`),
 `elParser` (from `bmm-tools`), and `grammarUtils` (from `grammar-tools`) all by coordinate rather
 than `project()` (none of them are modules of this build):

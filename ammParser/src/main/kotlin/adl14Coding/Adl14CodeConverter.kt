@@ -21,6 +21,8 @@ import org.splashform.aom2.model.terminology.Adl2TermCodeTools
  *    as node id codes if used as node ids in [definitionText], or in the specialisation parents
  *    ([lineageIdCodes]), directly or via the code they specialise (e.g. `at0004.1`, if a parent has
  *    the node `[at0004]`); else as value codes. A code used both ways is given an entry for each.
+ *    Each term definition converted from an ADL 1.4 code is tagged with that code, as the item
+ *    [ADL14_CODE_KEY] (e.g. `"id7": {"text": ..., "adl14_code": "at0006"}`), Task16.
  *
  * Code-like text in comments and strings isn't converted. Conversions that would map two codes to
  * the same new code are reported in [errors], and the duplicates are dropped.
@@ -41,6 +43,9 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
         fun nodeIdCodes(text: String): Set<String> =
             codeTokens(text).filter { it -> it.kind == CodeTokenKind.NODE_ID || it.kind == CodeTokenKind.ORDER_MARKER }
                 .map { it -> it.code }.toSet()
+
+        /** The item of a converted term definition giving its ADL 1.4 code (Task16). */
+        const val ADL14_CODE_KEY: String = "adl14_code"
 
         /** Convert the codes in the paths in [path], e.g. `/items[at0001]/value` -> `/items[id2]/value`. */
         fun convertPathCodes(path: String): String =
@@ -141,7 +146,7 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
 
         return JsonObject(obj.mapValues { (key, value) ->
             when (key) {
-                TERM_DEFINITIONS_KEY -> mapEachGroup(value) { group -> convertTermKeys(group, "term definitions") }
+                TERM_DEFINITIONS_KEY -> mapEachGroup(value) { group -> convertTermKeys(group, "term definitions", true) }
                 TERM_BINDINGS_KEY -> mapEachGroup(value) { group -> convertTermKeys(group, "term bindings") }
                 VALUE_SETS_KEY -> convertValueSets(value)
                 else -> value
@@ -200,14 +205,19 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
      * [group] (term definitions of a language, or term bindings of a terminology) with its keys
      * converted: paths by [convertPathCodes]; codes according to their use, an entry for each.
      */
-    private fun convertTermKeys(group: JsonObject, groupName: String): JsonObject {
+    private fun convertTermKeys(group: JsonObject, groupName: String, tagCodes: Boolean = false): JsonObject {
         val result = linkedMapOf<String, JsonElement>()
         group.forEach { (key, value) ->
+            val isAdl14Code = Adl2TermCodeTools.isAdl14IdCode(key) || Adl2TermCodeTools.isAdl14ValueCode(key)
+            val newValue = if (tagCodes && isAdl14Code && value is JsonObject)
+                JsonObject(value.filterKeys { it -> it != ADL14_CODE_KEY } + (ADL14_CODE_KEY to JsonPrimitive(key)))
+            else
+                value
             newKeys(key).forEach { newKey ->
                 if (result.containsKey(newKey))
                     errors.add("$groupName: code $key converts to $newKey, which already exists")
                 else
-                    result[newKey] = value
+                    result[newKey] = newValue
             }
         }
         return JsonObject(result)

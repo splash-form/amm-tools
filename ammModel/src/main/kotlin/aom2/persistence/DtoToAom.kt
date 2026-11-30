@@ -157,7 +157,7 @@ object DtoToAom {
     fun terminology(dto: TerminologyDto): ArchetypeTerminology =
         ArchetypeTerminology.makeDifferential(dto.originalLanguage, dto.conceptCode).also { terminology ->
             dto.termDefinitions.forEach { (lang, terms) ->
-                terminology.termDefinitions[lang] = terms.mapValuesTo(linkedMapOf()) { (code, term) -> ArchetypeTerm.makeAll(code, term.text, term.description) }
+                terminology.termDefinitions[lang] = terms.mapValuesTo(linkedMapOf()) { (code, term) -> ArchetypeTerm.makeAll(code, term.text, term.description, term.otherItems) }
             }
             dto.termBindings.forEach { (terminologyId, bindings) -> terminology.termBindings[terminologyId] = LinkedHashMap(bindings) }
             dto.valueSets.forEach { (code, vs) -> terminology.valueSets[code] = ValueSet(vs.id, vs.members) }

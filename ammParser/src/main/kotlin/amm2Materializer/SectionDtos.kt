@@ -68,12 +68,25 @@ data class LanguageDto(
     val translations: Map<String, TranslationDetailsDto> = emptyMap()
 )
 
-/** One entry of a `terminology/term_definitions/<lang>.json` file, keyed externally by code. */
-@Serializable
+/**
+ * One entry of a `terminology/term_definitions/<lang>.json` file, keyed externally by code: its
+ * text, description, and any other items (e.g. `comment`), in order. Decoded from the plain
+ * string map of the entry by [fromItems], rather than by `kotlinx.serialization`, so that the
+ * other items, whose keys are open-ended, are kept.
+ */
 data class TermDto(
     val text: String = "",
-    val description: String = ""
-)
+    val description: String = "",
+    val otherItems: Map<String, String> = emptyMap()
+) {
+    companion object {
+        fun fromItems(items: Map<String, String>): TermDto = TermDto(
+            text = items["text"] ?: "",
+            description = items["description"] ?: "",
+            otherItems = items.filterKeys { it -> it != "text" && it != "description" }
+        )
+    }
+}
 
 /** One entry of `terminology/value_sets.json`. */
 @Serializable

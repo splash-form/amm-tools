@@ -247,7 +247,7 @@ class ArchetypeMaterializer(metatype: String, path: String) {
     private fun readTermDefinitions(termDefinitionsDir: File): Map<String, Map<String, TermDto>> =
         termDefinitionsDir.takeIf { it.isDirectory }?.listFiles()
             ?.filter { it -> it.extension == "json" }
-            ?.associate { it -> it.nameWithoutExtension to decode<Map<String, TermDto>>(it) }
+            ?.associate { it -> it.nameWithoutExtension to decode<Map<String, Map<String, String>>>(it).mapValues { (_, items) -> TermDto.fromItems(items) } }
             ?: emptyMap()
 
     private fun readTermBindings(termBindingsDir: File): Map<String, Map<String, String>> =
