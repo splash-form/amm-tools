@@ -41,6 +41,9 @@ open class Archetype protected constructor(
     terminology: ArchetypeTerminology
 ) {
     companion object {
+        /** The terminology id of the local codes of an archetype, e.g. in `[local::at12]`. */
+        const val LOCAL_TERMINOLOGY_ID: String = "local"
+
         const val DEFAULT_LANGUAGE: String = "en"
 
         /** Make from pieces, typically obtained by parsing. */
@@ -452,7 +455,10 @@ open class Archetype protected constructor(
     val rulesIndex: Map<String, List<Assertion>>
         get() = emptyMap()
 
-    /** List of codes found in the terminology that are not referenced anywhere in the archetype definition. */
+    /**
+     * List of codes found in the terminology that are not referenced anywhere in the archetype
+     * definition, nor as the aliases of the [rmOverlay] (e.g. `[local::at0.1]`).
+     */
     val terminologyUnusedTermCodes: List<String>
         get() {
             val result = mutableListOf<String>()
@@ -469,8 +475,15 @@ open class Archetype protected constructor(
             terminology.valueSetCodes.filterTo(result) { it -> !constraintCodes.containsKey(it) }
 
             result.remove(conceptId)
+            result.removeAll(rmOverlayAliasCodes)
             return result
         }
+
+    /** The local codes used as aliases in the [rmOverlay], e.g. `at0.1` of `[local::at0.1]`. */
+    val rmOverlayAliasCodes: Set<String>
+        get() = rmOverlay?.rmVisibility?.values?.mapNotNull { it ->
+            it.alias?.takeIf { alias -> alias.substringBefore("::").equals(LOCAL_TERMINOLOGY_ID, ignoreCase = true) }?.substringAfter("::")
+        }?.toSet() ?: emptySet()
 
     // -------- Status Setting --------
 
