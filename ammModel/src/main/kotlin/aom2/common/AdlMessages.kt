@@ -160,6 +160,11 @@ object AdlMessages {
             "VSONIN" to "object node identifier $1 (RM type $2) at path $3 should have corresponding node in flat parent at $4 but doesn't",
             "VSONPO" to "object node at path $1 prohibited occurrences (i.e. {0}) not allowed on a node that does not redefine a node in the flat parent",
 
+            // ---- comparator, ADL 1.4 mode (not in Eiffel original) ----
+            "compare_e1" to "object node $1 of the flat parent is not in the child, nor redefined there (removed after the child was forked from the parent)",
+            "compare_e2" to "attribute $1 of the flat parent is not in the child (removed after the child was forked from the parent)",
+            "compare_e3" to "language(s) $1 of the child not in the parent $2 (translations added to the child only)",
+
             // ---- phase 3 (flat) validation ----
             "VACMCO" to "for multiply-valued attribute '$1', minimum object count $2 must be less than cardinality upper limit $3 (it must be possible for at least one instance of one optional child object and one instance of every mandatory child object to contained in cardinality)",
             "WACMCL" to "for multiply-valued attribute '$1' sum of occurrences lower bounds $2 must be less than cardinality upper limit $3"

@@ -73,6 +73,22 @@ for Protégé that assumes all the ontologies are in one directory. awb writes t
 config has `/kg/ikm` = true (they are large: 305 MB for 1559 archetypes); also `/kg/ikm_languages`
 (default: the original language of each archetype), `/kg/ikm_opt_definitions`.
 
+The comparator (`ammParser`, package `org.splashform.amm2Comparator`) is the inverse of the
+flattener: `ArchetypeComparator.differential(flatParent, flatChild, refModel)` makes the
+differential form of a flat specialised archetype (for archetypes authored or converted in flat
+form, e.g. from ADL 1.4, Task16). It adds sibling orders where the child's order differs
+(`SiblingOrderBuilder`, a longest common subsequence of node ids, as in Archie), removes what is
+the same as the parent's (`DefinitionDifferentiator`), adding prohibitions of the parent's objects
+the child doesn't have, compresses paths from the root (renamed objects included:
+`/items[id2.1]/value`), and removes the terms, bindings, value sets, rules and annotations the
+same as the parent's. With `adl14Mode = true` (for ADL 1.4 saved forms: forks of their parents,
+with use_nodes not expanded), an object or attribute of the parent missing from the child, or a
+language of the child not in the parent, is an error (`compare_e1..3`, to the `reporter`), and the
+result is null. `ArchetypeComparatorTest` checks every specialised archetype of the CKM and
+reference libraries: flattening its differential gives its flat form again, and so does compiling
+a copy of the library with the differentials, in ADL, as the sources; and the same in ADL 1.4
+mode, against forms flattened without expanding use_nodes.
+
 Both read the archetype libraries from `~/.config/splash/awb.cfg.json` (`repository.locations`),
 and the reference models from the BMM tools' `~/.config/splash/bmmwb.cfg.json`
 (`reference_models`, see `ArchetypeEnv.loadReferenceModels`).

@@ -574,8 +574,8 @@ abstract class ArchLibArchetype(library: ArchetypeLibrary) : ArchLibItem(library
 
     /**
      * Expand all proxy objects (`use_node` references) in [flatArch], replacing each with a copy
-     * of its target object, carrying the proxy's node id if the target is a sibling, and the
-     * proxy's occurrences, if set.
+     * of its target object, carrying the proxy's node id if the target is a sibling, or its id is
+     * already that of another object of the proxy's attribute, and the proxy's occurrences, if set.
      */
     private fun expandCProxyObjects(flatArch: Archetype) {
         flatArch.useNodeIndex.forEach { (targetPath, proxies) ->
@@ -583,14 +583,16 @@ abstract class ArchLibArchetype(library: ArchetypeLibrary) : ArchLibItem(library
                 val cObj = flatArch.objectAtPath(targetPath).deepCopy()
 
                 // override the target object's node_id in the copy with the node id of the proxy
-                // node, if the reference points to a sibling of the proxy object
-                if (proxy.hasSiblingTarget) {
+                // node, if the reference points to a sibling of the proxy object, or (not in the
+                // Eiffel original) the proxy's attribute already has an object with the target's id
+                val proxyAttr = requireNotNull(proxy.parent)
+                if (proxy.hasSiblingTarget || proxyAttr.children.any { it -> it !== proxy && it.nodeId == cObj.nodeId }) {
                     cObj.setRootNodeId(proxy.nodeId)
                 }
 
                 // override occurrences of the ref target object with the proxy occurrences, if set
                 proxy.occurrences?.let { it -> cObj.setOccurrences(it.deepCopy()) }
-                requireNotNull(proxy.parent).replaceChildById(cObj, proxy.nodeId)
+                proxyAttr.replaceChildById(cObj, proxy.nodeId)
             }
         }
         flatArch.rebuild()

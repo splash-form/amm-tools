@@ -12,6 +12,7 @@ import org.splashform.aom2.model.constraint.CArchetypeRoot
 import org.splashform.aom2.model.constraint.CAttribute
 import org.splashform.aom2.model.constraint.CAttributeTuple
 import org.splashform.aom2.model.constraint.CComplexObject
+import org.splashform.aom2.model.constraint.CComplexObjectProxy
 import org.splashform.aom2.model.constraint.CIterator
 import org.splashform.aom2.model.constraint.CObject
 import org.splashform.aom2.model.constraint.SpecialisationStatus
@@ -25,12 +26,9 @@ import org.splashform.bmmModel.metaModel.model.BmmModel
  * The flattener assumes that the differential archetype is valid according to the rules
  * implemented in the phase 1 and 2 validators ([AmmPhase1Validator], [AmmPhase2Validator]), and
  * defined by the openEHR ADL 2 specification; if it isn't, flattening may fail with an exception
- * (as in the Eiffel original's `raise`s), which the caller reports as an internal compile error.
+ * (as in the Eiffel original), which the caller reports as an internal compile error.
  * Converted from the Eiffel `ARCHETYPE_FLATTENER`; the flat form of a non-specialised archetype
  * is just a copy of the differential, made by the caller.
- *
- * The Eiffel original is a shared (once) instance, re-initialised on each call; here each call to
- * [flatten] uses a new instance, which holds the working state of that one flattening run.
  *
  * Differences from the Eiffel original:
  *  - Merge descriptor positions are 1-based, as in the original, to keep the merge-list logic
@@ -47,6 +45,11 @@ import org.splashform.bmmModel.metaModel.model.BmmModel
  *    tuples there when the target already had one (only the first then being rebuilt by
  *    `process_tuple_objects`); instead they are held pending in [pendingTuples], and rebuilt in
  *    [processTupleObjects] in place of any comparable tuple.
+ *  - A use_node (proxy) of the flat parent redefined by an object of the child that is not one
+ *    is first expanded, in a copy of the flat parent, into a copy of its target
+ *    ([expandRedefinedProxies]), which the object is then overlaid on, as the phase 2 validator
+ *    compares it with the target; and a use_node of the child redefining an object, or a use_node
+ *    with another target, replaces it (in the original, the object, or the target path, is left).
  *
  * As in the Eiffel original, the flat form of a [Template] is a [Template] (made from the flat
  * parent), and that of a template overlay is an [AuthoredArchetype], like that of its flat
@@ -69,7 +72,48 @@ class ArchetypeFlattener private constructor(
             require(flatParent.isValid && flatParent.isFlat) { "Parent_valid" }
             require(diffChild.isValid && diffChild.isDifferential) { "Child_valid" }
             require(diffChild.specialisationDepth == flatParent.specialisationDepth + 1) { "Specialisation_relationship" }
-            return ArchetypeFlattener(flatParent, diffChild, refModel).also { it -> it.execute() }.archFlatOut
+            return ArchetypeFlattener(expandRedefinedProxies(flatParent, diffChild), diffChild, refModel).also { it -> it.execute() }.archFlatOut
+        }
+
+        /**
+         * The paths in [flatParent] of its use_nodes (proxies) that objects of [child] redefine
+         * with objects that are not use_nodes (nor archetype roots); [child] may be differential
+         * or flat.
+         */
+        fun redefinedProxyPaths(flatParent: Archetype, child: Archetype): List<String> {
+            val result = mutableListOf<String>()
+            CIterator(child.definition).doAllOnEntry { node, _ ->
+                if (node is CComplexObject && node !is CComplexObjectProxy && node !is CArchetypeRoot && !node.isRoot) {
+                    val apa = ArchetypePathAnalyser.make(node.ogPath)
+                    if (!apa.isPhantomPathAtLevel(flatParent.specialisationDepth)) {
+                        val parentPath = apa.pathAtLevel(flatParent.specialisationDepth)
+                        if (flatParent.hasObjectPath(parentPath) && flatParent.objectAtPath(parentPath) is CComplexObjectProxy && parentPath !in result)
+                            result.add(parentPath)
+                    }
+                }
+            }
+            return result
+        }
+
+        /**
+         * [flatParent], or, if [child] redefines any of its use_nodes ([redefinedProxyPaths]), a
+         * copy of it with each of them replaced by a copy of its target, with the use_node's node
+         * id, and occurrences if set (as use_nodes are expanded in the flat forms of a library).
+         */
+        fun expandRedefinedProxies(flatParent: AuthoredArchetype, child: Archetype): AuthoredArchetype {
+            val paths = redefinedProxyPaths(flatParent, child)
+            if (paths.isEmpty())
+                return flatParent
+            val result = flatParent.deepCopy()
+            paths.forEach { path ->
+                val proxy = result.objectAtPath(path) as CComplexObjectProxy
+                val copy = result.objectAtPath(proxy.targetPath).deepCopy()
+                copy.setRootNodeId(proxy.nodeId)
+                proxy.occurrences?.let { it -> copy.setOccurrences(it.deepCopy()) }
+                requireNotNull(proxy.parent).replaceChildById(copy, proxy.nodeId)
+                result.rebuild()
+            }
+            return result
         }
     }
 
@@ -416,7 +460,11 @@ class ArchetypeFlattener private constructor(
      * corresponding node in the flat parent, needed where cloning occurs.
      */
     private fun doCaMerge(caOutput: CAttribute, caDiff: CAttribute, caFlatParent: CAttribute, mergeDesc: MergeDesc) {
-        var coOutputInsertPos = mergeDesc.coOutputInsertPos
+        // the insert position, if replaced in the output by an earlier merge (by a complete
+        // replace in overlayCoNode), is its replacement, with the same id (not in Eiffel original)
+        var coOutputInsertPos = mergeDesc.coOutputInsertPos?.let { pos ->
+            if (caOutput.hasChild(pos)) pos else caOutput.children.firstOrNull { it -> it.nodeId == pos.nodeId }
+        }
         for (i in mergeDesc.startPos..mergeDesc.endPos) {
             val coChildDiff = caDiff.children[i - 1]
             var coOverrideTarget: CObject? = null
@@ -561,8 +609,10 @@ class ArchetypeFlattener private constructor(
         when {
             // ------ REPLACE C_COMPLEX_OBJECT - any_allowed - complete replace, regardless of AOM subtype -----
             // ------ REPLACE C_PRIMITIVE_OBJECT - complete replace, regardless of AOM subtype -----
+            // ------ REPLACE by C_COMPLEX_OBJECT_PROXY, of an object or of a proxy with another target - complete replace -----
             coOverrideTarget is CComplexObject && coOverrideTarget.anyAllowed && coChildDiff !is CComplexObject ||
-                coChildDiff is CPrimitiveObject -> {
+                coChildDiff is CPrimitiveObject ||
+                coChildDiff is CComplexObjectProxy && (coOverrideTarget !is CComplexObjectProxy || coOverrideTarget.targetPath != coChildDiff.targetPath) -> {
                 val newObj = coChildDiff.deepCopy()
                 caOutput.replaceChildById(newObj, newObj.nodeId)
                 newObj.specialisationStatus = SpecialisationStatus.REDEFINED

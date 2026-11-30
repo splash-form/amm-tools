@@ -5,8 +5,7 @@ import org.splashform.ammUtils.objectGraph.OgItem
 import org.splashform.ammUtils.objectGraph.OgObjectProxy
 
 /**
- * Item representing a 'use' reference in an ADL parse tree. The referenced node must be an
- * object node.
+ * Item representing a 'use' reference in an ADL parse tree. The referenced node must be an object node.
  */
 class CComplexObjectProxy(
     rmTypeName: String,

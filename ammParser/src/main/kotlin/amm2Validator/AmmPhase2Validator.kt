@@ -183,8 +183,8 @@ object AmmPhase2Validator {
 
                 // where CComplexObject redefines a CComplexObjectProxy: if the child is a
                 // redefine of a use_node (internal ref), then we have to do the comparison to the
-                // use_node target - so we re-assign coInFlatAnc to point to the target structure;
-                // unless they both are use_nodes, in which case leave them as is
+                // use_node target - so we re-assign coInFlatAnc to point to the target structure.
+                // If they both are use_nodes, in which case leave them as is.
                 coChildDiff is CComplexObject && flatAncAtStart is CComplexObjectProxy -> {
                     if (flatParent.hasObjectPath(flatAncAtStart.path))
                         coInFlatAnc = flatParent.objectAtPath(flatAncAtStart.path)

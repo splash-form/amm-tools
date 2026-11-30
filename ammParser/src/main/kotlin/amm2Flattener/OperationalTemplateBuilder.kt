@@ -17,9 +17,8 @@ import org.splashform.archetypeLibrary.ArchetypeLibrary
  * As for [ArchetypeFlattener], each call to [createOpt] uses a new instance, which holds the
  * working state of that one run.
  *
- * Difference from the Eiffel original: when several `use_archetype` nodes refer to the same
- * filler, the original puts the same attribute objects into each of them; here each node gets
- * its own copies, since an attribute can only have one parent.
+ * When several `use_archetype` nodes refer to the same filler, each node gets its own copies,
+ * since an attribute can only have one parent.
  */
 class OperationalTemplateBuilder private constructor(template: Template, includeRm: Boolean, library: ArchetypeLibrary) {
 
