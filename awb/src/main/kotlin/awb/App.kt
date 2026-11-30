@@ -2,6 +2,7 @@
 
 package org.splashform.awb
 
+import org.splashform.adl14Converter.Adl14RepositoryConverter
 import org.splashform.adl2Common.ArchetypeEnv
 import awb.AppShell
 
@@ -21,6 +22,8 @@ import org.splashform.archetypeLibrary.IdCoding
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.logger.CompilerOptions
+import org.splashform.terminology.TerminologyEnv
+import java.io.File
 
 object AwbAppSettings {
     // location of App config file
@@ -36,6 +39,9 @@ object AwbAppSettings {
     // if set, generate outputs with ADL 2 coding even from ADL 1.4-coded libraries; also set by
     // AppConfig.EXPORT_ADL2_CODING
     var adl2Coding: Boolean = false
+
+    // if set, the repository directory whose ADL 1.4 archetypes (adl14/) are converted to legacy ADL 2 (adl2/)
+    var convertAdl14: String? = null
 
     const val COMPILE_ALL: String = "all"
 }
@@ -90,6 +96,12 @@ fun parseArgs(args: Array<String>) {
         shortName = "a",
         description = "generate outputs with ADL 2 codes, even from ADL 1.4-coded libraries"
     ).default(false)
+
+    val convertAdl14 by parser.option(
+        type = ArgType.String,
+        fullName = "convert-adl14",
+        description = "convert the ADL 1.4 archetypes (adl14/) of the repository at this directory to legacy ADL 2 (adl2/), before any compile"
+    )
     parser.parse(args)
 
     // set the global config
@@ -98,6 +110,7 @@ fun parseArgs(args: Array<String>) {
     AwbAppSettings.logging = logging
     AwbAppSettings.compile = compile
     AwbAppSettings.adl2Coding = adl2Coding
+    AwbAppSettings.convertAdl14 = convertAdl14
 
     CompilerOptions.reportingLevel = LogLevel.entries.firstOrNull { it ->
         it.name.equals(compilerReporting, ignoreCase = true)
@@ -109,7 +122,7 @@ fun parseOrFail(args: Array<String>) {
         parseArgs(args)
     } catch (e: Exception) {
         val usage = "Usage:\n  $PROGRAM_NAME -c|--cfg <cfg file location> [-b|--bmm-cfg <BMM config file>] [--logging <debug | trace | info | warn | error>] " +
-            "[-k|--compile <${AwbAppSettings.COMPILE_ALL} | archetype id regex>] [-a|--adl2-coding]"
+            "[-k|--compile <${AwbAppSettings.COMPILE_ALL} | archetype id regex>] [-a|--adl2-coding] [--convert-adl14 <repository directory>]"
         System.err.println("Error: ${e.message}")
         System.err.println()
         System.err.println(usage)
@@ -123,10 +136,39 @@ fun main(args: Array<String>) {
     parseOrFail(args)
     AppShell.initialise()
 
+    AwbAppSettings.convertAdl14?.let { it -> convertAdl14(File(it)) }
+
     val compile = AwbAppSettings.compile
     if (compile != null) {
         compileLibraries(compile)
         generateLibraryOutputs()
+    }
+}
+
+/**
+ * Convert the ADL 1.4 archetypes of the repository at [repoDir] to legacy ADL 2 (Task16, see
+ * [Adl14RepositoryConverter]), printing a summary (the full report is in the repository's
+ * [Adl14RepositoryConverter.LOG_FILE], to which an entry is appended for each conversion). If the repository is a library of the config, its
+ * new legacy files are shredded, and the library rebuilt, for any compile that follows.
+ */
+private fun convertAdl14(repoDir: File) {
+    val converter = Adl14RepositoryConverter(repoDir.absoluteFile, TerminologyEnv.availableAccess)
+    require(converter.isValid) { "--convert-adl14: no ${Adl14RepositoryConverter.SOURCE_DIR}/ and ${Adl14RepositoryConverter.REPOSITORY_FILE} in $repoDir" }
+    TerminologyEnv.repositoryProblems().forEach { it -> Logger.warn { it } }
+    println("\n\n================== ADL 1.4 conversion of ${converter.repoDir} =================\n")
+    val summary = converter.convert()
+    println("  ${summary.statistics} -> ${Adl14RepositoryConverter.TARGET_DIR}")
+    summary.failures.forEach { (file, messages) ->
+        println("    $file")
+        messages.forEach { it -> println("        $it") }
+    }
+    println("  log: ${File(converter.repoDir, Adl14RepositoryConverter.LOG_FILE)}")
+
+    val libraries = ArchetypeEnv.libraries
+    if (libraries.hasPath(converter.repoDir.path)) {
+        val libraryInterface = libraries.itemAtPath(converter.repoDir.path)
+        libraryInterface.shred()
+        libraryInterface.refreshLibrary()
     }
 }
 

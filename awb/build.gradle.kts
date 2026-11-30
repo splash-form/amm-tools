@@ -15,6 +15,9 @@ dependencies {
     implementation(project(":ammUtils"))
     implementation(project(":ammModel"))
     implementation(project(":ammParser"))
+    // the ADL 1.4 converter (--convert-adl14), with the SPLASH terminology it uses
+    implementation(project(":adl14Converter"))
+    implementation("org.splashform:terminology:$bmmToolsVersion")
 
     implementation("org.splashform:bmmModel:$bmmToolsVersion")
     implementation("org.splashform:bmmParser:$bmmToolsVersion")

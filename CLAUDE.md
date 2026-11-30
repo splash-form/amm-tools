@@ -45,7 +45,8 @@ models, used by `ammParser` for those of archetype libraries.)
 ## Applications
 
 * `awb`: the command-line archetype tool (compile, export, report a library, and write its
-  knowledge graph and IKM ontologies).
+  knowledge graph and IKM ontologies; `--convert-adl14 <repository>` converts a repository's
+  ADL 1.4 archetypes to legacy ADL 2 first, see the ADL 1.4 converter below).
 * `awbGui`: the archetype workbench, a desktop GUI (Compose Multiplatform) browsing archetype
   libraries, one per window:
   `./gradlew :awbGui:run --args="[--cfg <awb.cfg.json>] [--bmm-cfg <bmmwb.cfg.json>] [<library>]"`.
@@ -108,7 +109,10 @@ converted after its parent, in its saved (flat) form, its objects with no node i
 of the parent's objects they match (or specialisations of them), `Adl14ChildReconciler` making
 its codes and inherited terms consistent with the parent's; its differential form, the output,
 is made by the comparator in ADL 1.4 mode, and given the parent's languages it lacks (terms
-`*text (en)`).
+`*text (en)`). `Adl14RepositoryConverter` converts a whole repository: `adl14/**/*.adl` to
+`adl2/**/<id>.adls` (replacing the `.adls` files there), `_repo.json` given `"id_coding":
+"adl14"`, and an entry (the time, e.g. `2026-04-01T13:20:01`, and the statistics, then the
+messages) appended to the log `logs/adl14_conversion.txt`; awb runs it with `--convert-adl14`.
 
 `ammParser/build.gradle.kts` then references `grammar-core`/`testFixtures` (from `grammar-tools`),
 `elParser` (from `bmm-tools`), and `grammarUtils` (from `grammar-tools`) all by coordinate rather

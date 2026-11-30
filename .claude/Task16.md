@@ -131,3 +131,13 @@ Use the repository in /home/thomas/dev/karolinska/karolinska-test for testing. T
 - **Model:** the tag is read into `ArchetypeTerm.otherItems`, so outputs with ADL 2 coding carry `adl14_code = <"at0010">`.
 - **Restorer:** `Adl14CodeRestorer` drops the tags when it restores the ADL 1.4 codes (ADL text and JSON), since they are redundant there.
 - **Code maps:** `model/adl14_codes.json` is still written and used by the restorer.
+
+## awb convert-adl14 (2026-11-30)
+
+- `awb -c <cfg dir> --convert-adl14 <repository> [-k all]` runs `Adl14RepositoryConverter` on the repository, after the reference models are loaded and before any compile. It does the following:
+  - converts `adl14/**/*.adl` to `adl2/**/<id>.adls`, first removing the `.adls` files already in `adl2/`;
+  - adds `"id_coding": "adl14"` to `_repo.json`, if it has no `id_coding`;
+  - appends an entry to the log `logs/adl14_conversion.txt`: the time (e.g. `2026-04-01T13:20:01`) and the conversion statistics, then the archetypes not converted and the warnings.
+- It prints a summary, with the archetypes not converted and why.
+- If the repository is a library of the config, it is shredded again and rebuilt, so that `-k` compiles the new files.
+- Tried on Karolinska with `-k all`: 690 converted, then 687 validated and 2 failed validation, and the exports, reports and knowledge graph were written.
