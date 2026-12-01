@@ -85,6 +85,9 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
         const val SOURCE_EXTENSION: String = "adl"
         const val TEMPLATE_EXTENSION: String = "oet"
         const val TARGET_EXTENSION: String = "adls"
+        const val STEP_READING: String = "Reading the archetypes"
+        const val STEP_CONVERTING: String = "Converting the archetypes"
+        const val STEP_TEMPLATES: String = "Converting the templates"
         private const val ID_CODING_KEY: String = "id_coding"
         private const val ADL14_CODING: String = "adl14"
     }
@@ -103,15 +106,21 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
     val isValid: Boolean
         get() = sourceDir.isDirectory && File(repoDir, REPOSITORY_FILE).isFile
 
-    fun convert(): Adl14RepositoryConversionSummary {
+    /**
+     * Convert the repository: its archetypes, and its `.oet` templates if [convertTemplates].
+     * [onProgress] is told of the step under way (e.g. "Reading"), and how many of its items are
+     * done, of how many.
+     */
+    fun convert(convertTemplates: Boolean = true, onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): Adl14RepositoryConversionSummary {
         require(isValid) { "not a repository with $SOURCE_DIR/ and $REPOSITORY_FILE: $repoDir" }
         val summary = Adl14RepositoryConversionSummary()
-        val files = sourceDir.walkTopDown().filter { it -> it.isFile && it.extension == SOURCE_EXTENSION }.sorted().toList()
+        val files = sourceFiles()
         summary.sourceFiles = files.size
 
         // read all, by archetype id
         val sources = linkedMapOf<String, Pair<File, Adl14Source>>()
-        files.forEach { file ->
+        files.forEachIndexed { index, file ->
+            onProgress(STEP_READING, index, files.size)
             val (source, errors) = Adl14Reader.readText(file.readText(), file.name)
             when {
                 errors.hasErrors() -> summary.failures[relativePath(file)] =
@@ -131,7 +140,9 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
         }
 
         targetDir.walkTopDown().filter { it -> it.isFile && it.extension == TARGET_EXTENSION }.forEach { it -> it.delete() }
+        var done = 0
         sources.forEach { (id, pair) ->
+            onProgress(STEP_CONVERTING, done++, sources.size)
             val (file, source) = pair
             val result = conversion(id, setOf(id)) ?: return@forEach
             val text = if (result.messages.hasErrors) null else result.legacyAdl2()
@@ -150,21 +161,22 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
 
         // the templates, on the conversions of the archetypes
         val templateConverter = OetTemplateConverter(conversions.filterValues { it -> it.archetype != null }, terminologyAccess)
-        val templateFiles = sourceDir.walkTopDown().filter { it -> it.isFile && it.extension == TEMPLATE_EXTENSION }.sorted().toList()
+        val templateFiles = if (convertTemplates) templateFiles() else emptyList()
         summary.templateFiles = templateFiles.size
-        templateFiles.forEach { file ->
+        templateFiles.forEachIndexed { index, file ->
+            onProgress(STEP_TEMPLATES, index, templateFiles.size)
             val path = relativePath(file)
             val result = try {
                 templateConverter.convert(OetReader.read(file))
             } catch (e: Exception) {
                 summary.failures[path] = listOf(Adl14ConversionMessage(true, "not read: ${e.message}"))
-                return@forEach
+                return@forEachIndexed
             }
             val text = result.legacyAdl2()
             val template = result.template
             if (text == null || template == null) {
                 summary.failures[path] = result.messages.messages.filter { it -> it.isError }
-                return@forEach
+                return@forEachIndexed
             }
             val target = File(File(targetDir, file.parentFile.relativeTo(sourceDir).path), template.archetypeId.physicalId + "." + TARGET_EXTENSION)
             target.parentFile.mkdirs()
@@ -198,4 +210,10 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
     }
 
     private fun relativePath(file: File): String = file.relativeTo(sourceDir).path
+
+    /** The ADL 1.4 archetype source files of the repository (`adl14/**/*.adl`), in order of path. */
+    fun sourceFiles(): List<File> = sourceDir.walkTopDown().filter { it -> it.isFile && it.extension == SOURCE_EXTENSION }.sorted().toList()
+
+    /** The OET template files of the repository (`adl14/**/*.oet`), in order of path. */
+    fun templateFiles(): List<File> = sourceDir.walkTopDown().filter { it -> it.isFile && it.extension == TEMPLATE_EXTENSION }.sorted().toList()
 }

@@ -168,6 +168,9 @@ private fun FrameWindowScope.AwbMenuBar(app: AwbApp, awbWindow: AwbWindow) {
             Item("Export...", enabled = state.library != null) { state.exportTool.open() }
             Item("Reports...", enabled = state.library != null) { state.reportsTool.open() }
             Item("Knowledge graph...", enabled = state.library != null) { state.knowledgeGraphTool.open() }
+            // only for a library with ADL 1.4 sources
+            if (state.adl14Tool.isAvailable)
+                Item("ADL 1.4 conversion...", enabled = !state.isLoading) { state.adl14Tool.open() }
             Separator()
             Item("TODO/FIXME...", enabled = state.library != null) { state.todoTool.open() }
         }

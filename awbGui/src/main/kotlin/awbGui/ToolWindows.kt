@@ -287,6 +287,7 @@ private fun reportCells(output: ReportOutput): List<String> {
 fun LibraryToolWindows(state: LibraryState, icon: Painter) {
     listOf(state.exportTool, state.reportsTool, state.knowledgeGraphTool).filter { it -> it.isOpen }.forEach { it -> LibraryToolWindow(it, icon) }
     TodoToolWindow(state.todoTool, icon)
+    Adl14ToolWindow(state.adl14Tool, icon)
 }
 
 /** The window of [tool]: its settings, a button to run it (or stop it), its progress, and its result. */
@@ -322,7 +323,7 @@ private fun LibraryToolWindow(tool: LibraryToolState, icon: Painter) {
 }
 
 @Composable
-private fun LibraryLine(state: LibraryState) {
+internal fun LibraryLine(state: LibraryState) {
     Column {
         Text(state.libraryName ?: "No library", fontWeight = FontWeight.SemiBold)
         state.libraryInterface?.let { it ->
@@ -431,7 +432,7 @@ private fun RowScope.GridCell(column: GridColumn, content: @Composable () -> Uni
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -452,7 +453,7 @@ private fun RunControls(tool: LibraryToolState) {
 }
 
 @Composable
-private fun ProgressLine(progress: ToolProgress) {
+internal fun ProgressLine(progress: ToolProgress) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             if (progress.total > 0) "${progress.step}: ${progress.done} / ${progress.total}" else "${progress.step}...",
@@ -466,7 +467,7 @@ private fun ProgressLine(progress: ToolProgress) {
 }
 
 @Composable
-private fun ResultLines(result: ToolResult) {
+internal fun ResultLines(result: ToolResult) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SelectionContainer {
             Column {
@@ -491,7 +492,7 @@ private fun <T> Choices(label: String, values: List<T>, selected: T, title: (T) 
 }
 
 @Composable
-private fun SettingRow(label: String, content: @Composable () -> Unit) {
+internal fun SettingRow(label: String, content: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, Modifier.width(SETTING_LABEL_WIDTH.dp), style = MaterialTheme.typography.bodyMedium)
         content()

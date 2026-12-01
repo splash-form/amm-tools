@@ -28,6 +28,8 @@ dependencies {
     implementation(project(":ammUtils"))
     implementation(project(":ammModel"))
     implementation(project(":ammParser"))
+    implementation(project(":adl14Converter"))
+    implementation("org.splashform:terminology:$bmmToolsVersion")
     implementation("org.splashform:bmmModel:$bmmToolsVersion")
     implementation("org.splashform:bmmParser:$bmmToolsVersion")
     implementation("org.splashform:grammarUtils:$grammarToolsVersion")

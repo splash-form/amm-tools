@@ -103,6 +103,9 @@ class LibraryState(app: AwbApp) {
 
     val knowledgeGraphTool: LibraryToolState = LibraryToolState(this, LibraryTool.KNOWLEDGE_GRAPH)
 
+    /** The conversion of the ADL 1.4 sources of the library, if it has any. */
+    val adl14Tool: Adl14ToolState = Adl14ToolState(this)
+
     /** The TODOs and FIXMEs of the comments of the sources of the library. */
     val todoTool: TodoToolState = TodoToolState(this)
 

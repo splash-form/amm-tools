@@ -61,6 +61,10 @@ models, used by `ammParser` for those of archetype libraries.)
   to tick (`ExportOutput`, `ReportOutput`); the settings, the same for all libraries, are kept in
   the `outputs` member of `awb.cfg.json` (`OutputSettings`), saved on each run. Only the files of
   the outputs ticked are written afresh. (`awb` itself does not use these settings yet.)
+  Tools > ADL 1.4 conversion..., shown only for a library with an `adl14/` directory, opens a
+  window to run the ADL 1.4 converter (`Adl14ToolState`; options: convert the `.oet` templates,
+  open the library again and compile it), with its progress and result; the results are appended
+  to the log `logs/adl14_conversion.txt`.
   Tools > TODO/FIXME... opens a window, kept on top, of the TODOs and FIXMEs of the library's
   artefacts, found in their shredded forms (`amm2Materializer.ShreddedTodoFinder`: the texts that
   can be translated, through the `todos` of the section DTOs, and the comments of
