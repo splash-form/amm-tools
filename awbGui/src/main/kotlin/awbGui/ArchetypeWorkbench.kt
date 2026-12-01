@@ -168,6 +168,8 @@ private fun FrameWindowScope.AwbMenuBar(app: AwbApp, awbWindow: AwbWindow) {
             Item("Export...", enabled = state.library != null) { state.exportTool.open() }
             Item("Reports...", enabled = state.library != null) { state.reportsTool.open() }
             Item("Knowledge graph...", enabled = state.library != null) { state.knowledgeGraphTool.open() }
+            Separator()
+            Item("TODO/FIXME...", enabled = state.library != null) { state.todoTool.open() }
         }
         Menu("View", mnemonic = 'V') {
             LibraryArtefactKind.entries.forEach { kind ->

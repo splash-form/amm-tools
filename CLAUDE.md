@@ -61,6 +61,11 @@ models, used by `ammParser` for those of archetype libraries.)
   to tick (`ExportOutput`, `ReportOutput`); the settings, the same for all libraries, are kept in
   the `outputs` member of `awb.cfg.json` (`OutputSettings`), saved on each run. Only the files of
   the outputs ticked are written afresh. (`awb` itself does not use these settings yet.)
+  Tools > TODO/FIXME... opens a window, kept on top, of the TODOs and FIXMEs of the library's
+  artefacts, found in their shredded forms (`amm2Materializer.ShreddedTodoFinder`: the texts that
+  can be translated, through the `todos` of the section DTOs, and the comments of
+  `definition.cdl`), scanned again as their files change; a click on a location opens its page
+  (the definition source at its line, the description, terminology or annotations).
   File > Add library... (also a button under the list of libraries, when none is shown) adds a
   library directory the user chooses to the config, named by its key, if
   `ArchetypeLibraries.validCandidateLibrary` and not in the config already (`AwbApp.addLibrary`,

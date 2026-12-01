@@ -20,6 +20,8 @@ import kotlinx.serialization.Serializable
  *
  * List-valued attributes are always JSON arrays in the shredded form, even when the ODIN source
  * gave a single value (see [org.splashform.adl2Shredder.ShreddedValueTypes]).
+ *
+ * Each is [TodoSearchable]: the TODOs and FIXMEs of its texts (see [ShreddedTodoFinder]).
  */
 
 /** `description/details/<lang>.json`. */
@@ -31,7 +33,14 @@ data class DescriptionItemDto(
     val misuse: String? = null,
     val originalResourceUri: Map<String, String>? = null,
     val otherDetails: Map<String, String>? = null
-)
+) : TodoSearchable {
+    override fun todos(location: String): List<ArchetypeTodo> =
+        textTodos(purpose, ArchetypeSection.DESCRIPTION, "$location.purpose") +
+            textTodos(use, ArchetypeSection.DESCRIPTION, "$location.use") +
+            keywords.flatMapIndexed { i, it -> textTodos(it, ArchetypeSection.DESCRIPTION, "$location.keywords[${i + 1}]") } +
+            textTodos(misuse, ArchetypeSection.DESCRIPTION, "$location.misuse") +
+            mapTodos(otherDetails, ArchetypeSection.DESCRIPTION, "$location.other_details")
+}
 
 /** `description/description.json` (everything except `details`, which is split per-language — see [DescriptionItemDto]). */
 @Serializable
@@ -50,7 +59,15 @@ data class DescriptionDto(
     val references: Map<String, String>? = null,
     val otherDetails: Map<String, String>? = null,
     val resourcePackageUri: String? = null
-)
+) : TodoSearchable {
+    override fun todos(location: String): List<ArchetypeTodo> =
+        textTodos(copyright, ArchetypeSection.DESCRIPTION, "$location.copyright") +
+            textTodos(licence, ArchetypeSection.DESCRIPTION, "$location.licence") +
+            mapTodos(ipAcknowledgements, ArchetypeSection.DESCRIPTION, "$location.ip_acknowledgements") +
+            mapTodos(conversionDetails, ArchetypeSection.DESCRIPTION, "$location.conversion_details") +
+            mapTodos(references, ArchetypeSection.DESCRIPTION, "$location.references") +
+            mapTodos(otherDetails, ArchetypeSection.DESCRIPTION, "$location.other_details")
+}
 
 /** One entry of `language.json`'s `translations` map. */
 @Serializable
@@ -59,14 +76,21 @@ data class TranslationDetailsDto(
     val author: Map<String, String> = emptyMap(),
     val accreditation: String? = null,
     val otherDetails: Map<String, String>? = null
-)
+) : TodoSearchable {
+    override fun todos(location: String): List<ArchetypeTodo> =
+        textTodos(accreditation, ArchetypeSection.LANGUAGE, "$location.accreditation") +
+            mapTodos(otherDetails, ArchetypeSection.LANGUAGE, "$location.other_details")
+}
 
 /** `language.json`. */
 @Serializable
 data class LanguageDto(
     val originalLanguage: String,
     val translations: Map<String, TranslationDetailsDto> = emptyMap()
-)
+) : TodoSearchable {
+    override fun todos(location: String): List<ArchetypeTodo> =
+        translations.flatMap { (language, it) -> it.todos("$location.translations[$language]") }
+}
 
 /**
  * One entry of a `terminology/term_definitions/<lang>.json` file, keyed externally by code: its
@@ -78,7 +102,12 @@ data class TermDto(
     val text: String = "",
     val description: String = "",
     val otherItems: Map<String, String> = emptyMap()
-) {
+) : TodoSearchable {
+    override fun todos(location: String): List<ArchetypeTodo> =
+        textTodos(text, ArchetypeSection.TERMINOLOGY, "$location.text") +
+            textTodos(description, ArchetypeSection.TERMINOLOGY, "$location.description") +
+            otherItems.flatMap { (key, it) -> textTodos(it, ArchetypeSection.TERMINOLOGY, "$location.$key") }
+
     companion object {
         fun fromItems(items: Map<String, String>): TermDto = TermDto(
             text = items["text"] ?: "",
@@ -93,4 +122,7 @@ data class TermDto(
 data class ValueSetDto(
     val id: String,
     val members: List<String>
-)
+) : TodoSearchable {
+    // codes only: no texts
+    override fun todos(location: String): List<ArchetypeTodo> = emptyList()
+}

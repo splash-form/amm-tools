@@ -111,6 +111,18 @@ class ArchetypeTabs(state: LibraryState) {
         tabs.closeAll()
     }
 
+    /**
+     * Select the tab of [archetype] (opening one if there is none) at its page [tab], and, for
+     * the Definition, its sub-page [definitionTab]; and for the Terminology, its definitions.
+     */
+    fun show(archetype: ArchLibArchetype, tab: ArchetypeTab, definitionTab: DefinitionTab? = null) {
+        open(archetype)
+        (tabs.selected?.payload as? ArchetypeTabPayload)?.pages?.select(tab.name)
+        definitionTab?.let { it -> definitionTabs.select(it.name) }
+        if (tab == ArchetypeTab.TERMINOLOGY)
+            terminologyTabs.select(TerminologyTab.DEFINITIONS.name)
+    }
+
     /** The pages of [archetype], with [selected] (the id of an [ArchetypeTab]) selected. */
     private fun pages(archetype: ArchLibArchetype, selected: String): TabsState {
         fun page(tab: ArchetypeTab, content: @Composable () -> Unit): Tab = Tab(tab.name, tab.title) { content() }
@@ -122,7 +134,7 @@ class ArchetypeTabs(state: LibraryState) {
                         ArchetypeTab.TERMINOLOGY -> TerminologyView(state, archetype, terminologyTabs)
                         ArchetypeTab.DEFINITION -> SubTabbedPane(definitionTabs) { it ->
                             when (it) {
-                                DefinitionTab.SOURCE.name -> DefinitionSourceView(archetype)
+                                DefinitionTab.SOURCE.name -> DefinitionSourceView(state, archetype)
                                 else -> DefinitionView(state, archetype, definitionView)
                             }
                         }

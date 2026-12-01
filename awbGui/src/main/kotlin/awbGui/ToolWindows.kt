@@ -286,6 +286,7 @@ private fun reportCells(output: ReportOutput): List<String> {
 @Composable
 fun LibraryToolWindows(state: LibraryState, icon: Painter) {
     listOf(state.exportTool, state.reportsTool, state.knowledgeGraphTool).filter { it -> it.isOpen }.forEach { it -> LibraryToolWindow(it, icon) }
+    TodoToolWindow(state.todoTool, icon)
 }
 
 /** The window of [tool]: its settings, a button to run it (or stop it), its progress, and its result. */

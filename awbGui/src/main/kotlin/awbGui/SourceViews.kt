@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -70,15 +71,27 @@ fun sourceText(libraryInterface: ArchetypeLibraryInterface?, archetype: ArchLibA
     }
 }
 
-/** The source of the definition of [archetype] (in cADL), of its shredded form, read only. */
+/**
+ * The source of the definition of [archetype] (in cADL), of its shredded form, read only; read
+ * again once changed, when next shown (e.g. on going to a line of it from the TODO tool, see
+ * [LibraryState.definitionGoTo]).
+ */
 @Composable
-fun DefinitionSourceView(archetype: ArchLibArchetype) {
-    val text by produceState<String?>(null, archetype) {
-        value = withContext(Dispatchers.IO) { definitionSourceText(archetype) }
+fun DefinitionSourceView(state: LibraryState, archetype: ArchLibArchetype) {
+    val goTo = state.definitionGoTo?.takeIf { it -> it.qualifiedName == archetype.qualifiedName }
+    val modified = remember(goTo, state.compileRevision) { File(archetype.sourcePath, ArchetypeMaterializer.DEFINITION_FILE).lastModified() }
+    // the text, with when its file was changed when read
+    val read by produceState<Pair<Long, String>?>(null, archetype, modified) {
+        value = modified to withContext(Dispatchers.IO) { definitionSourceText(archetype) }
     }
-    when (val source = text) {
+    when (val source = read) {
         null -> CentredText("")
-        else -> ReadOnlyText(source, SourceSyntax.CADL, archetype)
+        // the line is gone to once the text read is the current one
+        else -> ReadOnlyText(
+            source.second, SourceSyntax.CADL, archetype,
+            goToLine = goTo?.line?.takeIf { _ -> source.first == modified },
+            onGoTo = { state.definitionGoTo = null }
+        )
     }
 }
 
@@ -232,10 +245,17 @@ fun <T> GeneratedContent(result: Result<T>?, content: @Composable (T) -> Unit) {
 /**
  * [text] in a read-only editor, kept (e.g. its scroll position) while [keys] do not change,
  * coloured as [syntax] once its tokens are found (off the UI thread, since an OPT may be large).
+ * If [goToLine] is set, the caret goes to that line, brought into view, then [onGoTo] is called.
  */
 @Composable
-private fun ReadOnlyText(text: String, syntax: SourceSyntax, vararg keys: Any?) {
+private fun ReadOnlyText(text: String, syntax: SourceSyntax, vararg keys: Any?, goToLine: Int? = null, onGoTo: () -> Unit = {}) {
     val editorState = remember(text, *keys) { CodeEditorState(text) }
+    LaunchedEffect(editorState, goToLine) {
+        if (goToLine != null) {
+            editorState.goToLine(goToLine)
+            onGoTo()
+        }
+    }
     val tokens by produceState<List<CadlToken>>(emptyList(), text, syntax) {
         value = withContext(Dispatchers.Default) { syntax.tokens(text) }
     }

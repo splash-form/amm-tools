@@ -103,6 +103,12 @@ class LibraryState(app: AwbApp) {
 
     val knowledgeGraphTool: LibraryToolState = LibraryToolState(this, LibraryTool.KNOWLEDGE_GRAPH)
 
+    /** The TODOs and FIXMEs of the comments of the sources of the library. */
+    val todoTool: TodoToolState = TodoToolState(this)
+
+    /** The line of the definition of an artefact to go to, once its Definition source is shown; null if none. */
+    var definitionGoTo: SourceGoTo? by mutableStateOf(null)
+
     /** The tabs of the archetypes open (one per archetype). */
     val archetypeTabs: ArchetypeTabs = ArchetypeTabs(this)
 
