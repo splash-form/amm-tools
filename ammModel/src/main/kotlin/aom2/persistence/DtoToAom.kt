@@ -14,6 +14,7 @@ import org.splashform.aom2.model.archetype.TemplateOverlay
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
 import org.splashform.aom2.model.constraint.CAttribute
+import org.splashform.aom2.model.constraint.CDefaultValue
 import org.splashform.aom2.model.constraint.CAttributeTuple
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CComplexObjectProxy
@@ -179,7 +180,12 @@ object DtoToAom {
         CComplexObject(dto.rmTypeName, dto.nodeId).also { cco ->
             setObjectParts(cco, dto)
             putAttributes(cco, dto.attributes, dto.attributeTuples)
+            putDefaultValues(cco, dto.defaultValues)
         }
+
+    private fun putDefaultValues(cco: CComplexObject, defaultValues: List<CDefaultValueDto>) {
+        defaultValues.forEach { it -> cco.putDefaultValue(CDefaultValue(it.format, it.path, it.value)) }
+    }
 
     private fun putAttributes(cco: CComplexObject, attributes: List<CAttributeDto>, tuples: List<List<String>>) {
         attributes.forEach { it -> cco.putAttribute(attribute(it)) }
@@ -205,6 +211,7 @@ object DtoToAom {
             CArchetypeRoot(dto.rmTypeName, dto.nodeId, dto.archetypeRef).also { car ->
                 setObjectParts(car, dto)
                 putAttributes(car, dto.attributes, dto.attributeTuples)
+                putDefaultValues(car, dto.defaultValues)
             }
 
         is CComplexObjectProxyDto ->

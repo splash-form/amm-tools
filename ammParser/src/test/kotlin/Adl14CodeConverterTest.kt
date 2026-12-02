@@ -5,6 +5,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import org.splashform.adl14Coding.Adl14CodeConverter
+import org.splashform.adl14Coding.Adl14CodeRestorer
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -20,6 +21,39 @@ class Adl14CodeConverterTest {
         assertTrue(Adl14CodeConverter.isAdl14Coded(DEFINITION))
         assertTrue(Adl14CodeConverter.isAdl14Coded("    -- comment [id1]\n    CLUSTER[at0000.1] matches {*}"))
         assertFalse(Adl14CodeConverter.isAdl14Coded("    CLUSTER[id1] matches {\n        items matches {[at4]}\n    }"))
+    }
+
+    @Test
+    fun convertsAndRestoresTheCodesOfDefaultValues() {
+        val definition = """
+            ELEMENT[at0000] matches {
+                value matches {
+                    DV_CODED_TEXT[at0001] matches {
+                        defining_code matches {[local::at0055]}
+                    }
+                }
+                /value/_default = (json) {
+                    "_type": "DV_CODED_TEXT",
+                    "value": "at0054 is not converted in a text",
+                    "defining_code": {
+                        "terminology_id": {
+                            "value": "local"
+                        },
+                        "code_string": "at0054"
+                    }
+                }
+            }
+        """.trimIndent()
+        val converter = Adl14CodeConverter(definition, emptySet())
+        val converted = converter.convertDefinition()
+        assertTrue("\"code_string\": \"at54\"" in converted, converted)
+        assertTrue("\"at0054 is not converted in a text\"" in converted, converted)
+        // a code used only in a default value is a value code
+        assertTrue("at0054" in converter.valueCodes, converter.valueCodes.toString())
+
+        val adl = "archetype (adl_version=2.4.0; rm_release=1.1.0)\n\topenEHR-EHR-ELEMENT.test.v1.0.0\n\ndefinition\n$converted\n"
+        val restored = Adl14CodeRestorer(null).restoreAdl(adl, "openEHR-EHR-ELEMENT.test.v1.0.0", listOf(converter.codeMap))
+        assertTrue("\"code_string\": \"at0054\"" in restored, restored)
     }
 
     @Test

@@ -17,6 +17,7 @@ import org.splashform.aom2.common.AdlMessages
 import org.splashform.amm2Validator.AmmPhase1Validator
 import org.splashform.amm2Validator.AmmPhase2Validator
 import org.splashform.amm2Flattener.ArchetypeFlattener
+import org.splashform.amm2Flattener.DefaultValuePlacer
 import org.splashform.amm2Flattener.RmFlattener
 import org.splashform.archetypeCompiler.CompilationState
 import org.splashform.archetypeStatistics.ArchetypeStatisticalAnalyser
@@ -538,7 +539,8 @@ abstract class ArchLibArchetype(library: ArchetypeLibrary) : ArchLibItem(library
     /**
      * (Re)generate [flatArchetype]: for a specialised archetype, by flattening
      * [differentialArchetype] onto the parent's flat form, else as a copy of
-     * [differentialArchetype]; then expand proxy objects and value sets in it.
+     * [differentialArchetype]; then expand proxy objects and value sets in it, and put the default
+     * values pinned at paths on the objects there ([DefaultValuePlacer]).
      */
     private fun flatten() {
         require(compilationState.atLeast(CompilationState.VALIDATED_PHASE_2)) { "compilation_state >= Cs_validated_phase_2" }
@@ -555,6 +557,7 @@ abstract class ArchLibArchetype(library: ArchetypeLibrary) : ArchLibItem(library
 
         expandCProxyObjects(flattenedArch)
         expandTerminologyConstraintValueSets(flattenedArch)
+        DefaultValuePlacer.place(flattenedArch)
 
         flatArchetype = flattenedArch
         flatSlotFillersIndexCache = null

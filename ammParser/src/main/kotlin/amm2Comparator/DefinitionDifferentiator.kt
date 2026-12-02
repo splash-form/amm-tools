@@ -132,6 +132,7 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
         if (adl14Mode && parentCco != null)
             checkAttributesPresent(obj, parentCco)
         removeSameTuples(obj, parentCco)
+        removeSameDefaultValues(obj, parentCco)
 
         // attributes in tuples are kept or removed with their tuples
         obj.attributes.filter { it -> it.socParent == null }.forEach { attr ->
@@ -193,7 +194,7 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
             }
             if (parentChild != null && child in renamingCandidates && isRenaming(child, parentChild))
                 renamingObjectSet.add(child)
-            if (!isAnchored && !isChanged && !(child is CComplexObject && child.hasAttributes) && child.siblingOrder == null)
+            if (!isAnchored && !isChanged && !(child is CComplexObject && (child.hasAttributes || child.hasDefaultValues)) && child.siblingOrder == null)
                 attr.removeChild(child)
         }
     }
@@ -229,10 +230,13 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
     /**
      * True if [child] constrains more than [parentChild] on its own (not counting its
      * attributes): its occurrences (if left), node id, AOM class, RM type, slot assertions,
-     * archetype reference, proxy target or primitive constraint differ.
+     * archetype reference, proxy target or primitive constraint differ, or it has default values
+     * of its own.
      */
     private fun isRedefinition(child: CObject, parentChild: CObject): Boolean =
         child.occurrences != null || child.nodeId != parentChild.nodeId || child::class != parentChild::class || parentChild in expandedProxies ||
+            // its default values, once those the same as the parent's are removed
+            (child as? CComplexObject)?.hasDefaultValues == true ||
             !child.rmTypeName.equals(parentChild.rmTypeName, ignoreCase = true) ||
             when (child) {
                 is CPrimitiveObject -> child.asString() != (parentChild as CPrimitiveObject).asString()
@@ -280,6 +284,13 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
         AmmValidationContext.toAmmInterval(refModel.propertyObjectMultiplicity(typeName, propPath))
 
     private fun assertions(list: List<org.splashform.aom2.model.archetype.Assertion>): List<String> = list.map { it -> it.asString() }
+
+    /** Remove the default values of [obj] that are the same as those of [parentObj] at the same paths. */
+    private fun removeSameDefaultValues(obj: CComplexObject, parentObj: CComplexObject?) {
+        if (parentObj == null)
+            return
+        obj.defaultValues.values.filter { it -> parentObj.defaultValues[it.path] == it }.forEach { it -> obj.defaultValues.remove(it.path) }
+    }
 
     private fun removeSameOccurrences(obj: CObject, parentObj: CObject) {
         if (obj.occurrences != null && obj.occurrences == parentObj.occurrences && obj::class == parentObj::class)

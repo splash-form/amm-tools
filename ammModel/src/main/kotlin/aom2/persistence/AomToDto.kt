@@ -181,8 +181,12 @@ object AomToDto {
         siblingOrder = cco.siblingOrder?.let { it -> SiblingOrderDto(it.siblingNodeId, it.isBefore) },
         isDeprecated = cco.isDeprecated,
         attributes = cco.attributes.map { it -> attribute(it) },
-        attributeTuples = tuples(cco)
+        attributeTuples = tuples(cco),
+        defaultValues = defaultValues(cco)
     )
+
+    private fun defaultValues(cco: CComplexObject): List<CDefaultValueDto> =
+        cco.defaultValues.values.map { it -> CDefaultValueDto(it.path, it.format, it.value) }
 
     private fun attribute(ca: CAttribute): CAttributeDto = CAttributeDto(
         rmAttributeName = ca.rmAttributeName,
@@ -203,7 +207,7 @@ object AomToDto {
         return when (co) {
             is CArchetypeRoot -> CArchetypeRootDto(
                 co.rmTypeName, co.nodeId, occ, sibOrder, co.isDeprecated,
-                co.attributes.map { it -> attribute(it) }, tuples(co), co.archetypeRef
+                co.attributes.map { it -> attribute(it) }, tuples(co), co.archetypeRef, defaultValues(co)
             )
 
             is CComplexObjectProxy -> CComplexObjectProxyDto(

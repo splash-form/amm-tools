@@ -187,11 +187,31 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
                 unrestored.getOrPut(lookup.archetypeId) { linkedSetOf() }.add(it)
         }
 
-    /** [text] (cADL, or a path) with the codes in it, outside strings and comments, restored. */
+    /**
+     * [text] (cADL, or a path) with the codes in it, outside strings and comments, restored; and
+     * the codes of coded terms in default values (`"code_string": "at54"`).
+     */
     private fun restoreText(text: String, lookup: CodeLookup): String =
         TEXT_TOKEN_REGEX.replace(text) { m ->
-            m.groupValues[1].takeIf { it -> it.isNotEmpty() }?.let { it -> restoreCode(it, lookup) } ?: m.value
+            val defaultValueCode = m.groupValues[1]
+            when {
+                defaultValueCode.isNotEmpty() ->
+                    m.value.substring(0, m.value.length - defaultValueCode.length - 1) + restoreCode(defaultValueCode, lookup) + "\""
+                else -> m.groupValues[2].takeIf { it -> it.isNotEmpty() }?.let { it -> restoreCode(it, lookup) } ?: m.value
+            }
         }
+
+    /** The JSON of a default value, with the codes of its coded terms (the strings of its `code_string`s) restored. */
+    private fun restoreDefaultValueJson(value: JsonElement, lookup: CodeLookup): JsonElement = when (value) {
+        is JsonObject -> mapEntries(value) { key, it ->
+            when {
+                key == CODE_STRING_KEY && it is JsonPrimitive && it.isString -> JsonPrimitive(restoreCode(it.content, lookup))
+                else -> restoreDefaultValueJson(it, lookup)
+            }
+        }
+        is JsonArray -> JsonArray(value.map { it -> restoreDefaultValueJson(it, lookup) })
+        else -> value
+    }
 
     /** A term definitions or bindings key: a path or a code. */
     private fun restoreKey(key: String, lookup: CodeLookup): String =
@@ -416,6 +436,15 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
                 CONSTRAINT_KEY, ASSUMED_VALUE_KEY, VALUE_SET_TERMS_KEY ->
                     if (type == C_TERMINOLOGY_CODE_TYPE) restoreCodeValues(value, lookup) else value
                 TARGET_KEY -> if (type == CONSTRAINT_REF_TYPE) restoreCodeValue(value, lookup) else value
+                DEFAULT_VALUES_KEY -> mapArray(value) { dv ->
+                    mapEntries(dv.jsonObject) { dvKey, dvValue ->
+                        when (dvKey) {
+                            PATH_KEY -> mapString(dvValue) { it -> restoreText(it, lookup) }
+                            VALUE_KEY -> restoreDefaultValueJson(dvValue, lookup)
+                            else -> dvValue
+                        }
+                    }
+                }
                 else -> value
             }
         }
@@ -507,6 +536,7 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
         /** Matches a comment, a string, or (group 1) a code, as for the conversion by the shredder. */
         val TEXT_TOKEN_REGEX: Regex = Regex(
             """--[^\n]*""" +
+            """|"code_string"\s*:\s*"((?:at|ac)$CODE_PATTERN)"""" +
             """|"(?:[^"\\]|\\.)*"""" +
             """|(?<![A-Za-z0-9_])((?:id|at|ac)$CODE_PATTERN)(?![A-Za-z0-9_])"""
         )
@@ -587,6 +617,10 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
         const val ASSUMED_VALUE_KEY: String = "assumed_value"
         const val VALUE_SET_TERMS_KEY: String = "value_set_terms"
         const val TARGET_KEY: String = "target"
+        const val DEFAULT_VALUES_KEY: String = "default_values"
+        const val PATH_KEY: String = "path"
+        const val VALUE_KEY: String = "value"
+        const val CODE_STRING_KEY: String = "code_string"
         const val DIFFERENTIAL_PATH_KEY: String = "differential_path"
         const val CHILDREN_KEY: String = "children"
 

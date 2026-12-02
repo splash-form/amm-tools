@@ -2,6 +2,7 @@ package org.splashform.aom2.persistence
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 /*
  * Data transfer objects (DTOs) for the generic serialisation of compiled archetypes (see
@@ -335,8 +336,17 @@ data class CComplexObjectDto(
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     val attributes: List<CAttributeDto> = emptyList(),
-    @SerialName("attribute_tuples") val attributeTuples: List<List<String>> = emptyList()
+    @SerialName("attribute_tuples") val attributeTuples: List<List<String>> = emptyList(),
+    @SerialName("default_values") val defaultValues: List<CDefaultValueDto> = emptyList()
 ) : CObjectDto()
+
+/** A default value of an object constraint: its RM [path] below the object (empty for the object), [format], and [value]. */
+@Serializable
+data class CDefaultValueDto(
+    val path: String = "",
+    val format: String = "json",
+    val value: JsonObject
+)
 
 @Serializable
 @SerialName("C_archetype_root")
@@ -348,7 +358,8 @@ data class CArchetypeRootDto(
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     val attributes: List<CAttributeDto> = emptyList(),
     @SerialName("attribute_tuples") val attributeTuples: List<List<String>> = emptyList(),
-    @SerialName("archetype_ref") val archetypeRef: String
+    @SerialName("archetype_ref") val archetypeRef: String,
+    @SerialName("default_values") val defaultValues: List<CDefaultValueDto> = emptyList()
 ) : CObjectDto()
 
 @Serializable

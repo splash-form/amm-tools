@@ -155,6 +155,10 @@ class OperationalTemplateBuilder private constructor(template: Template, include
                         // perform overlays on supplier archetype first
                         overlayFillerDefinitions(suppExpandedArch, depth + 1)
                         suppExpandedArchRootCco.attributes.forEach { attr -> cArchRoot.putAttribute(attr.deepCopy()) }
+                        // and the default values of its root, unless the including archetype has its own at the same paths
+                        suppExpandedArchRootCco.defaultValues.values.filter { it -> it.path !in cArchRoot.defaultValues }.forEach { it ->
+                            cArchRoot.putDefaultValue(it.deepCopy())
+                        }
 
                         // and its rm_overlay settings, under the path of the root (those of the including archetype prevail)
                         suppExpandedArch.rmOverlay?.let { suppOverlay ->

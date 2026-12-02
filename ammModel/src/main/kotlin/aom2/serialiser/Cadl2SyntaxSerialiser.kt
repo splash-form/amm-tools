@@ -121,6 +121,7 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
                 startCAttributeTuple(attrTuple, depth + 1)
                 endCAttributeTuple(depth + 1)
             }
+            serialiseDefaultValues(node, depth + 1)
 
             // output '%T}'
             result.append(createIndent(depth))
@@ -129,8 +130,16 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
         result.append(formatItem(FMT_NEWLINE))
     }
 
-    /** True if [node] has a `matches {...}` block: if it has attributes (or tuples). */
-    private fun hasBlock(node: CComplexObject): Boolean = node.hasAttributes || node.hasAttributeTuples
+    /** True if [node] has a `matches {...}` block: if it has attributes (or tuples), or default values. */
+    private fun hasBlock(node: CComplexObject): Boolean = node.hasAttributes || node.hasAttributeTuples || node.hasDefaultValues
+
+    /** The default values of [node], after its attributes: `[path/]_default = (json) {...}`, each on lines of its own at [depth]. */
+    private fun serialiseDefaultValues(node: CComplexObject, depth: Int) {
+        node.defaultValues.values.forEach { it ->
+            val indent = createIndent(depth)
+            result.append(indent + applyStyle(it.cadlText(indent, createIndent(1)), STYLE_VALUE) + formatItem(FMT_NEWLINE))
+        }
+    }
 
     override fun startArchetypeSlot(node: ArchetypeSlot, depth: Int) {
         serialiseSiblingOrder(node, depth)
@@ -256,6 +265,7 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
 
     override fun endCArchetypeRoot(node: CArchetypeRoot, depth: Int) {
         if (archetype is OperationalTemplate && node.hasAttributes) {
+            serialiseDefaultValues(node, depth + 1)
             // output '%T}%N'
             result.append(createIndent(depth))
             result.append(symbol(SYM_END_CBLOCK))

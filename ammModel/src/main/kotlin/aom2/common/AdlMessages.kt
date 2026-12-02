@@ -134,6 +134,21 @@ object AdlMessages {
             "VCSTR" to "unknown constraint strength '$1' (one of preferred, extensible, example)",
             // not in Eiffel original (whose parser fails on a precondition instead)
             "VTPLC" to "tuple constraint $1 on object node $2: tuple $3 has $4 value(s), but the tuple has $5 attribute(s)",
+            // default values (_default = (json) {...}): JSON
+            "VDFJF" to "default value: unknown format '$1' (only json is supported)",
+            "VDFJK" to "default value: key \"$1\" repeated in a JSON object",
+            "VDFJL" to "default value: $1 is not valid JSON ($2)",
+            // default values: reference model
+            "VDFDU" to "object node $1: two default values at path '$2'",
+            "VDFPA" to "object node $1: default value path $2 is not a path of the archetype (a default value is only allowed for what the archetype constrains)",
+            "VDFTO" to "default value of object node $1 at $2: type $3 is not that of an object of the attribute ($4)",
+            "VDFTU" to "default value of object node $1 at $2: type '$3' unknown in reference model",
+            "VDFTC" to "default value of object node $1 at $2: type '$3' does not conform to type $4",
+            "VDFAB" to "default value of object node $1 at $2: type $3 is abstract, so the value needs a \"_type\"",
+            "VDFAN" to "default value of object node $1 at $2: '$3' is not a property of type $4 in reference model",
+            "VDFMA" to "default value of object node $1 at $2: mandatory property '$3' of type $4 missing",
+            "VDFNU" to "default value of object node $1 at $2: null for mandatory property",
+            "VDFVT" to "default value of object node $1 at $2: $3 expected for type $4, not $5",
 
             // ---- phase 2: specialisation ----
             "VSAM1" to "attribute at path $1 is single-valued but is defined as multiply-valued in flat parent",

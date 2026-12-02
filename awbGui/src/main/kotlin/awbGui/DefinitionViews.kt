@@ -32,6 +32,7 @@ import org.splashform.aom2.model.constraint.CArchetypeRoot
 import org.splashform.aom2.model.constraint.CAttribute
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CComplexObjectProxy
+import org.splashform.aom2.model.constraint.CDefaultValue
 import org.splashform.aom2.model.constraint.CObject
 import org.splashform.aom2.model.constraint.SpecialisationStatus
 import org.splashform.aom2.model.primitive.CPrimitiveObject
@@ -103,6 +104,9 @@ data class ConstraintNode(
 
 /** An assertion of a slot (an include if [isInclude], else an exclude), with the [status] of the slot. */
 data class SlotAssertionNode(val assertion: Assertion, val isInclude: Boolean, val status: SpecialisationStatus)
+
+/** A default value of an object ([CDefaultValue]), with the [status] of the object. */
+data class DefaultValueNode(val defaultValue: CDefaultValue, val status: SpecialisationStatus)
 
 /** A property of the RM class of an object that the archetype does not constrain, shown over it (see [DefinitionViewState.isRmOverlay]). */
 data class RmPropertyNode(val property: BmmProperty, val closure: ClosureProperty)
@@ -243,6 +247,7 @@ class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: Bmm
                     val rmProperties = rmClass(node)?.asFlatProperties()?.features?.values?.filterIsInstance<BmmProperty>()?.associateBy { it -> it.name } ?: emptyMap()
                     node.attributes.filter { it -> options.isShowRemoved || !it.isProhibited }
                         .map { it -> attributeItem(item.id, it, payload.status, rmProperties[it.rmAttributeName].takeIf { _ -> it.differentialPath == null }) } +
+                        node.defaultValues.values.map { it -> TreeItem("${item.id}/_default${it.path}", defaultValueName(it), "", false, DefaultValueNode(it, payload.status)) } +
                         rmPropertyItems(item.id, node)
                 }
                 // the indexes (in the item ids) are those of the objects, whether the removed ones are shown or not
@@ -263,7 +268,7 @@ class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: Bmm
         val status = objectStatus(node, parentStatus)
         val hasChildren = when (node) {
             is CComplexObjectProxy -> false
-            is CComplexObject -> node.attributes.isNotEmpty() || (options.isRmOverlay && rmProperties(node).isNotEmpty())
+            is CComplexObject -> node.attributes.isNotEmpty() || node.hasDefaultValues || (options.isRmOverlay && rmProperties(node).isNotEmpty())
             is ArchetypeSlot -> node.includes.isNotEmpty() || node.excludes.isNotEmpty()
             else -> false
         }
@@ -397,6 +402,7 @@ private fun definitionLabel(item: TreeItem, isDomainView: Boolean, colours: Defi
             }
         }
         is SlotAssertionNode -> listOf(TextPart(if (payload.isInclude) "include" else "exclude", isSubdued = true))
+        is DefaultValueNode -> listOf(TextPart(item.label, color = colours.status(payload.status)))
         is RmPropertyNode, is ClosureNode -> listOf(TextPart(item.label, color = colours.rmDefault))
         else -> null
     }
@@ -580,8 +586,15 @@ private fun constraintText(item: TreeItem, archetype: Archetype, language: Strin
             else -> ""
         }
         is SlotAssertionNode -> payload.assertion.sourceText
+        // the JSON on one line
+        is DefaultValueNode -> payload.defaultValue.value.toString()
         else -> ""
     }
+
+/** The name of a default value in the tree: `_default`, after its path if any (e.g. `/value/_default`), with its `_type` if any. */
+private fun defaultValueName(defaultValue: CDefaultValue): String =
+    (if (defaultValue.path.isEmpty()) "" else "${defaultValue.path}/") + CDefaultValue.DEFAULT_KEYWORD +
+        (defaultValue.typeName?.let { it -> " ($it)" } ?: "")
 
 private val amIcons: SvgIcons = SvgIcons("icons/am")
 

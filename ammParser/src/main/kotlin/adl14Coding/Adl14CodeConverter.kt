@@ -54,11 +54,13 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
         private const val CODE_PATTERN: String = """[0-9]+(?:\.[0-9]+)*"""
 
         /**
-         * Matches, in order of the alternatives: a comment; a string; a node id after a class name
-         * (or a generic type's `>`) or in a path; an `after`/`before` order marker; any other code.
+         * Matches, in order of the alternatives: a comment; the code of a coded term in a default
+         * value (`"code_string": "at0054"`); a string; a node id after a class name (or a generic
+         * type's `>`) or in a path; an `after`/`before` order marker; any other code.
          */
         private val TEXT_TOKEN_REGEX: Regex = Regex(
             """--[^\n]*""" +
+            """|"code_string"\s*:\s*"((?:at|ac)$CODE_PATTERN)"""" +
             """|"(?:[^"\\]|\\.)*"""" +
             """|(?<=[A-Za-z0-9_>])\[(at$CODE_PATTERN)(?=[\],])""" +
             """|\b(?:after|before)\s*\[(at$CODE_PATTERN)\]""" +
@@ -89,9 +91,10 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
         private fun codeTokens(text: String): Sequence<CodeToken> =
             TEXT_TOKEN_REGEX.findAll(text).map { m ->
                 when {
-                    m.groupValues[1].isNotEmpty() -> CodeToken(m, CodeTokenKind.NODE_ID, m.groupValues[1])
-                    m.groupValues[2].isNotEmpty() -> CodeToken(m, CodeTokenKind.ORDER_MARKER, m.groupValues[2])
-                    m.groupValues[3].isNotEmpty() -> CodeToken(m, CodeTokenKind.VALUE, m.groupValues[3])
+                    m.groupValues[1].isNotEmpty() -> CodeToken(m, CodeTokenKind.DEFAULT_VALUE_CODE, m.groupValues[1])
+                    m.groupValues[2].isNotEmpty() -> CodeToken(m, CodeTokenKind.NODE_ID, m.groupValues[2])
+                    m.groupValues[3].isNotEmpty() -> CodeToken(m, CodeTokenKind.ORDER_MARKER, m.groupValues[3])
+                    m.groupValues[4].isNotEmpty() -> CodeToken(m, CodeTokenKind.VALUE, m.groupValues[4])
                     else -> CodeToken(m, CodeTokenKind.OTHER, "")
                 }
             }
@@ -109,7 +112,7 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
 
     /** At-codes used as values in [definitionText], or in value sets (once the terminology is converted). */
     val valueCodes: MutableSet<String> = codeTokens(definitionText)
-        .filter { it -> it.kind == CodeTokenKind.VALUE && it.code.startsWith(Adl2TermCodeTools.VALUE_CODE_LEADER) }
+        .filter { it -> (it.kind == CodeTokenKind.VALUE || it.kind == CodeTokenKind.DEFAULT_VALUE_CODE) && it.code.startsWith(Adl2TermCodeTools.VALUE_CODE_LEADER) }
         .map { it -> it.code }.toMutableSet()
 
     /**
@@ -194,7 +197,7 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
 
     // ---------------- Implementation ----------------
 
-    private enum class CodeTokenKind { NODE_ID, ORDER_MARKER, VALUE, OTHER }
+    private enum class CodeTokenKind { NODE_ID, ORDER_MARKER, VALUE, DEFAULT_VALUE_CODE, OTHER }
 
     private class CodeToken(match: MatchResult, kind: CodeTokenKind, code: String) {
         val match: MatchResult = match
@@ -215,6 +218,9 @@ class Adl14CodeConverter(definitionText: String, lineageIdCodes: Set<String>) {
                     m.value.replace(token.code, convertIdCode(token.code))
                 CodeTokenKind.VALUE ->
                     convertValueCode(token.code)
+                // the code in its string, in the JSON of a default value
+                CodeTokenKind.DEFAULT_VALUE_CODE ->
+                    m.value.substring(0, m.value.length - token.code.length - 1) + convertValueCode(token.code) + "\""
                 CodeTokenKind.OTHER -> m.value
             })
             last = m.range.last + 1

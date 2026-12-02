@@ -150,7 +150,11 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
             setOccurrences(MultiplicityInterval(it.lower, it.upper, it.upperUnbounded))
             specialisationStatus = SpecialisationStatus.REDEFINED
         }
+        overlayDefaultValues(other)
     }
+
+    /** Apply the default values of [other] to this node (see [CDefinedObject]); none here. */
+    protected open fun overlayDefaultValues(other: CObject) {}
 
     /** Root-node variant of [overlayDifferential], used by the archetype flattener. */
     fun overlayDifferentialRoot(other: CObject) {
@@ -163,6 +167,7 @@ abstract class CObject protected constructor() : ArchetypeConstraint() {
             rmTypeName = other.rmTypeName
             specialisationStatus = SpecialisationStatus.REDEFINED
         }
+        overlayDefaultValues(other)
     }
 
     // -------- Duplication --------

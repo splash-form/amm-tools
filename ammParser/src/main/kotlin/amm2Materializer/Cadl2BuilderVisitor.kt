@@ -9,6 +9,7 @@ import org.splashform.aom2.model.constraint.CAttribute
 import org.splashform.aom2.model.constraint.CAttributeTuple
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CComplexObjectProxy
+import org.splashform.aom2.model.constraint.CDefaultValue
 import org.splashform.aom2.model.constraint.CObject
 import org.splashform.aom2.model.constraint.Cardinality
 import org.splashform.aom2.model.constraint.SiblingOrder
@@ -96,10 +97,19 @@ class Cadl2BuilderVisitor(
         val cco = CComplexObject(info.rmTypeName, info.nodeId)
         info.occurrences?.let { cco.setOccurrences(it) }
 
-        // attributes and attribute tuples may be interleaved, and are processed in source order,
-        // so that duplicate detection (VCATU) sees every attribute defined before the current one
+        buildComplexObjectBlock(cco, ctx.cComplexObjectBlock())
+        objectStack.addLast(cco)
+    }
+
+    /**
+     * The attributes and default values of [cco] ([ctx]): attributes and attribute tuples may be
+     * interleaved, and are processed in source order, so that duplicate detection (VCATU) sees
+     * every attribute defined before the current one; then the default values (see
+     * [buildDefaultValue]).
+     */
+    private fun buildComplexObjectBlock(cco: CComplexObject, ctx: Cadl2Parser.CComplexObjectBlockContext) {
         enclosingObjectStack.addLast(cco)
-        ctx.cAttributes().children.orEmpty().forEach { child ->
+        ctx.cAttributes()?.children.orEmpty().forEach { child ->
             when (child) {
                 is Cadl2Parser.CAttributeContext -> {
                     visitCAttribute(child)
@@ -110,7 +120,32 @@ class Cadl2BuilderVisitor(
             }
         }
         enclosingObjectStack.removeLast()
-        objectStack.addLast(cco)
+        ctx.defaultValueBlock().forEach { it -> buildDefaultValue(cco, it) }
+    }
+
+    /**
+     * A default value of [cco] ([CDefaultValue]): its JSON built by [CadlJsonBuilder]; if of [cco]
+     * itself, checked against the reference model by [DefaultValueValidator]. One pinned at a path
+     * below [cco] is checked once the flat form is known, since the path must be one of the
+     * archetype, and its type may be narrowed by the archetype (see [org.splashform.amm2Flattener.DefaultValuePlacer] and
+     * [org.splashform.amm2Validator.AmmPhase3Validator]). Not kept if of a format other than
+     * `json` (VDFJF), or if [cco] has one at the same path already (VDFDU).
+     */
+    private fun buildDefaultValue(cco: CComplexObject, ctx: Cadl2Parser.DefaultValueBlockContext) {
+        val path = ctx.adlPath()?.text ?: ""
+        val valueCtx = ctx.defaultValue()
+        val format = valueCtx.LC_ID().text
+        when {
+            format != CDefaultValue.JSON_FORMAT -> reportError(valueCtx, AdlMessages.message("VDFJF", format))
+            path in cco.defaultValues -> reportError(ctx, AdlMessages.message("VDFDU", cco.nodeId, path))
+            else -> {
+                val defaultValue = CDefaultValue(format, path, CadlJsonBuilder { c, msg -> reportError(c, msg) }.build(valueCtx.jsonObject()))
+                if (path.isEmpty())
+                    DefaultValueValidator(bmmModel) { id, args -> reportError(ctx, AdlMessages.message(id, *args.toTypedArray())) }
+                        .validate(defaultValue.value, cco.rmTypeName, cco.nodeId, "/")
+                cco.putDefaultValue(defaultValue)
+            }
+        }
     }
 
     override fun visitCArchetypeRoot(ctx: Cadl2Parser.CArchetypeRootContext) {
@@ -132,19 +167,8 @@ class Cadl2BuilderVisitor(
         // Get the object off the stack for the moment
         val car = objectStack.removeLast() as CArchetypeRoot
 
-        // process attribute children as for CComplexObject
-        enclosingObjectStack.addLast(car)
-        ctx.cAttributes().children.orEmpty().forEach { child ->
-            when (child) {
-                is Cadl2Parser.CAttributeContext -> {
-                    visitCAttribute(child)
-                    // a null entry is a rejected (already reported) attribute, e.g. a duplicate
-                    attributeStack.removeLast()?.let { it -> car.putAttribute(it) }
-                }
-                is Cadl2Parser.CAttributeTupleContext -> visitCAttributeTuple(child)
-            }
-        }
-        enclosingObjectStack.removeLast()
+        // process attribute children and default values as for CComplexObject
+        buildComplexObjectBlock(car, ctx.cComplexObjectBlock())
         objectStack.addLast(car)
 
         expandedCarsFound = true
