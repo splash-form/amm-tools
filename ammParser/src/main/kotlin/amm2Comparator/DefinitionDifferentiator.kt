@@ -132,6 +132,9 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
         if (adl14Mode && parentCco != null)
             checkAttributesPresent(obj, parentCco)
         removeSameTuples(obj, parentCco)
+        // a default value the same as the parent's
+        if (parentCco != null && obj.defaultObject?.let { it -> defaultText(it) } == parentCco.defaultObject?.let { it -> defaultText(it) })
+            obj.defaultObject = null
 
         // attributes in tuples are kept or removed with their tuples
         obj.attributes.filter { it -> it.socParent == null }.forEach { attr ->
@@ -193,7 +196,7 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
             }
             if (parentChild != null && child in renamingCandidates && isRenaming(child, parentChild))
                 renamingObjectSet.add(child)
-            if (!isAnchored && !isChanged && !(child is CComplexObject && child.hasAttributes) && child.siblingOrder == null)
+            if (!isAnchored && !isChanged && !(child is CComplexObject && (child.hasAttributes || child.hasDefaultObject)) && child.siblingOrder == null)
                 attr.removeChild(child)
         }
     }
@@ -233,6 +236,8 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
      */
     private fun isRedefinition(child: CObject, parentChild: CObject): Boolean =
         child.occurrences != null || child.nodeId != parentChild.nodeId || child::class != parentChild::class || parentChild in expandedProxies ||
+            // its default value, if not the same as the parent's (then removed)
+            (child as? CComplexObject)?.hasDefaultObject == true ||
             !child.rmTypeName.equals(parentChild.rmTypeName, ignoreCase = true) ||
             when (child) {
                 is CPrimitiveObject -> child.asString() != (parentChild as CPrimitiveObject).asString()
@@ -244,6 +249,16 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
                 is CComplexObjectProxy -> child.targetPath != (parentChild as CComplexObjectProxy).targetPath
                 else -> false
             }
+
+    /** The text of the default value [obj] (`.default matches {...}`), to compare it: its attributes and values, in order. */
+    private fun defaultText(obj: CComplexObject): String =
+        obj.rmTypeName + obj.attributes.joinToString(",", "{", "}") { attr ->
+            attr.rmAttributeName + ":" + when (val value = attr.children.singleOrNull()) {
+                is CPrimitiveObject -> value.asString()
+                is CComplexObject -> defaultText(value)
+                else -> ""
+            }
+        }
 
     /** True if the only change of [child] with respect to [parentChild] is its node id. */
     private fun isRenaming(child: CObject, parentChild: CObject): Boolean =

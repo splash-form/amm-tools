@@ -20,6 +20,13 @@ abstract class COrdered<T : Comparable<T>> protected constructor(
     override val hasAssumedValue: Boolean
         get() = assumedValue != null
 
+    /** The default value; to be a [validValue], which [setDefaultValue] does not check (the builder reports it). */
+    var defaultValue: T? = null
+        private set
+
+    override val defaultValueText: String?
+        get() = defaultValue?.toString()
+
     /** True if any value is allowed - only the type is constrained. */
     override val anyAllowed: Boolean
         get() = intervals.isEmpty()
@@ -64,6 +71,7 @@ abstract class COrdered<T : Comparable<T>> protected constructor(
         // intervals are immutable, so can be shared with the copy
         target.intervals.addAll(intervals)
         target.assumedValue = assumedValue
+        target.defaultValue = defaultValue
     }
 
     // -------- Modification --------
@@ -81,6 +89,10 @@ abstract class COrdered<T : Comparable<T>> protected constructor(
         assumedValue = value
     }
 
+    fun setDefaultValue(value: T?) {
+        defaultValue = value
+    }
+
     // -------- Output --------
 
     fun constraintAsString(): String = intervals.joinToString(", ") { ivl ->
@@ -90,5 +102,6 @@ abstract class COrdered<T : Comparable<T>> protected constructor(
     override fun asString(): String = buildString {
         append(constraintAsString())
         assumedValue?.let { append("; ").append(it) }
+        defaultValue?.let { append("; = ").append(it) }
     }
 }

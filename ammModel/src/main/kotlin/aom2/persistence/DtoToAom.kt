@@ -179,6 +179,7 @@ object DtoToAom {
         CComplexObject(dto.rmTypeName, dto.nodeId).also { cco ->
             setObjectParts(cco, dto)
             putAttributes(cco, dto.attributes, dto.attributeTuples)
+            cco.defaultObject = dto.defaultObject?.let { it -> complexObject(it) }
         }
 
     private fun putAttributes(cco: CComplexObject, attributes: List<CAttributeDto>, tuples: List<List<String>>) {
@@ -205,6 +206,7 @@ object DtoToAom {
             CArchetypeRoot(dto.rmTypeName, dto.nodeId, dto.archetypeRef).also { car ->
                 setObjectParts(car, dto)
                 putAttributes(car, dto.attributes, dto.attributeTuples)
+                car.defaultObject = dto.defaultObject?.let { it -> complexObject(it) }
             }
 
         is CComplexObjectProxyDto ->
@@ -234,24 +236,28 @@ object DtoToAom {
                 CBoolean().also { cb ->
                     cb.allowedValues.addAll(dto.constraint)
                     dto.assumedValue?.let { it -> cb.setAssumedValue(it) }
+                    cb.setDefaultValue(dto.defaultValue)
                 }
 
             is CIntegerDto ->
                 CInteger().also { ci ->
                     dto.constraint.forEach { it -> ci.addInterval(interval(it) { v -> v }) }
                     dto.assumedValue?.let { it -> ci.setAssumedValue(it) }
+                    ci.setDefaultValue(dto.defaultValue)
                 }
 
             is CRealDto ->
                 CReal().also { cr ->
                     dto.constraint.forEach { it -> cr.addInterval(interval(it) { v -> BigDecimal(v) }) }
                     dto.assumedValue?.let { it -> cr.setAssumedValue(BigDecimal(it)) }
+                    cr.setDefaultValue(dto.defaultValue?.let { it -> BigDecimal(it) })
                 }
 
             is CStringDto ->
                 CString().also { cs ->
                     dto.constraint.forEach { it -> cs.addString(it) }
                     dto.assumedValue?.let { it -> cs.setAssumedValue(it) }
+                    cs.setDefaultValue(dto.defaultValue)
                 }
 
             is CDateDto -> temporal(CDate(), dto)
@@ -268,12 +274,14 @@ object DtoToAom {
                     ctc.constraintStatus = dto.constraintStatus?.let { it -> ConstraintStatus.valueOf(it.uppercase()) }
                     ctc.setValueSetTerms(dto.valueSetTerms)
                     ctc.assumedValue = dto.assumedValue
+                    ctc.defaultValue = dto.defaultValue
                 }
         }
 
     private fun <T : CTemporal> temporal(ct: T, dto: CTemporalDto): T = ct.also { it ->
         dto.pattern?.let { pattern -> it.setPattern(pattern) }
         it.assumedValue = dto.assumedValue
+        it.defaultValue = dto.defaultValue
     }
 
     /** Set the state common to all object nodes, on [co], which is not yet attached to a parent. */

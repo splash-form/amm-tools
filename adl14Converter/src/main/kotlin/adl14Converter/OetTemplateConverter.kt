@@ -83,7 +83,10 @@ class OetConversion(template: Template?, overlays: List<TemplateOverlay>, codeMa
  *    archetype or, if the template constrains it, of its overlay;
  *  - `hide_on_form` gives an `rm_visibility` setting (`hide`) of the template, at the path of
  *    the node from the template's root;
- *  - `default` is not supported, and is dropped, with a warning.
+ *  - `default` becomes the default value of the data value of the node: on its primitive
+ *    constraint (`; = value`), or of the data value object (`.default matches {...}`) (see
+ *    [OetConstraints]); one that fits no data value of the node is dropped, with a warning; one
+ *    malformed, or not allowed by its constraint, is dropped, with an error.
  *
  * The template and its overlays are in the template's original language only.
  */
@@ -273,7 +276,7 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
 
             /** The conversion of the value constraints of rules. */
             private val constraints: OetConstraints = OetConstraints(child, codes, rmModel, language, terminologyIds, terminologyAccess,
-                { code -> legacyCode(code) }, { code -> adl2ValueCode(code) }, { text -> warn(text) })
+                { code -> legacyCode(code) }, { code -> adl2ValueCode(code) }, { text -> warn(text) }, { text -> error(text) })
 
             /** The nodes hidden (`hide_on_form`). */
             val hidden: MutableList<CObject> = mutableListOf()
@@ -319,7 +322,7 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
             private fun lastClone(attr: CAttribute, code: String): CObject? =
                 attr.children.lastOrNull { it -> named.entries.any { (key, node) -> key.first == code && node === it } }
 
-            /** The occurrences, visibility and default of [rule]; its constraints (not yet). */
+            /** The occurrences, visibility, constraints and default of [rule]. */
             fun applyRule(rule: OetRule) {
                 val node = findObject(rule.path)
                 if (node == null) {
@@ -337,8 +340,7 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
                     setOccurrences(node, rule.min, rule.max)
                 if (rule.hideOnForm)
                     hidden.add(node)
-                rule.default?.let { it -> warn("${rule.path}: default \"$it\" not converted (not supported)") }
-                if (rule.constraint != null || rule.nameConstraint != null || rule.allowedEventType != null)
+                if (rule.constraint != null || rule.nameConstraint != null || rule.allowedEventType != null || rule.default != null)
                     constraints.apply(rule, node)
             }
 
@@ -479,6 +481,10 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
 
             private fun warn(text: String) {
                 messages.warning("$artefactId: $text")
+            }
+
+            private fun error(text: String) {
+                messages.error("$artefactId: $text")
             }
         }
     }

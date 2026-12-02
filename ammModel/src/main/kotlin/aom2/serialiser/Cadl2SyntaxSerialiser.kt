@@ -65,6 +65,11 @@ import org.splashform.aom2.visitor.CVisitor
  */
 class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), AnySerialiser {
 
+    private companion object {
+        /** The keyword of the default value of an object, after its block. */
+        const val DEFAULT_KEYWORD: String = ".default"
+    }
+
     // ---------------- Initialisation ----------------
 
     fun initialise(archetype: Archetype, lang: String) {
@@ -111,6 +116,10 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
             result.append(applyStyle(symbol(SYM_MATCHES), STYLE_OPERATOR) + formatItem(FMT_SPACE))
             result.append(symbol(SYM_START_CBLOCK))
             result.append(formatItem(FMT_NEWLINE))
+        } else if (node.hasDefaultObject) {
+            // an object with only a default value: 'matches {}.default matches {...}'
+            result.append(applyStyle(symbol(SYM_MATCHES), STYLE_OPERATOR) + formatItem(FMT_SPACE))
+            result.append(symbol(SYM_START_CBLOCK) + symbol(SYM_END_CBLOCK))
         }
     }
 
@@ -126,7 +135,39 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
             result.append(createIndent(depth))
             result.append(symbol(SYM_END_CBLOCK))
         }
+        node.defaultObject?.let { it -> serialiseDefaultObject(it, depth) }
         result.append(formatItem(FMT_NEWLINE))
+    }
+
+    /**
+     * The default value of an object, after its block: `.default matches {`, then each attribute
+     * with its single value (`value matches {2}`), or object (`defining_code matches { CODE_PHRASE
+     * matches {...} }`), then `}` at [depth].
+     */
+    private fun serialiseDefaultObject(defaultObject: CComplexObject, depth: Int) {
+        result.append(applyStyle(DEFAULT_KEYWORD, STYLE_KEYWORD) + formatItem(FMT_SPACE))
+        result.append(applyStyle(symbol(SYM_MATCHES), STYLE_OPERATOR) + formatItem(FMT_SPACE) + symbol(SYM_START_CBLOCK) + formatItem(FMT_NEWLINE))
+        serialiseDefaultAttributes(defaultObject, depth + 1)
+        result.append(createIndent(depth) + symbol(SYM_END_CBLOCK))
+    }
+
+    private fun serialiseDefaultAttributes(obj: CComplexObject, depth: Int) {
+        obj.attributes.forEach { attr ->
+            result.append(createIndent(depth) + applyStyle(attr.rmAttributeName, STYLE_IDENTIFIER) + formatItem(FMT_SPACE))
+            result.append(applyStyle(symbol(SYM_MATCHES), STYLE_OPERATOR) + formatItem(FMT_SPACE) + symbol(SYM_START_CBLOCK))
+            when (val value = attr.children.singleOrNull()) {
+                is CPrimitiveObject -> result.append(applyStyle(value.asString(), STYLE_VALUE))
+                is CComplexObject -> {
+                    result.append(formatItem(FMT_NEWLINE))
+                    result.append(createIndent(depth + 1) + applyStyle(value.rmTypeName, STYLE_IDENTIFIER) + formatItem(FMT_SPACE))
+                    result.append(applyStyle(symbol(SYM_MATCHES), STYLE_OPERATOR) + formatItem(FMT_SPACE) + symbol(SYM_START_CBLOCK) + formatItem(FMT_NEWLINE))
+                    serialiseDefaultAttributes(value, depth + 2)
+                    result.append(createIndent(depth + 1) + symbol(SYM_END_CBLOCK) + formatItem(FMT_NEWLINE) + createIndent(depth))
+                }
+                else -> {}
+            }
+            result.append(symbol(SYM_END_CBLOCK) + formatItem(FMT_NEWLINE))
+        }
     }
 
     /** True if [node] has a `matches {...}` block: if it has attributes (or tuples). */
@@ -259,6 +300,7 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
             // output '%T}%N'
             result.append(createIndent(depth))
             result.append(symbol(SYM_END_CBLOCK))
+            node.defaultObject?.let { it -> serialiseDefaultObject(it, depth) }
             result.append(formatItem(FMT_NEWLINE))
 
             // pop terminology of the current component archetype off the stack

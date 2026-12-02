@@ -35,6 +35,13 @@ class CBoolean private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
     override val hasAssumedValue: Boolean
         get() = assumedValue != null
 
+    /** The default value; to be a [validValue], which [setDefaultValue] does not check (the builder reports it). */
+    var defaultValue: Boolean? = null
+        private set
+
+    override val defaultValueText: String?
+        get() = defaultValue?.toString()
+
     override val anyAllowed: Boolean
         get() = allowedValues.isEmpty()
 
@@ -69,6 +76,7 @@ class CBoolean private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
         target as CBoolean
         target.allowedValues.addAll(allowedValues)
         target.assumedValue = assumedValue
+        target.defaultValue = defaultValue
     }
 
     fun setAssumedValue(value: Boolean) {
@@ -76,11 +84,16 @@ class CBoolean private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
         assumedValue = value
     }
 
+    fun setDefaultValue(value: Boolean?) {
+        defaultValue = value
+    }
+
     fun constraintAsString(): String = allowedValues.joinToString(", ")
 
     override fun asString(): String = buildString {
         append(constraintAsString())
         assumedValue?.let { append("; ").append(it) }
+        defaultValue?.let { append("; = ").append(it) }
     }
 
     override fun enterSubtree(visitor: CVisitor, depth: Int) {

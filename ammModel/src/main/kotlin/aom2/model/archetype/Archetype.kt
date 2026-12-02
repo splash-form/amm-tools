@@ -360,9 +360,20 @@ open class Archetype protected constructor(
         }
 
     /**
+     * The complex objects of the definition with a default value (`.default matches {...}`),
+     * each with its default value (see [CComplexObject.defaultObject]).
+     */
+    val defaultObjects: List<Pair<CComplexObject, CComplexObject>>
+        get() = buildList {
+            CIterator(definition).doAllOnEntry { node, _ ->
+                (node as? CComplexObject)?.defaultObject?.let { it -> add(node to it) }
+            }
+        }
+
+    /**
      * Table of {list of [CTerminologyCode] nodes, code} for term codes which appear in archetype
      * nodes as data. Keys are local value codes, e.g. "at44", including assumed values (which
-     * are at-codes that can occur with an ac-code). Doesn't include id-codes.
+     * are at-codes that can occur with an ac-code) and default values. Doesn't include id-codes.
      */
     val valueCodesIndex: Map<String, List<CTerminologyCode>>
         get() {
@@ -373,7 +384,7 @@ open class Archetype protected constructor(
                         val list = result.getOrPut(node.constraint) { mutableListOf() }
                         if (list.none { it -> it === node }) list.add(node)
                     }
-                    node.assumedValue?.let { av ->
+                    listOfNotNull(node.assumedValue, node.defaultValue).forEach { av ->
                         val list = result.getOrPut(av) { mutableListOf() }
                         if (list.none { it -> it === node }) list.add(node)
                     }

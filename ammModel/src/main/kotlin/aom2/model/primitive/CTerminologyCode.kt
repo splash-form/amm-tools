@@ -45,6 +45,15 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject(no
     override val hasAssumedValue: Boolean
         get() = assumedValue != null
 
+    /**
+     * The default value, an at-code of the value set of [constraint] (an ac-code); checked once
+     * the value sets are expanded (validation of the flat form), not when set.
+     */
+    var defaultValue: String? = null
+
+    override val defaultValueText: String?
+        get() = defaultValue
+
     /** Effective value or value set of [constraint]: either the expansion of an ac-code, or a direct at-code. */
     val valueSetExpanded: List<String>
         get() = if (isConstraintValueSet) valueSetTerms else if (anyAllowed) emptyList() else listOf(constraint)
@@ -118,6 +127,7 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject(no
         target.constraintStatus = constraintStatus
         target.valueSetTerms.addAll(valueSetTerms)
         target.assumedValue = assumedValue
+        target.defaultValue = defaultValue
     }
 
     fun setValueSetTerms(terms: List<String>) {
@@ -126,17 +136,19 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject(no
     }
 
     /** True if this constraint object knows about [valueCode]. */
-    fun hasValueCode(valueCode: String): Boolean = constraint == valueCode || assumedValue == valueCode
+    fun hasValueCode(valueCode: String): Boolean = constraint == valueCode || assumedValue == valueCode || defaultValue == valueCode
 
     internal fun replaceCode(oldCode: String, newCode: String) {
         require(hasValueCode(oldCode))
         if (constraint == oldCode) constraint = newCode
         if (assumedValue == oldCode) assumedValue = newCode
+        if (defaultValue == oldCode) defaultValue = newCode
     }
 
     override fun asString(): String = buildString {
         append('[').append(constraint)
         assumedValue?.let { it -> append("; ").append(it) }
+        defaultValue?.let { it -> append("; = ").append(it) }
         append(']')
     }
 
@@ -149,6 +161,7 @@ class CTerminologyCode private constructor(nodeId: String) : CPrimitiveObject(no
             append(valueSetExpanded.joinToString(", "))
         }
         assumedValue?.let { append("; ").append(it) }
+        defaultValue?.let { append("; = ").append(it) }
         append(']')
     }
 

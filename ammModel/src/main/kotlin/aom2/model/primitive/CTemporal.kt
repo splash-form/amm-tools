@@ -29,6 +29,12 @@ abstract class CTemporal protected constructor(
     override val hasAssumedValue: Boolean
         get() = assumedValue != null
 
+    /** The default value, as ISO 8601 text. */
+    var defaultValue: String? = null
+
+    override val defaultValueText: String?
+        get() = defaultValue
+
     /** True if any value is allowed - only the type is constrained. */
     override val anyAllowed: Boolean
         get() = pattern == null
@@ -59,6 +65,7 @@ abstract class CTemporal protected constructor(
         target as CTemporal
         target.pattern = pattern
         target.assumedValue = assumedValue
+        target.defaultValue = defaultValue
     }
 
     /** Always true: pattern-constraint value checking is not implemented, matching the Eiffel original. */
@@ -69,6 +76,10 @@ abstract class CTemporal protected constructor(
         assumedValue?.let {
             if (isNotEmpty()) append("; ")
             append(it)
+        }
+        defaultValue?.let {
+            if (isNotEmpty()) append("; ")
+            append("= ").append(it)
         }
     }
 

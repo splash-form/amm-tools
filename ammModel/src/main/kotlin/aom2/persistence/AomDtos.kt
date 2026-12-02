@@ -335,7 +335,9 @@ data class CComplexObjectDto(
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     val attributes: List<CAttributeDto> = emptyList(),
-    @SerialName("attribute_tuples") val attributeTuples: List<List<String>> = emptyList()
+    @SerialName("attribute_tuples") val attributeTuples: List<List<String>> = emptyList(),
+    /** The default value of the object (`.default matches {...}`): an object of single-valued attributes. */
+    @SerialName("default_object") val defaultObject: CComplexObjectDto? = null
 ) : CObjectDto()
 
 @Serializable
@@ -348,7 +350,8 @@ data class CArchetypeRootDto(
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     val attributes: List<CAttributeDto> = emptyList(),
     @SerialName("attribute_tuples") val attributeTuples: List<List<String>> = emptyList(),
-    @SerialName("archetype_ref") val archetypeRef: String
+    @SerialName("archetype_ref") val archetypeRef: String,
+    @SerialName("default_object") val defaultObject: CComplexObjectDto? = null
 ) : CObjectDto()
 
 @Serializable
@@ -424,7 +427,8 @@ data class CBooleanDto(
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     val constraint: List<Boolean> = emptyList(),
-    @SerialName("assumed_value") val assumedValue: Boolean? = null
+    @SerialName("assumed_value") val assumedValue: Boolean? = null,
+    @SerialName("default_value") val defaultValue: Boolean? = null
 ) : CPrimitiveObjectDto()
 
 @Serializable
@@ -434,7 +438,8 @@ data class CIntegerDto(
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     val constraint: List<IntervalDto<Int>> = emptyList(),
-    @SerialName("assumed_value") val assumedValue: Int? = null
+    @SerialName("assumed_value") val assumedValue: Int? = null,
+    @SerialName("default_value") val defaultValue: Int? = null
 ) : CPrimitiveObjectDto()
 
 /** Real values are held as strings, to preserve their exact decimal form. */
@@ -445,7 +450,8 @@ data class CRealDto(
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     val constraint: List<IntervalDto<String>> = emptyList(),
-    @SerialName("assumed_value") val assumedValue: String? = null
+    @SerialName("assumed_value") val assumedValue: String? = null,
+    @SerialName("default_value") val defaultValue: String? = null
 ) : CPrimitiveObjectDto()
 
 /** Each constraint value is a literal string or a `/regex/`, as in the model. */
@@ -456,7 +462,8 @@ data class CStringDto(
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     val constraint: List<String> = emptyList(),
-    @SerialName("assumed_value") val assumedValue: String? = null
+    @SerialName("assumed_value") val assumedValue: String? = null,
+    @SerialName("default_value") val defaultValue: String? = null
 ) : CPrimitiveObjectDto()
 
 /** Date / time / date-time / duration constraint, held as a pattern, as in the model. */
@@ -464,6 +471,7 @@ data class CStringDto(
 sealed class CTemporalDto : CPrimitiveObjectDto() {
     abstract val pattern: String?
     abstract val assumedValue: String?
+    abstract val defaultValue: String?
 }
 
 @Serializable
@@ -473,7 +481,8 @@ data class CDateDto(
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     override val pattern: String? = null,
-    @SerialName("assumed_value") override val assumedValue: String? = null
+    @SerialName("assumed_value") override val assumedValue: String? = null,
+    @SerialName("default_value") override val defaultValue: String? = null
 ) : CTemporalDto()
 
 @Serializable
@@ -483,7 +492,8 @@ data class CTimeDto(
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     override val pattern: String? = null,
-    @SerialName("assumed_value") override val assumedValue: String? = null
+    @SerialName("assumed_value") override val assumedValue: String? = null,
+    @SerialName("default_value") override val defaultValue: String? = null
 ) : CTemporalDto()
 
 @Serializable
@@ -493,7 +503,8 @@ data class CDateTimeDto(
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     override val pattern: String? = null,
-    @SerialName("assumed_value") override val assumedValue: String? = null
+    @SerialName("assumed_value") override val assumedValue: String? = null,
+    @SerialName("default_value") override val defaultValue: String? = null
 ) : CTemporalDto()
 
 @Serializable
@@ -503,7 +514,8 @@ data class CDurationDto(
     @SerialName("sibling_order") override val siblingOrder: SiblingOrderDto? = null,
     @SerialName("is_deprecated") override val isDeprecated: Boolean = false,
     override val pattern: String? = null,
-    @SerialName("assumed_value") override val assumedValue: String? = null
+    @SerialName("assumed_value") override val assumedValue: String? = null,
+    @SerialName("default_value") override val defaultValue: String? = null
 ) : CTemporalDto()
 
 /**
@@ -520,5 +532,6 @@ data class CTerminologyCodeDto(
     val constraint: String? = null,
     @SerialName("constraint_status") val constraintStatus: String? = null,
     @SerialName("value_set_terms") val valueSetTerms: List<String> = emptyList(),
-    @SerialName("assumed_value") val assumedValue: String? = null
+    @SerialName("assumed_value") val assumedValue: String? = null,
+    @SerialName("default_value") val defaultValue: String? = null
 ) : CPrimitiveObjectDto()

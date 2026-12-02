@@ -5,6 +5,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import org.splashform.adl14Coding.Adl14CodeConverter
+import org.splashform.adl14Coding.Adl14CodeRestorer
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -20,6 +21,38 @@ class Adl14CodeConverterTest {
         assertTrue(Adl14CodeConverter.isAdl14Coded(DEFINITION))
         assertTrue(Adl14CodeConverter.isAdl14Coded("    -- comment [id1]\n    CLUSTER[at0000.1] matches {*}"))
         assertFalse(Adl14CodeConverter.isAdl14Coded("    CLUSTER[id1] matches {\n        items matches {[at4]}\n    }"))
+    }
+
+    @Test
+    fun convertsAndRestoresTheCodesOfDefaultValues() {
+        val definition = """
+            ELEMENT[at0000] matches {
+                value matches {
+                    DV_CODED_TEXT[at0001] matches {
+                        defining_code matches {[ac0001; = at0054]}
+                    }
+                    DV_ORDINAL[at0002] matches {
+                        [value, symbol] matches {
+                            [{1}, {[at0005]}],
+                            [{2}, {[at0006]}]
+                        }
+                    }.default matches {
+                        value matches {2}
+                        symbol matches {[at0006]}
+                    }
+                }
+            }
+        """.trimIndent()
+        val converter = Adl14CodeConverter(definition, emptySet())
+        val converted = converter.convertDefinition()
+        assertTrue("defining_code matches {[ac1; = at54]}" in converted, converted)
+        assertTrue("symbol matches {[at6]}" in converted, converted)
+        assertTrue(converter.takeErrors().isEmpty())
+
+        val adl = "archetype (adl_version=2.4.0; rm_release=1.1.0)\n\topenEHR-EHR-ELEMENT.test.v1.0.0\n\ndefinition\n$converted\n"
+        val restored = Adl14CodeRestorer(null).restoreAdl(adl, "openEHR-EHR-ELEMENT.test.v1.0.0", listOf(converter.codeMap))
+        assertTrue("defining_code matches {[ac0001; = at0054]}" in restored, restored)
+        assertTrue("symbol matches {[at0006]}" in restored, restored)
     }
 
     @Test

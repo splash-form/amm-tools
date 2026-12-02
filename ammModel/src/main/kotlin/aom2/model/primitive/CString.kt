@@ -48,6 +48,13 @@ class CString private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
     override val hasAssumedValue: Boolean
         get() = assumedValue != null
 
+    /** The default value; to be a [validValue], which [setDefaultValue] does not check (the builder reports it). */
+    var defaultValue: String? = null
+        private set
+
+    override val defaultValueText: String?
+        get() = defaultValue?.let { it -> "\"$it\"" }
+
     /** True if any value is allowed, i.e. no constraint, or a single "matches anything" regex. */
     override val anyAllowed: Boolean
         get() = values.isEmpty() || (values.size == 1 && values.first() == REGEX_ANY_STRING)
@@ -94,6 +101,7 @@ class CString private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
         target as CString
         target.values.addAll(values)
         target.assumedValue = assumedValue
+        target.defaultValue = defaultValue
     }
 
     fun addString(str: String) {
@@ -103,6 +111,10 @@ class CString private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
     fun setAssumedValue(value: String) {
         require(validValue(value)) { "valid_assumed_value" }
         assumedValue = value
+    }
+
+    fun setDefaultValue(value: String?) {
+        defaultValue = value
     }
 
     fun constraintAsString(): String = values.joinToString(", ") { if (isRegexString(it)) it else "\"$it\"" }
@@ -115,6 +127,7 @@ class CString private constructor(nodeId: String) : CPrimitiveObject(nodeId) {
             append(av)
             if (!isRegexString(av)) append('"')
         }
+        defaultValueText?.let { append("; = ").append(it) }
     }
 
     override fun enterSubtree(visitor: CVisitor, depth: Int) {

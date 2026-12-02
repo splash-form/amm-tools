@@ -134,6 +134,11 @@ object AdlMessages {
             "VCSTR" to "unknown constraint strength '$1' (one of preferred, extensible, example)",
             // not in Eiffel original (whose parser fails on a precondition instead)
             "VTPLC" to "tuple constraint $1 on object node $2: tuple $3 has $4 value(s), but the tuple has $5 attribute(s)",
+            // default values (`; = value`, `.default matches {...}`)
+            "VDFV" to "default value $1 at $2 not allowed by its constraint $3",
+            "VDFTP" to "no default value allowed in a tuple ($1)",
+            "VDFCN" to "default value of object node $1: attribute '$2' is a container, which a default value cannot give",
+            "VDFCF" to "object node $1: attribute '$2' has a default value both in its constraint and in the default value of the object",
 
             // ---- phase 2: specialisation ----
             "VSAM1" to "attribute at path $1 is single-valued but is defined as multiply-valued in flat parent",

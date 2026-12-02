@@ -35,6 +35,13 @@ abstract class CPrimitiveObject protected constructor(
     /** True if there is an assumed value. */
     abstract val hasAssumedValue: Boolean
 
+    /** True if there is a default value (`; = value` in ADL2 syntax). */
+    val hasDefaultValue: Boolean
+        get() = defaultValueText != null
+
+    /** The default value in ADL2 syntax (e.g. `50.0`, `"Snus"`, `at6`); null if none. */
+    abstract val defaultValueText: String?
+
     // -------- Comparison --------
 
     /**
@@ -47,9 +54,13 @@ abstract class CPrimitiveObject protected constructor(
     /** True if this node's value constraint is the same as that of [other]; False if [other] is a different primitive constrainer type. */
     abstract fun cValueCongruentTo(other: CPrimitiveObject): Boolean
 
-    /** As [CObject.cConformsTo], plus the value constraint must conform. */
+    /**
+     * As [CObject.cConformsTo], plus the value constraint must conform; or be the same, with a
+     * different default value (a redefinition of only the default value).
+     */
     override fun cConformsTo(other: CObject, rmTypeConformanceChecker: (String, String) -> Boolean): Boolean =
-        super.cConformsTo(other, rmTypeConformanceChecker) && other is CPrimitiveObject && cValueConformsTo(other)
+        super.cConformsTo(other, rmTypeConformanceChecker) && other is CPrimitiveObject &&
+            (cValueConformsTo(other) || cValueCongruentTo(other) && defaultValueText != other.defaultValueText)
 
     /**
      * True if [other] is the same primitive constrainer type, with the same value constraint
@@ -62,7 +73,7 @@ abstract class CPrimitiveObject protected constructor(
 
     abstract override fun deepCopy(): CPrimitiveObject
 
-    /** The constraint of this node, including any assumed value, in ADL2 syntax. */
+    /** The constraint of this node, including any assumed and default values, in ADL2 syntax. */
     abstract fun asString(): String
 
     override fun createDefaultRepresentation(): OgItem = OgObjectLeaf(initialNodeId)

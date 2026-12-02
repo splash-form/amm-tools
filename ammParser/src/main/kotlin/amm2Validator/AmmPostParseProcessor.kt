@@ -35,9 +35,12 @@ object AmmPostParseProcessor {
         val mapping = refModel.ammProfile?.aomRmTypeMappings?.entries
             ?.firstOrNull { it -> it.key.equals(TERMINOLOGY_CODE_TYPE_NAME, ignoreCase = true) }?.value
             ?: return
-        CIterator(target.definition).doAllOnEntry { node, _ ->
-            if (node is CTerminologyCode)
-                node.rmTypeName = mapping.targetClassName
+        // the definition, and the default values of its objects
+        (listOf(target.definition) + target.defaultObjects.map { it -> it.second }).forEach { root ->
+            CIterator(root).doAllOnEntry { node, _ ->
+                if (node is CTerminologyCode)
+                    node.rmTypeName = mapping.targetClassName
+            }
         }
     }
 

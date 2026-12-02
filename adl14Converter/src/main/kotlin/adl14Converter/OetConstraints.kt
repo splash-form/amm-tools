@@ -5,6 +5,7 @@ import org.splashform.aom2.model.constraint.CAttribute
 import org.splashform.aom2.model.constraint.CAttributeTuple
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CObject
+import org.splashform.aom2.model.primitive.CBoolean
 import org.splashform.aom2.model.primitive.CDuration
 import org.splashform.aom2.model.primitive.CInteger
 import org.splashform.aom2.model.primitive.CPrimitiveObject
@@ -13,6 +14,7 @@ import org.splashform.aom2.model.primitive.CString
 import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.aom2.model.primitive.ConstraintStatus
 import org.splashform.aom2.model.primitive.ValueInterval
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.aom2.model.terminology.ArchetypeTerm
 import org.splashform.aom2.model.terminology.ValueSet
 import org.splashform.bmmModel.metaModel.model.BmmModel
@@ -33,10 +35,12 @@ import java.math.BigDecimal
  *    any); included or excluded units restrict the units;
  *  - counts and durations: the magnitude interval, the duration pattern;
  *  - events: the allowed type (`PointInTime`: `POINT_EVENT`);
- *  - name constraints: as text constraints, on the node's `name`.
+ *  - name constraints: as text constraints, on the node's `name`;
+ *  - defaults (see [applyDefault]).
  *
  * New codes are made by [codes]; [legacyCode] and [valueCode] give the ADL 1.4 code of an ADL 2
- * code, and the ADL 2 value code of an ADL 1.4 code, of the archetype. Problems go to [warn].
+ * code, and the ADL 2 value code of an ADL 1.4 code, of the archetype. Problems go to [warn];
+ * errors of the template (defaults malformed or not valid) to [error].
  */
 class OetConstraints(
     child: AuthoredArchetype,
@@ -47,7 +51,8 @@ class OetConstraints(
     terminologyAccess: TerminologyAccess?,
     legacyCode: (String) -> String?,
     valueCode: (String) -> String,
-    warn: (String) -> Unit
+    warn: (String) -> Unit,
+    error: (String) -> Unit
 ) {
 
     companion object {
@@ -60,6 +65,8 @@ class OetConstraints(
             "Interval" to "DV_INTERVAL"
         )
         private val EVENT_TYPES: Map<String, String> = mapOf("PointInTime" to "POINT_EVENT", "Interval" to "INTERVAL_EVENT")
+        private const val LOCAL_TERMINOLOGY: String = "local"
+        private val TERMINOLOGY_ID: Regex = Regex("[A-Za-z][A-Za-z0-9_-]*")
     }
 
     private val child: AuthoredArchetype = child
@@ -71,6 +78,7 @@ class OetConstraints(
     private val legacyCode: (String) -> String? = legacyCode
     private val valueCode: (String) -> String = valueCode
     private val warn: (String) -> Unit = warn
+    private val error: (String) -> Unit = error
 
     /** Attributes added to hold constraints (see [valueAttribute]), removed again if left empty. */
     private val addedAttributes: MutableList<CAttribute> = mutableListOf()
@@ -80,6 +88,7 @@ class OetConstraints(
         if (node.occurrences?.let { it -> !it.upperUnbounded && it.upper == 0 } == true || node.isProhibited)
             return
         applyConstraints(rule, node)
+        rule.default?.let { it -> applyDefault(it, node, rule.path) }
         addedAttributes.filter { it -> !it.hasChildren }.forEach { attr -> attr.parent?.removeAttribute(attr) }
         addedAttributes.clear()
     }
@@ -105,6 +114,128 @@ class OetConstraints(
             else warn("${rule.path}: event type $type not allowed on ${node.rmTypeName}")
         }
     }
+
+    // ---- Defaults ----
+
+    /**
+     * The default value [default] of the rule at [path], on [node] (an element, or a data value
+     * object): on the primitive constraint of the attribute it gives (`; = value`), if there is one
+     * that allows it; else as the default value of the data value object (`.default matches {...}`):
+     *  - `true`, `false`: of the `value` of a `DV_BOOLEAN`;
+     *  - a local code (`local::at0061::Past`): of the `defining_code` of a `DV_CODED_TEXT`, a code
+     *    of its value set;
+     *  - a code of another terminology (`SNOMEDCT::303533002::Hip joint implant`, also with `|`
+     *    separators): a `DV_CODED_TEXT` with that text and code (replacing a `DV_TEXT`, as for
+     *    coded values);
+     *  - a text: the code of the term of that text in the value set of a `DV_CODED_TEXT`, if any;
+     *    else of the `value` of a `DV_TEXT`.
+     * One that fits no data value object of the node is not converted, with a warning. One that is
+     * malformed (a coded term `T::code::text` not well formed, a local code not a value code of
+     * the archetype), or not allowed by the constraint it is the default of, is not converted,
+     * with an error.
+     */
+    private fun applyDefault(default: String, node: CObject, path: String) {
+        val text = default.trim()
+        if (text.isEmpty()) return
+        val attr = valueAttribute(node, "value") ?: return warn("$path: default \"$text\" on no value; not converted")
+        val coded = codedTerm(text)
+        when {
+            coded == null && "::" in text -> error("$path: default \"$text\" is not a well-formed coded term (terminology::code::text); not converted")
+            text == "true" || text == "false" -> booleanDefault(text == "true", attr, path)
+            coded != null && coded.first == LOCAL_TERMINOLOGY -> localCodeDefault(coded.second, attr, path, text)
+            coded != null -> externalCodeDefault(coded, attr, path)
+            else -> textDefault(text, attr, path)
+        }
+    }
+
+    /** The terminology id, code and text of a coded term `T::code::text` (or `T | code | text |`); null if not one. */
+    private fun codedTerm(text: String): Triple<String, String, String>? {
+        val separator = when {
+            "::" in text -> "::"
+            "|" in text -> "|"
+            else -> return null
+        }
+        val parts = text.split(separator).map { it -> it.trim() }.filter { it -> it.isNotEmpty() }
+        if (parts.size < 2 || !TERMINOLOGY_ID.matches(parts[0]) || parts[1].any { it -> it.isWhitespace() }) return null
+        return Triple(parts[0], parts[1], parts.drop(2).joinToString(" ").ifEmpty { parts[1] })
+    }
+
+    private fun booleanDefault(value: Boolean, attr: CAttribute, path: String) {
+        val dvBoolean = attr.children.firstOrNull { it -> it.rmTypeName == "DV_BOOLEAN" } as? CComplexObject
+            ?: return warn("$path: default $value on no DV_BOOLEAN; not converted")
+        val constraint = primitive(dvBoolean, "value") as? CBoolean
+        when {
+            constraint == null -> setDefaultObject(dvBoolean, "value" to CBoolean().also { it -> it.allowedValues.add(value) })
+            constraint.validValue(value) -> constraint.setDefaultValue(value)
+            else -> error("$path: default $value not allowed by ${constraint.asString()}; not converted")
+        }
+    }
+
+    /** The default of the local code [legacy] (an ADL 1.4 code). */
+    private fun localCodeDefault(legacy: String, attr: CAttribute, path: String, text: String) {
+        val code = valueCode(legacy)
+        if (child.terminology.termDefinitions.values.none { terms -> code in terms })
+            return error("$path: default \"$text\": no value code $legacy in the archetype; not converted")
+        val coded = attr.children.firstOrNull { it -> it.rmTypeName == "DV_CODED_TEXT" } as? CComplexObject
+            ?: return warn("$path: default \"$text\" on no DV_CODED_TEXT; not converted")
+        val termCode = primitive(coded, "defining_code") as? CTerminologyCode
+        when {
+            // as a term code, not a CODE_PHRASE, so that its code is converted and restored with the others
+            termCode == null -> setDefaultObject(coded, "defining_code" to CTerminologyCode().also { it -> it.constraint = code })
+            termCode.constraint == code || child.terminology.valueSets[termCode.constraint]?.members?.contains(code) == true ->
+                termCode.defaultValue = code
+            else -> error("$path: default \"$text\" not in the value set ${termCode.constraint}; not converted")
+        }
+    }
+
+    private fun externalCodeDefault(coded: Triple<String, String, String>, attr: CAttribute, path: String) {
+        val (terminologyId, code, rubric) = coded
+        val dvCoded = codedText(attr)
+            ?: return warn("$path: default \"$terminologyId::$code::$rubric\" on no DV_CODED_TEXT; not converted")
+        setDefaultObject(dvCoded, "value" to CString().also { it -> it.addString(rubric) },
+            "defining_code" to codePhrase(terminologyIds.adl2Id(terminologyId), code))
+    }
+
+    private fun textDefault(text: String, attr: CAttribute, path: String) {
+        // the code of a term of that text in the value set of a coded text
+        attr.children.filterIsInstance<CComplexObject>().filter { it -> it.rmTypeName == "DV_CODED_TEXT" }.forEach { coded ->
+            val termCode = primitive(coded, "defining_code") as? CTerminologyCode ?: return@forEach
+            val members = child.terminology.valueSets[termCode.constraint]?.members ?: listOf(termCode.constraint)
+            members.firstOrNull { it -> child.terminology.termDefinitions[language]?.get(it)?.text?.trim().equals(text, ignoreCase = true) }?.let { it ->
+                termCode.defaultValue = it
+                return
+            }
+        }
+        val dvText = attr.children.firstOrNull { it -> it.rmTypeName == "DV_TEXT" } as? CComplexObject
+            ?: valueObject(attr, "DV_TEXT")
+            ?: return warn("$path: default \"$text\" on no DV_TEXT; not converted")
+        val constraint = primitive(dvText, "value") as? CString
+        when {
+            constraint == null -> setDefaultObject(dvText, "value" to CString().also { it -> it.addString(text) })
+            constraint.validValue(text) -> constraint.setDefaultValue(text)
+            else -> error("$path: default \"$text\" not allowed by ${constraint.asString()}; not converted")
+        }
+    }
+
+    /** The primitive constraint of the attribute [name] of [obj], if it has one (and only one). */
+    private fun primitive(obj: CComplexObject, name: String): CPrimitiveObject? =
+        obj.attributes.firstOrNull { it -> it.rmAttributeName == name && !it.hasDifferentialPath }?.children?.singleOrNull() as? CPrimitiveObject
+
+    /** A default `CODE_PHRASE` of [code] in the terminology [terminologyId]. */
+    private fun codePhrase(terminologyId: String, code: String): CComplexObject =
+        defaultObject("CODE_PHRASE",
+            "terminology_id" to defaultObject("TERMINOLOGY_ID", "value" to CString().also { it -> it.addString(terminologyId) }),
+            "code_string" to CString().also { it -> it.addString(code) })
+
+    /** Set the default value of [obj] (`.default matches {...}`) to the [values] of its attributes, replacing any. */
+    private fun setDefaultObject(obj: CComplexObject, vararg values: Pair<String, CObject>) {
+        obj.defaultObject = defaultObject(obj.rmTypeName, *values)
+    }
+
+    private fun defaultObject(rmTypeName: String, vararg values: Pair<String, CObject>): CComplexObject =
+        CComplexObject(rmTypeName, Adl2TermCodeTools.PRIMITIVE_NODE_ID).also { obj ->
+            values.forEach { (name, value) -> obj.putAttribute(CAttribute.makeSingle(name).also { it -> it.putChild(value) }) }
+        }
 
     // ---- Targets ----
 
@@ -165,15 +296,18 @@ class OetConstraints(
 
     /** The defining code of the `DV_CODED_TEXT` in [attr] set to [code]; a `DV_TEXT` there is replaced by a `DV_CODED_TEXT`. */
     private fun setDefiningCode(attr: CAttribute, code: String, path: String) {
-        val coded = attr.children.firstOrNull { it -> it.rmTypeName == "DV_CODED_TEXT" } as? CComplexObject
+        val coded = codedText(attr) ?: return warn("$path: coded values on no DV_CODED_TEXT")
+        setAttribute(coded, "defining_code", CTerminologyCode().also { it -> it.constraint = code })
+    }
+
+    /** The `DV_CODED_TEXT` in [attr]; else one replacing (specialising) a `DV_TEXT` there; else a new one, if [attr] has no children. */
+    private fun codedText(attr: CAttribute): CComplexObject? =
+        attr.children.firstOrNull { it -> it.rmTypeName == "DV_CODED_TEXT" } as? CComplexObject
             ?: attr.children.firstOrNull { it -> it.rmTypeName == "DV_TEXT" }?.let { dvText ->
                 val id = legacyCode(dvText.nodeId)?.let { it -> codes.newSpecialisedNodeId(it) } ?: codes.newNodeId()
                 CComplexObject("DV_CODED_TEXT", id).also { it -> attr.putChildRight(it, dvText); attr.removeChild(dvText) }
             }
             ?: valueObject(attr, "DV_CODED_TEXT")
-            ?: return warn("$path: coded values on no DV_CODED_TEXT")
-        setAttribute(coded, "defining_code", CTerminologyCode().also { it -> it.constraint = code })
-    }
 
     /** The value set of the `DV_CODED_TEXT` in [attr] without the codes [excluded] (`local::atN`), as a specialised value set. */
     private fun exclude(excluded: List<String>, attr: CAttribute, path: String) {

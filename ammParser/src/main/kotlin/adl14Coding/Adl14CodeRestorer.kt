@@ -413,8 +413,10 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
                 SIBLING_ORDER_KEY -> mapField(value.jsonObject, SIBLING_NODE_ID_KEY) { it -> restoreCode(it, lookup) }
                 ATTRIBUTES_KEY -> mapArray(value) { it -> restoreCAttribute(it.jsonObject, childLookup) }
                 TARGET_PATH_KEY -> mapString(value) { it -> restoreText(it, lookup) }
-                CONSTRAINT_KEY, ASSUMED_VALUE_KEY, VALUE_SET_TERMS_KEY ->
+                CONSTRAINT_KEY, ASSUMED_VALUE_KEY, DEFAULT_VALUE_KEY, VALUE_SET_TERMS_KEY ->
                     if (type == C_TERMINOLOGY_CODE_TYPE) restoreCodeValues(value, lookup) else value
+                // the default value of an object, a tree of single-valued constraints
+                DEFAULT_OBJECT_KEY -> restoreCObject(value.jsonObject, lookup)
                 TARGET_KEY -> if (type == CONSTRAINT_REF_TYPE) restoreCodeValue(value, lookup) else value
                 else -> value
             }
@@ -587,6 +589,8 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
         const val ASSUMED_VALUE_KEY: String = "assumed_value"
         const val VALUE_SET_TERMS_KEY: String = "value_set_terms"
         const val TARGET_KEY: String = "target"
+        const val DEFAULT_VALUE_KEY: String = "default_value"
+        const val DEFAULT_OBJECT_KEY: String = "default_object"
         const val DIFFERENTIAL_PATH_KEY: String = "differential_path"
         const val CHILDREN_KEY: String = "children"
 

@@ -22,6 +22,7 @@ import org.splashform.aom2.model.primitive.CReal
 import org.splashform.aom2.model.primitive.CString
 import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.aom2.model.primitive.ConstraintStatus
+import org.splashform.aom2.model.primitive.CTemporal
 import org.splashform.aom2.model.primitive.CTime
 import org.splashform.aom2.model.primitive.ValueInterval
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
@@ -110,6 +111,7 @@ class Cadl2BuilderVisitor(
             }
         }
         enclosingObjectStack.removeLast()
+        ctx.defaultBlock()?.let { it -> cco.defaultObject = buildDefaultBlock(it, cco) }
         objectStack.addLast(cco)
     }
 
@@ -145,6 +147,7 @@ class Cadl2BuilderVisitor(
             }
         }
         enclosingObjectStack.removeLast()
+        ctx.defaultBlock()?.let { it -> car.defaultObject = buildDefaultBlock(it, car) }
         objectStack.addLast(car)
 
         expandedCarsFound = true
@@ -281,6 +284,10 @@ class Cadl2BuilderVisitor(
     /** Dispatches on whichever alternative of [Cadl2Parser.CRegularObjectContext] actually matched; sibling ordering is not converted. */
     override fun visitCRegularObject(ctx: Cadl2Parser.CRegularObjectContext) {
         when {
+            // an object with only a default value (e.g. in a template): `TYPE[id] matches {}.default matches {...}`
+            ctx.defaultBlock() != null -> objectStack.addLast(buildBareObjectType(ctx.cObjectType()!!).also { it ->
+                it.defaultObject = buildDefaultBlock(ctx.defaultBlock()!!, it)
+            })
             ctx.cComplexObject() != null -> visitCComplexObject(ctx.cComplexObject()!!)
 
             // cArchetypeRootFilled contains a cArchetypeRoot, so we visit it first
@@ -405,6 +412,11 @@ class Cadl2BuilderVisitor(
         val primitiveTuple = attrTuple.tuples.last()
         ctx.cInlinePrimitiveObject().forEach { primitiveCtx ->
             val cpo = buildInlinePrimitiveObject(primitiveCtx)
+            // no default values in tuples (a default of the object is given by a `.default` block)
+            if (cpo.hasDefaultValue) {
+                reportError(primitiveCtx, AdlMessages.message("VDFTP", cpo.asString()))
+                clearDefaultValue(cpo)
+            }
             val position = primitiveTuple.count
             if (position < attrTuple.count) attrTuple.member(position).putChild(cpo)
             primitiveTuple.putMember(cpo)
@@ -441,6 +453,7 @@ class Cadl2BuilderVisitor(
         matcherCtx.DELIMITED_REGEX()?.let { result.addString(it.text) }
         matcherCtx.stringValues()?.stringValue()?.forEach { result.addString(unquoteString(it)) }
         ctx.assumedStringValue()?.let { result.setAssumedValue(unquoteString(it.stringValue())) }
+        ctx.defaultStringValue()?.let { result.setDefaultValue(unquoteString(it.stringValue())) }
         return result
     }
 
@@ -448,6 +461,7 @@ class Cadl2BuilderVisitor(
         val result = newCBoolean(nodeId)
         ctx.booleanMatcher().booleanValues().booleanValue().forEach { result.allowedValues.add(parseBoolean(it)) }
         ctx.assumedBooleanValue()?.let { result.setAssumedValue(parseBoolean(it.booleanValue())) }
+        ctx.defaultBooleanValue()?.let { result.setDefaultValue(parseBoolean(it.booleanValue())) }
         return result
     }
 
@@ -455,7 +469,8 @@ class Cadl2BuilderVisitor(
         val result = newCTerminologyCode(nodeId)
         val acCode = ctx.AC_CODE()?.text
         result.constraint = acCode ?: ctx.AT_CODE()?.text ?: ctx.text
-        if (acCode != null) ctx.AT_CODE()?.let { result.assumedValue = it.text }
+        ctx.assumedTerminologyValue()?.let { result.assumedValue = it.AT_CODE().text }
+        ctx.defaultTerminologyValue()?.let { result.defaultValue = it.AT_CODE().text }
         return result
     }
 
@@ -465,6 +480,7 @@ class Cadl2BuilderVisitor(
         matcherCtx.integerValues()?.integerValue()?.forEach { result.addValue(parseInt(it)) }
         matcherCtx.integerIntervals()?.integerInterval()?.forEach { result.addInterval(parseIntegerInterval(it.integerIntervalRange())) }
         ctx.assumedIntegerValue()?.let { result.setAssumedValue(parseInt(it.integerValue())) }
+        ctx.defaultIntegerValue()?.let { result.setDefaultValue(parseInt(it.integerValue())) }
         return result
     }
 
@@ -474,6 +490,7 @@ class Cadl2BuilderVisitor(
         matcherCtx.realValues()?.realValue()?.forEach { result.addValue(parseReal(it)) }
         matcherCtx.realIntervals()?.realInterval()?.forEach { result.addInterval(parseRealInterval(it.realIntervalRange())) }
         ctx.assumedRealValue()?.let { result.setAssumedValue(parseReal(it.realValue())) }
+        ctx.defaultRealValue()?.let { result.setDefaultValue(parseReal(it.realValue())) }
         return result
     }
 
@@ -481,25 +498,98 @@ class Cadl2BuilderVisitor(
         newCDate(nodeId).also { result ->
             result.setPattern(ctx.dateMatcher().text)
             ctx.assumedDateValue()?.let { result.assumedValue = it.dateValue().text }
+            ctx.defaultDateValue()?.let { result.defaultValue = it.dateValue().text }
         }
 
     private fun buildCTime(ctx: Cadl2Parser.CTimeContext, nodeId: String): CTime =
         newCTime(nodeId).also { result ->
             result.setPattern(ctx.timeMatcher().text)
             ctx.assumedTimeValue()?.let { result.assumedValue = it.timeValue().text }
+            ctx.defaultTimeValue()?.let { result.defaultValue = it.timeValue().text }
         }
 
     private fun buildCDateTime(ctx: Cadl2Parser.CDateTimeContext, nodeId: String): CDateTime =
         newCDateTime(nodeId).also { result ->
             result.setPattern(ctx.dateTimeMatcher().text)
             ctx.assumedDateTimeValue()?.let { result.assumedValue = it.dateTimeValue().text }
+            ctx.defaultDateTimeValue()?.let { result.defaultValue = it.dateTimeValue().text }
         }
 
     private fun buildCDuration(ctx: Cadl2Parser.CDurationContext, nodeId: String): CDuration =
         newCDuration(nodeId).also { result ->
             result.setPattern(ctx.durationMatcher().text)
             ctx.assumedDurationValue()?.let { result.assumedValue = it.durationValue().text }
+            ctx.defaultDurationValue()?.let { result.defaultValue = it.durationValue().text }
         }
+
+    /** Remove the default value of [cpo]. */
+    private fun clearDefaultValue(cpo: CPrimitiveObject) {
+        when (cpo) {
+            is CString -> cpo.setDefaultValue(null)
+            is CBoolean -> cpo.setDefaultValue(null)
+            is CTerminologyCode -> cpo.defaultValue = null
+            is CInteger -> cpo.setDefaultValue(null)
+            is CReal -> cpo.setDefaultValue(null)
+            is CTemporal -> cpo.defaultValue = null
+        }
+    }
+
+    // -------- Default values of complex objects --------
+
+    /**
+     * The default value of [owner] (`.default matches {...}`, [ctx]): an object of its RM type,
+     * with an attribute for each one given, holding a single value, or an object (of the RM type
+     * given) of such attributes. Its RM types and properties are checked with the definition
+     * (phase 2), its values against the constraints of [owner] once flat (phase 3). A container
+     * attribute is reported (VDFCN), since a single value can't give it; a repeated one too (VCATU).
+     */
+    private fun buildDefaultBlock(ctx: Cadl2Parser.DefaultBlockContext, owner: CComplexObject): CComplexObject =
+        buildDefaultObject(owner.rmTypeName, ctx.defaultAttribute(), owner.nodeId)
+
+    private fun buildDefaultObject(rmTypeName: String, attributes: List<Cadl2Parser.DefaultAttributeContext>, ownerNodeId: String): CComplexObject {
+        val result = CComplexObject(rmTypeName, Adl2TermCodeTools.PRIMITIVE_NODE_ID)
+        attributes.forEach { attrCtx ->
+            val name = attrCtx.rmAttributeId().text
+            val isContainer = bmmModel.hasTypeClassDefinition(rmTypeName) && bmmModel.hasProperty(rmTypeName, name) &&
+                bmmModel.propertyDefinition(rmTypeName, name).isContainer
+            when {
+                result.hasAttribute(name) -> reportError(attrCtx, AdlMessages.message("VCATU", name))
+                isContainer -> reportError(attrCtx, AdlMessages.message("VDFCN", ownerNodeId, name))
+                else -> {
+                    val value: CObject = attrCtx.defaultObject()?.let { it -> buildDefaultObject(it.rmTypeId().text, it.defaultAttribute(), ownerNodeId) }
+                        ?: buildDefaultPrimitive(requireNotNull(attrCtx.primitiveValue()) { "defaultAttribute with no value" }, rmTypeName, name)
+                    result.putAttribute(CAttribute.makeSingle(name).also { it -> it.putChild(value) })
+                }
+            }
+        }
+        return result
+    }
+
+    /**
+     * A single value [ctx] of the attribute [attrName] of a default object of RM type
+     * [rmTypeName], as a primitive constraint of that value: an integer is a [CReal] if the
+     * property is real (`magnitude matches {0}`); a term code a [CTerminologyCode] of the code.
+     */
+    private fun buildDefaultPrimitive(ctx: Cadl2Parser.PrimitiveValueContext, rmTypeName: String, attrName: String): CPrimitiveObject {
+        val propertyType = rmTypeName.takeIf { it -> bmmModel.hasTypeClassDefinition(it) && bmmModel.hasProperty(it, attrName) }
+            ?.let { it -> bmmModel.effectivePropertyType(it, attrName) }
+        ctx.stringValue()?.let { return CString().also { it2 -> it2.addString(unquoteString(it)) } }
+        ctx.integerValue()?.let { it ->
+            return when (propertyType) {
+                in REAL_TYPE_NAMES -> CReal().also { it2 -> it2.addValue(BigDecimal(parseInt(it))) }
+                else -> CInteger().also { it2 -> it2.addValue(parseInt(it)) }
+            }
+        }
+        ctx.realValue()?.let { return CReal().also { it2 -> it2.addValue(parseReal(it)) } }
+        ctx.booleanValue()?.let { return CBoolean().also { it2 -> it2.allowedValues.add(parseBoolean(it)) } }
+        ctx.characterValue()?.let { return CString().also { it2 -> it2.addString(it.text.removeSurrounding("'")) } }
+        ctx.termCodeValue()?.let { return CTerminologyCode().also { it2 -> it2.constraint = it.text.removePrefix("[").removeSuffix("]") } }
+        ctx.dateValue()?.let { return CDate().also { it2 -> it2.setPattern(it.text) } }
+        ctx.timeValue()?.let { return CTime().also { it2 -> it2.setPattern(it.text) } }
+        ctx.dateTimeValue()?.let { return CDateTime().also { it2 -> it2.setPattern(it.text) } }
+        ctx.durationValue()?.let { return CDuration().also { it2 -> it2.setPattern(it.text) } }
+        unexpectedTree(ctx, "primitiveValue matched no known alternative")
+    }
 
     private fun newCString(nodeId: String): CString = if (nodeId == Adl2TermCodeTools.PRIMITIVE_NODE_ID) CString() else CString.makeIdentifiedDefault(nodeId)
     private fun newCBoolean(nodeId: String): CBoolean = if (nodeId == Adl2TermCodeTools.PRIMITIVE_NODE_ID) CBoolean() else CBoolean.makeIdentifiedDefault(nodeId)
@@ -574,6 +664,11 @@ class Cadl2BuilderVisitor(
      */
     private fun unexpectedTree(ctx: ParserRuleContext, msg: String): Nothing {
         error("$sourceArtefactPath:${sourceLine(ctx)} $msg")
+    }
+
+    private companion object {
+        /** The RM types of real numbers, for integer values given for them in default values. */
+        val REAL_TYPE_NAMES: Set<String> = setOf("Real", "Double", "Decimal", "Real32", "Real64")
     }
 
     private fun reportWarning(ctx: ParserRuleContext, msg: String) {

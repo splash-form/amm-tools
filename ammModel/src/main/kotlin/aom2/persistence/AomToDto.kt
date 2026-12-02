@@ -181,7 +181,8 @@ object AomToDto {
         siblingOrder = cco.siblingOrder?.let { it -> SiblingOrderDto(it.siblingNodeId, it.isBefore) },
         isDeprecated = cco.isDeprecated,
         attributes = cco.attributes.map { it -> attribute(it) },
-        attributeTuples = tuples(cco)
+        attributeTuples = tuples(cco),
+        defaultObject = cco.defaultObject?.let { it -> complexObject(it) }
     )
 
     private fun attribute(ca: CAttribute): CAttributeDto = CAttributeDto(
@@ -203,7 +204,7 @@ object AomToDto {
         return when (co) {
             is CArchetypeRoot -> CArchetypeRootDto(
                 co.rmTypeName, co.nodeId, occ, sibOrder, co.isDeprecated,
-                co.attributes.map { it -> attribute(it) }, tuples(co), co.archetypeRef
+                co.attributes.map { it -> attribute(it) }, tuples(co), co.archetypeRef, co.defaultObject?.let { it -> complexObject(it) }
             )
 
             is CComplexObjectProxy -> CComplexObjectProxyDto(
@@ -237,35 +238,35 @@ object AomToDto {
         when (cpo) {
             is CBoolean -> CBooleanDto(
                 occ, sibOrder, cpo.isDeprecated,
-                cpo.allowedValues.toList(), cpo.assumedValue
+                cpo.allowedValues.toList(), cpo.assumedValue, cpo.defaultValue
             )
 
             is CInteger -> CIntegerDto(
                 occ, sibOrder, cpo.isDeprecated,
-                cpo.intervals.map { it -> interval(it) { v -> v } }, cpo.assumedValue
+                cpo.intervals.map { it -> interval(it) { v -> v } }, cpo.assumedValue, cpo.defaultValue
             )
 
             is CReal -> CRealDto(
                 occ, sibOrder, cpo.isDeprecated,
-                cpo.intervals.map { it -> interval(it) { v -> v.toString() } }, cpo.assumedValue?.toString()
+                cpo.intervals.map { it -> interval(it) { v -> v.toString() } }, cpo.assumedValue?.toString(), cpo.defaultValue?.toString()
             )
 
             is CString -> CStringDto(
                 occ, sibOrder, cpo.isDeprecated,
-                cpo.values.toList(), cpo.assumedValue
+                cpo.values.toList(), cpo.assumedValue, cpo.defaultValue
             )
 
-            is CDate -> CDateDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+            is CDate -> CDateDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue, cpo.defaultValue)
 
-            is CTime -> CTimeDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+            is CTime -> CTimeDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue, cpo.defaultValue)
 
-            is CDateTime -> CDateTimeDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+            is CDateTime -> CDateTimeDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue, cpo.defaultValue)
 
-            is CDuration -> CDurationDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue)
+            is CDuration -> CDurationDto(occ, sibOrder, cpo.isDeprecated, cpo.pattern, cpo.assumedValue, cpo.defaultValue)
 
             is CTerminologyCode -> CTerminologyCodeDto(
                 occ, sibOrder, cpo.isDeprecated,
-                cpo.constraint.ifEmpty { null }, cpo.constraintStatus?.name?.lowercase(), cpo.valueSetTerms.toList(), cpo.assumedValue
+                cpo.constraint.ifEmpty { null }, cpo.constraintStatus?.name?.lowercase(), cpo.valueSetTerms.toList(), cpo.assumedValue, cpo.defaultValue
             )
 
             else -> throw IllegalArgumentException("unsupported primitive constraint class ${cpo::class.simpleName} at ${cpo.path}")

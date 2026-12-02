@@ -104,6 +104,9 @@ data class ConstraintNode(
 /** An assertion of a slot (an include if [isInclude], else an exclude), with the [status] of the slot. */
 data class SlotAssertionNode(val assertion: Assertion, val isInclude: Boolean, val status: SpecialisationStatus)
 
+/** The default value of an object ([CComplexObject.defaultObject]), with the [status] of the object. */
+data class DefaultObjectNode(val defaultObject: CComplexObject, val status: SpecialisationStatus)
+
 /** A property of the RM class of an object that the archetype does not constrain, shown over it (see [DefinitionViewState.isRmOverlay]). */
 data class RmPropertyNode(val property: BmmProperty, val closure: ClosureProperty)
 
@@ -243,6 +246,7 @@ class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: Bmm
                     val rmProperties = rmClass(node)?.asFlatProperties()?.features?.values?.filterIsInstance<BmmProperty>()?.associateBy { it -> it.name } ?: emptyMap()
                     node.attributes.filter { it -> options.isShowRemoved || !it.isProhibited }
                         .map { it -> attributeItem(item.id, it, payload.status, rmProperties[it.rmAttributeName].takeIf { _ -> it.differentialPath == null }) } +
+                        listOfNotNull(node.defaultObject?.let { it -> TreeItem("${item.id}/.default", DEFAULT_LABEL, "", false, DefaultObjectNode(it, payload.status)) }) +
                         rmPropertyItems(item.id, node)
                 }
                 // the indexes (in the item ids) are those of the objects, whether the removed ones are shown or not
@@ -263,7 +267,7 @@ class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: Bmm
         val status = objectStatus(node, parentStatus)
         val hasChildren = when (node) {
             is CComplexObjectProxy -> false
-            is CComplexObject -> node.attributes.isNotEmpty() || (options.isRmOverlay && rmProperties(node).isNotEmpty())
+            is CComplexObject -> node.attributes.isNotEmpty() || node.hasDefaultObject || (options.isRmOverlay && rmProperties(node).isNotEmpty())
             is ArchetypeSlot -> node.includes.isNotEmpty() || node.excludes.isNotEmpty()
             else -> false
         }
@@ -397,6 +401,7 @@ private fun definitionLabel(item: TreeItem, isDomainView: Boolean, colours: Defi
             }
         }
         is SlotAssertionNode -> listOf(TextPart(if (payload.isInclude) "include" else "exclude", isSubdued = true))
+        is DefaultObjectNode -> listOf(TextPart(item.label, color = colours.status(payload.status)))
         is RmPropertyNode, is ClosureNode -> listOf(TextPart(item.label, color = colours.rmDefault))
         else -> null
     }
@@ -580,8 +585,22 @@ private fun constraintText(item: TreeItem, archetype: Archetype, language: Strin
             else -> ""
         }
         is SlotAssertionNode -> payload.assertion.sourceText
+        is DefaultObjectNode -> defaultObjectText(payload.defaultObject)
         else -> ""
     }
+
+/** [obj], a default value, on one line: `value = 2, symbol = [at6]`, an object as `TYPE(...)`. */
+private fun defaultObjectText(obj: CComplexObject): String =
+    obj.attributes.joinToString(", ") { attr ->
+        attr.rmAttributeName + " = " + when (val value = attr.children.singleOrNull()) {
+            is CPrimitiveObject -> value.asString()
+            is CComplexObject -> "${value.rmTypeName}(${defaultObjectText(value)})"
+            else -> ""
+        }
+    }
+
+/** The label of the default value of an object in the tree. */
+private const val DEFAULT_LABEL: String = ".default"
 
 private val amIcons: SvgIcons = SvgIcons("icons/am")
 

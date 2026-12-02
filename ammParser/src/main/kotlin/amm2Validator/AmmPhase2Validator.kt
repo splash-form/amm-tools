@@ -363,6 +363,10 @@ object AmmPhase2Validator {
             { node, _ -> rmNodeValidate(ctx, node, invalidTypes) },
             { node -> rmNodeValidateTest(ctx, node, invalidTypes) }
         )
+        // the default values of objects (`.default matches {...}`): their attributes and objects, as for the definition
+        ctx.archDiffChild.defaultObjects.forEach { (_, defaultObject) ->
+            CIterator(defaultObject).doAllOnEntry { node, _ -> rmNodeValidate(ctx, node, invalidTypes) }
+        }
     }
 
     /**

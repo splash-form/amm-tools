@@ -165,6 +165,27 @@ open class CComplexObject(rmTypeName: String, private val objectId: String) : CD
         }
     }
 
+    // -------- Default value --------
+
+    /**
+     * The default value of this object (`.default matches {...}`): a tree of constraints of the
+     * attributes of an instance of its RM type, each a single value (a [org.splashform.aom2.model.primitive.CPrimitiveObject])
+     * or an object of attributes with single values; not part of the definition (not in its
+     * paths, nor visited with it). The defaults of the primitive objects of this object's
+     * attributes (`; = value`) may complete it.
+     */
+    var defaultObject: CComplexObject? = null
+
+    val hasDefaultObject: Boolean
+        get() = defaultObject != null
+
+    /** The default value of [other] (a node of a specialised archetype), if any, replaces that of this node (of its flat parent). */
+    override fun overlayDefault(other: CObject) {
+        val otherDefault = (other as? CComplexObject)?.defaultObject ?: return
+        defaultObject = otherDefault.deepCopy()
+        specialisationStatus = SpecialisationStatus.REDEFINED
+    }
+
     // -------- Duplication --------
 
     override fun deepCopy(): CComplexObject = newInstance().also { it -> copyStateTo(it) }
@@ -177,6 +198,7 @@ open class CComplexObject(rmTypeName: String, private val objectId: String) : CD
         super.copyStateTo(target)
         target as CComplexObject
         attributes.forEach { attr -> target.putAttribute(attr.deepCopy()) }
+        target.defaultObject = defaultObject?.deepCopy()
         attributeTuples.forEach { tuple ->
             target.putAttributeTuple(CAttributeTuple().also { newTuple ->
                 tuple.members.forEach { ca -> newTuple.putMember(target.attributeWithName(ca.rmAttributeName)) }
