@@ -259,6 +259,9 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?, computeUnrecorded: Boolean =
         /** Keys seen in each ODIN object being written, keyed by their indent. */
         val seenKeys: MutableMap<Int, MutableSet<String>> = mutableMapOf()
 
+        /** True if the previous line ended within a string (of several lines). */
+        var inString: Boolean = false
+
         /** Indent of the duplicate ODIN entry being dropped, if any. */
         var droppingIndent: Int? = null
 
@@ -290,10 +293,39 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?, computeUnrecorded: Boolean =
 
     /** [line] with its codes restored; null if it is dropped (part of a duplicate ODIN entry). */
     private fun restoreAdlLine(line: String, state: AdlState): String? {
+        val isCadl = state.section == DEFINITION_SECTION || state.section == RULES_SECTION
+        // a line within a string of several lines (e.g. a description) is a text, as it is
+        if (state.inString) {
+            state.inString = endsInString(line, true, isCadl)
+            return if (state.droppingIndent != null) null else line
+        }
         val indent = line.length - line.trimStart().length
         val trimmed = line.trim()
         val dropping = state.droppingIndent
 
+        return restoreAdlLine(line, indent, trimmed, dropping, state).also { _ -> state.inString = endsInString(line, false, isCadl) }
+    }
+
+    /**
+     * True if [line] ends within a string, [inString] if it starts within one; in cADL ([isCadl]),
+     * a comment (`--`) outside a string ends the line.
+     */
+    private fun endsInString(line: String, inString: Boolean, isCadl: Boolean): Boolean {
+        var within = inString
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                within && c == '\\' -> i++
+                c == '"' -> within = !within
+                !within && isCadl && c == '-' && line.startsWith(CADL_COMMENT_LEADER, i) -> return false
+            }
+            i++
+        }
+        return within
+    }
+
+    private fun restoreAdlLine(line: String, indent: Int, trimmed: String, dropping: Int?, state: AdlState): String? {
         return when {
             // within a duplicate ODIN entry: dropped up to its closing line
             dropping != null -> {
@@ -324,7 +356,8 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?, computeUnrecorded: Boolean =
             }
 
             else -> {
-                while (state.scopes.isNotEmpty() && indent <= state.scopes.last().indent)
+                // a line indented no more than the start of a scope ends it (a blank line does not)
+                while (trimmed.isNotEmpty() && state.scopes.isNotEmpty() && indent <= state.scopes.last().indent)
                     state.scopes.removeLast()
                 when (state.section) {
                     DEFINITION_SECTION, RULES_SECTION -> restoreCadlLine(line, indent, state)
@@ -353,11 +386,17 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?, computeUnrecorded: Boolean =
      * An ODIN [line]: the strings that are a code or a path have their codes restored; a key that is
      * an archetype id (in the component terminologies) starts a scope with the codes of that
      * archetype; an entry whose restored key has already been seen in the same object is dropped.
+     * In the terminologies (the component terminologies too), the `adl14_code` items of terms are
+     * dropped, and their texts left as they are.
      */
     private fun restoreOdinLine(line: String, indent: Int, state: AdlState): String? {
-        if (state.section == TERMINOLOGY_SECTION && ADL14_CODE_ITEM_REGEX.containsMatchIn(line))
+        val isTerminology = state.section == TERMINOLOGY_SECTION || state.section == COMPONENT_TERMINOLOGIES_SECTION
+        if (isTerminology && ADL14_CODE_ITEM_REGEX.containsMatchIn(line))
             return null
         state.seenKeys.keys.removeAll { it -> it > indent }
+        // the texts of terms are texts, even if they look like codes
+        if (isTerminology && TERM_TEXT_ITEM_REGEX.containsMatchIn(line))
+            return line
         val keyMatch = ODIN_KEY_REGEX.find(line)
         val key = keyMatch?.groupValues?.get(1)
         if (key != null && ArchetypeHrid.isValidAdl2Id(key)) {
@@ -583,9 +622,13 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?, computeUnrecorded: Boolean =
         val ARCHETYPE_ROOT_REGEX: Regex = Regex("""\[(?:id|at)$CODE_PATTERN,\s*([A-Za-z][^\],\s]*)\]""")
 
         const val CADL_BLOCK_START: String = "{"
+        const val CADL_COMMENT_LEADER: String = "--"
         const val ODIN_BLOCK_END: String = ">"
 
         /** The key of an ODIN entry, e.g. `["id11"] = <` (group 1: the key). */
+        /** A text item of a term definition, in ODIN. */
+        val TERM_TEXT_ITEM_REGEX: Regex = Regex("""^\s*(?:text|description|comment)\s*=""")
+
         /** The `adl14_code` item of a term definition, in ODIN. */
         val ADL14_CODE_ITEM_REGEX: Regex = Regex("""^\s*${Adl14CodeConverter.ADL14_CODE_KEY}\s*=""")
 

@@ -833,11 +833,16 @@ class AdJsonTemplateConverter(context: TemplateConversionContext) {
 
                 // the codes introduced here
                 val used = linkedSetOf<String>()
+                // the node ids that must have terms: of the root, and of objects of multiple-valued attributes (VATID)
+                val needingTerms = mutableSetOf<String>()
                 CIterator(diff.definition).doAllOnEntry { node, _ ->
                     when (node) {
                         is CTerminologyCode -> { used.add(node.constraint); node.assumedValue?.let { it -> used.add(it) } }
                         is CPrimitiveObject -> {}
-                        is CObject -> used.add(node.nodeId)
+                        is CObject -> {
+                            used.add(node.nodeId)
+                            if (node.isRoot || node.parent?.isMultiple == true) needingTerms.add(node.nodeId)
+                        }
                         else -> {}
                     }
                 }
@@ -846,9 +851,9 @@ class AdJsonTemplateConverter(context: TemplateConversionContext) {
                 val parentTerms = parent.terminology.termDefinitions[language] ?: emptyMap()
                 used.filter { it -> it != rootCode && it.isNotEmpty() && Adl2TermCodeTools.isValidCode(it) }.forEach { code ->
                     when {
-                        isNewAtThisLevel(code) -> terms[code] = termOf(code)
+                        isNewAtThisLevel(code) -> termOf(code, code in needingTerms, diff, terms)?.let { it -> terms[code] = it }
                         // a value code of an inherited code the parent has only as a node id (e.g. at5 for id5)
-                        !code.startsWith(Adl2TermCodeTools.ID_CODE_LEADER) && code !in parentTerms -> terms[code] = termOf(code)
+                        !code.startsWith(Adl2TermCodeTools.ID_CODE_LEADER) && code !in parentTerms -> termOf(code, true, diff, terms)?.let { it -> terms[code] = it }
                     }
                 }
                 dropDanglingBindings(diff)
@@ -875,9 +880,12 @@ class AdJsonTemplateConverter(context: TemplateConversionContext) {
 
             /**
              * The term of [code]: made here; AD's, in the language, else another; of a use_archetype
-             * node, the text of what it includes; else its parent code's; else the code.
+             * node, the text of what it includes; else its parent code's. If none: none for a node
+             * id that needs no term (not [isRequired]: e.g. a redefinition of a node id of the parent
+             * without a term, such as of an `ITEM_TREE` or a node id added by the ADL 1.4
+             * conversion); else one made from the code's object (see [syntheticTerm]), with a warning. [terms]: those of [diff] so far.
              */
-            private fun termOf(code: String): ArchetypeTerm {
+            private fun termOf(code: String, isRequired: Boolean, diff: AuthoredArchetype, terms: Map<String, ArchetypeTerm>): ArchetypeTerm? {
                 newTerms[code]?.let { (text, description) -> return ArchetypeTerm.makeAll(code, text, description) }
                 val legacy = codes.codeMap[code] ?: conversion.lineageCodeMaps.firstNotNullOfOrNull { it -> it[code] }
                 if (legacy != null) {
@@ -892,7 +900,34 @@ class AdJsonTemplateConverter(context: TemplateConversionContext) {
                 // a value code of a node id of the parent (at5 for id5)
                 legacy?.let { it -> parentNodeIds[it] }?.let { nodeId -> parent.terminology.termDefinitions[language]?.get(nodeId) }
                     ?.let { it -> return ArchetypeTerm.makeAll(code, it.text, it.description) }
-                return ArchetypeTerm.makeAll(code, code, code)
+                if (code.startsWith(Adl2TermCodeTools.ID_CODE_LEADER) && !isRequired) return null
+                val text = syntheticTerm(code, diff, terms)
+                warn("$code has no text in the source; given the text \"$text\"")
+                return ArchetypeTerm.makeAll(code, text, text)
+            }
+
+            /**
+             * A text for [code], which has none: of a node id, its object's RM type, with the text of
+             * the nearest object above it with a term (`Event series: POINT_EVENT`); of a value
+             * code or value set id, the text of the node constrained by it.
+             */
+            private fun syntheticTerm(code: String, diff: AuthoredArchetype, terms: Map<String, ArchetypeTerm>): String {
+                var owner: CObject? = null
+                CIterator(diff.definition).doAllOnEntry { node, _ ->
+                    if (owner == null) when {
+                        node is CTerminologyCode && (node.constraint == code || node.assumedValue == code) -> owner = node.parent?.parent as? CObject
+                        node is CObject && node !is CPrimitiveObject && node.nodeId == code -> owner = node
+                    }
+                }
+                val type = owner?.takeIf { it -> it.nodeId == code }?.rmTypeName
+                var csr: CObject? = if (type != null) owner?.parent?.parent as? CObject else owner
+                while (csr != null) {
+                    val text = terms[csr.nodeId]?.text ?: parent.terminology.termDefinitions[language]?.get(csr.nodeId)?.text
+                        ?: parentCodeOf(csr.nodeId)?.let { it -> parent.terminology.termDefinitions[language]?.get(it)?.text }
+                    if (text != null) return if (type != null) "$text: $type" else text
+                    csr = csr.parent?.parent as? CObject
+                }
+                return type ?: "(no text)"
             }
 
             private fun otherLanguageTerm(legacy: String): Pair<String, String>? =

@@ -146,6 +146,13 @@ class Adl14RepositoryTest {
         assertTrue("\t\t[\"id1\"] = <" in adl)
         assertEquals(1, Regex("""\["at0010"\] = <""").findAll(adl).count(), "dual-use code not merged: $adl")
         assertTrue("\"Completed\"" !in adl, "duplicate entry not dropped: $adl")
+        // the adl14_code items dropped (in the component terminologies too), the texts of terms left as they are, and
+        // the lines of a string of several lines not taken for ADL (ending the scope of the component terminology)
+        assertTrue("adl14_code" !in adl, adl)
+        assertTrue("description = <\"at10\">" in adl, adl)
+        assertTrue("\n with the continuation of a description.\">" in adl, adl)
+        // only the template's own codes (ADL 2-coded) are not restored
+        assertEquals(setOf("id1", "id2"), restorer.unrestoredCodes.values.flatten().toSet(), restorer.unrestoredCodes.toString())
 
         val json = Json.parseToJsonElement(restorer.restoreJson(OPT_JSON.toByteArray(), action).toString(Charsets.UTF_8)).jsonObject
         val opt = json.getValue("archetype").jsonObject
@@ -258,6 +265,7 @@ class Adl14RepositoryTest {
             |\t\t["en"] = <
             |\t\t["id1"] = <
             |\t\t\ttext = <"Test">
+            |\t\t\tdescription = <"at10">
             |\t\t>
             |\t\t>
             |\t>
@@ -269,6 +277,9 @@ class Adl14RepositoryTest {
             |\t\t\t\t["en"] = <
             |\t\t\t\t\t["id11"] = <
             |\t\t\t\t\t\ttext = <"Planned">
+            |\t\t\t\t\t\tdescription = <"Planned,
+            | with the continuation of a description.">
+            |\t\t\t\t\t\tadl14_code = <"at0010">
             |\t\t\t\t\t>
             |\t\t\t\t\t["at10"] = <
             |\t\t\t\t\t\ttext = <"Completed">
