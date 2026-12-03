@@ -15,6 +15,7 @@ import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.grammarUtils.Logger
+import org.splashform.workbenchUi.CodeFindHolder
 import org.splashform.workbenchUi.ConsoleLog
 import org.splashform.workbenchUi.TreeItem
 import org.splashform.workbenchUi.TreeSource
@@ -350,6 +351,16 @@ class LibraryState(app: AwbApp) {
         reveal(path)
         return true
     }
+
+    /**
+     * The find bars of the text tabs (Source, Flat, OPT...), by archetype and tab ([findHolder]),
+     * kept while the tab is not shown, until the user closes them.
+     */
+    private val findHolders: MutableMap<String, CodeFindHolder> = mutableMapOf()
+
+    /** Where the find bar of the text tab [tab] (e.g. `SOURCE`, `FLAT/ADL2`) of [archetype] is kept. */
+    fun findHolder(archetype: ArchLibArchetype, tab: String): CodeFindHolder =
+        findHolders.getOrPut("${archetype.id.physicalId}/$tab") { CodeFindHolder() }
 
     fun select(item: TreeItem) {
         selectedId = item.id

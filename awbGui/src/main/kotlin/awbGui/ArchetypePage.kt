@@ -5,16 +5,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,18 +27,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.splashform.archetypeLibrary.ArchLibArchetype
+import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
+import org.splashform.bmmModel.modelAccess.AmmProfile
 import org.splashform.workbenchUi.IconImage
 import org.splashform.workbenchUi.Tab
 import org.splashform.workbenchUi.TabbedPane
 import org.splashform.workbenchUi.TabsState
-import org.splashform.bmmModel.modelAccess.AmmProfile
 
 /** The tabs of the page of an archetype. */
 enum class ArchetypeTab(val title: String) {
@@ -198,8 +202,8 @@ fun ArchetypeTabsPane(state: LibraryState, modifier: Modifier = Modifier) {
 }
 
 /**
- * The page of an archetype in its tab ([payload]): its icon, id and compile state, over its
- * pages ([ArchetypeTab]s).
+ * The page of an archetype in its tab ([payload]): its icon, id (with, for an overlay, a button
+ * to show its template) and compile state, over its pages ([ArchetypeTab]s).
  */
 @Composable
 private fun ArchetypePage(state: LibraryState, payload: ArchetypeTabPayload) {
@@ -214,9 +218,17 @@ private fun ArchetypePage(state: LibraryState, payload: ArchetypeTabPayload) {
         ) {
             AwbIcons.painter(archetype)?.let { it -> IconImage(it) }
             Text(archetype.id.physicalId, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+            // an overlay: to its template (selected in the library tree, if there, and its tab opened)
+            (archetype as? ArchLibTemplateOverlay)?.let { overlay ->
+                OutlinedButton(
+                    onClick = { if (!state.showArchetype(overlay.template)) state.archetypeTabs.open(overlay.template) },
+                    modifier = Modifier.height(26.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                ) { Text("Show template", style = MaterialTheme.typography.labelMedium) }
+            }
+            Spacer(Modifier.weight(1f))
             Text(
                 compileSummary(archetype, revision),
-                Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,

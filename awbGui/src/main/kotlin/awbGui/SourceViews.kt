@@ -34,6 +34,7 @@ import org.splashform.grammarUtils.logger.CompileStatus
 import org.splashform.workbenchUi.CodeCompletions
 import org.splashform.workbenchUi.CodeEditor
 import org.splashform.workbenchUi.CodeEditorState
+import org.splashform.workbenchUi.CodeFindHolder
 import org.splashform.workbenchUi.CodeLanguage
 import org.splashform.workbenchUi.StyledSpan
 import org.splashform.workbenchUi.TableColumn
@@ -58,7 +59,7 @@ fun SourceView(state: LibraryState, archetype: ArchLibArchetype) {
     }
     when (val source = text) {
         null -> CentredText("")
-        else -> ReadOnlyText(source, SourceSyntax.ADL, archetype)
+        else -> ReadOnlyText(source, SourceSyntax.ADL, archetype, findHolder = state.findHolder(archetype, ArchetypeTab.SOURCE.name))
     }
 }
 
@@ -89,6 +90,7 @@ fun DefinitionSourceView(state: LibraryState, archetype: ArchLibArchetype) {
         // the line is gone to once the text read is the current one
         else -> ReadOnlyText(
             source.second, SourceSyntax.CADL, archetype,
+            findHolder = state.findHolder(archetype, "${ArchetypeTab.DEFINITION.name}/${DefinitionTab.SOURCE.name}"),
             goToLine = goTo?.line?.takeIf { _ -> source.first == modified },
             onGoTo = { state.definitionGoTo = null }
         )
@@ -160,7 +162,7 @@ fun FlatView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState) 
             !archetype.isValid -> CentredText(notValidText(archetype, "flat form"))
             else -> {
                 val language = shownLanguage(state, archetype)
-                GeneratedText(state, archetype, syntaxOf(format), format, language) {
+                GeneratedText(state, archetype, syntaxOf(format), "${ArchetypeTab.FLAT.name}/$format", format, language) {
                     when (format) {
                         SerialisationFormat.JSON.name -> prettyJson(archetype.serialiseDto(AomForm.FLAT, AomFormat.JSON))
                         else -> archetype.serialiseFlatAdl2(language)
@@ -196,7 +198,7 @@ fun OptView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState, v
                 }
                 return@SubTabbedPane
             }
-            GeneratedText(state, archetype, syntaxOf(format), format, language) {
+            GeneratedText(state, archetype, syntaxOf(format), "${ArchetypeTab.OPT.name}/$format", format, language) {
                 when (format) {
                     SerialisationFormat.JSON.name -> prettyJson(archetype.serialiseDto(AomForm.OPT, AomFormat.JSON))
                     else -> archetype.serialiseOptAdl2(language)
@@ -224,8 +226,10 @@ private fun notValidText(archetype: ArchLibArchetype, what: String): String =
  * [generatedValue], afresh when [archetype], its compile state, or [keys] change; read only.
  */
 @Composable
-private fun GeneratedText(state: LibraryState, archetype: ArchLibArchetype, syntax: SourceSyntax, vararg keys: Any?, generate: () -> String) {
-    GeneratedContent(generatedValue(state, archetype, *keys, generate = generate)) { it -> ReadOnlyText(it, syntax, archetype, *keys) }
+private fun GeneratedText(state: LibraryState, archetype: ArchLibArchetype, syntax: SourceSyntax, tab: String, vararg keys: Any?, generate: () -> String) {
+    GeneratedContent(generatedValue(state, archetype, *keys, generate = generate)) { it ->
+        ReadOnlyText(it, syntax, archetype, *keys, findHolder = state.findHolder(archetype, tab))
+    }
 }
 
 /**
@@ -262,7 +266,8 @@ fun <T> GeneratedContent(result: Result<T>?, content: @Composable (T) -> Unit) {
  * If [goToLine] is set, the caret goes to that line, brought into view, then [onGoTo] is called.
  */
 @Composable
-private fun ReadOnlyText(text: String, syntax: SourceSyntax, vararg keys: Any?, goToLine: Int? = null, onGoTo: () -> Unit = {}) {
+private fun ReadOnlyText(text: String, syntax: SourceSyntax, vararg keys: Any?, findHolder: CodeFindHolder? = null, goToLine: Int? = null,
+                         onGoTo: () -> Unit = {}) {
     val editorState = remember(text, *keys) { CodeEditorState(text) }
     LaunchedEffect(editorState, goToLine) {
         if (goToLine != null) {
@@ -280,7 +285,7 @@ private fun ReadOnlyText(text: String, syntax: SourceSyntax, vararg keys: Any?, 
             else -> TokenColouredText(tokens, cadlStyles(dark))
         }
     }
-    CodeEditor(editorState, language, Modifier.fillMaxSize(), readOnly = true)
+    CodeEditor(editorState, language, Modifier.fillMaxSize(), readOnly = true, findHolder = findHolder)
 }
 
 /** [bytes] of JSON, indented. */
