@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.rememberWindowState
+import java.awt.Desktop
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -37,11 +39,13 @@ import org.splashform.terminology.TerminologyEnv
 // ---- State ----
 
 /**
- * The tool converting the ADL 1.4 archetypes and OET templates of the library of the window
+ * The tool converting the ADL 1.4 archetypes and templates (OET, Archetype Designer `.t.json`) of the library of the window
  * [state] (under `adl14/`) to legacy ADL 2 (`adl2/`), with the [Adl14RepositoryConverter], in a
  * window of its own while [isOpen]; only for a library that has an `adl14/` directory
- * ([isAvailable]). The entry of each conversion is appended to the log of the library
- * ([Adl14RepositoryConverter.LOG_FILE]). Once converted, the library is opened again (its new
+ * ([isAvailable]). Each conversion writes the logs of the library, one per conversion
+ * (archetypes, OET templates, .t.json templates: [Adl14RepositoryConverter.ARCHETYPE_LOG_FILE],
+ * [Adl14RepositoryConverter.OET_LOG_FILE], [Adl14RepositoryConverter.TJSON_LOG_FILE]), replacing those of the previous
+ * one. Once converted, the library is opened again (its new
  * sources shredded) and compiled, if [isReopening].
  */
 class Adl14ToolState(state: LibraryState) {
@@ -58,6 +62,9 @@ class Adl14ToolState(state: LibraryState) {
 
     /** True to convert the OET templates (`.oet`) as well as the archetypes. */
     var isConvertingTemplates: Boolean by mutableStateOf(true)
+
+    /** True to convert the Archetype Designer templates (`.t.json`) too. */
+    var isConvertingAdTemplates: Boolean by mutableStateOf(true)
 
     /** True to open the library again once converted (shredding its new sources), and compile it. */
     var isReopening: Boolean by mutableStateOf(true)
@@ -81,9 +88,9 @@ class Adl14ToolState(state: LibraryState) {
     val isAvailable: Boolean
         get() = converter?.isValid == true
 
-    /** The log of the conversions of the library shown; null if none shown. */
-    val logFile: File?
-        get() = converter?.let { it -> File(it.repoDir, Adl14RepositoryConverter.LOG_FILE) }
+    /** The directory of the logs of the conversions of the library shown; null if none shown. */
+    val logsDir: File?
+        get() = converter?.let { it -> File(it.repoDir, Adl14RepositoryConverter.LOGS_DIR) }
 
     fun open() {
         isOpen = true
@@ -97,6 +104,7 @@ class Adl14ToolState(state: LibraryState) {
         if (isRunning)
             return
         val convertTemplates = isConvertingTemplates
+        val convertAdTemplates = isConvertingAdTemplates
         val reopen = isReopening
         result = null
         progress = ToolProgress("Waiting for the compiler", 0, 0)
@@ -105,7 +113,7 @@ class Adl14ToolState(state: LibraryState) {
                 state.app.useCompiler {
                     withContext(Dispatchers.IO) {
                         TerminologyEnv.repositoryProblems().forEach { it -> Logger.warn { it } }
-                        val summary = converter.convert(convertTemplates) { step, done, total -> progress = ToolProgress(step, done, total) }
+                        val summary = converter.convert(convertTemplates, convertAdTemplates) { step, done, total -> progress = ToolProgress(step, done, total) }
                         if (reopen) {
                             progress = ToolProgress("Shredding the new sources", 0, 0)
                             state.libraryInterface?.let { it ->
@@ -118,7 +126,8 @@ class Adl14ToolState(state: LibraryState) {
                 }
             }
             result = outcome.fold(
-                onSuccess = { it -> ToolResult(resultLines(it, converter), converter.repoDir.resolve(LOGS_DIR)) },
+                // the folder of the logs is opened by the button by Convert, not under the result
+                onSuccess = { it -> ToolResult(resultLines(it, converter), null) },
                 onFailure = { it ->
                     Logger.error { "ADL 1.4 conversion of $libraryName failed: $it" }
                     ToolResult(listOf("Failed: ${it.message ?: it}"), null, failed = true)
@@ -145,14 +154,13 @@ class Adl14ToolState(state: LibraryState) {
             listOfNotNull(
                 "    ... and ${withErrors.size - MAX_FAILURES_SHOWN} more converted with errors".takeIf { _ -> withErrors.size > MAX_FAILURES_SHOWN },
                 "${summary.warnings.size - withErrors.size} sources converted with warnings only".takeIf { _ -> summary.warnings.size > withErrors.size },
-                "The results are appended to the log ${File(converter.repoDir, Adl14RepositoryConverter.LOG_FILE).path}",
+                "The logs (of the last conversion) are " + summary.reports.joinToString(", ") { it -> File(converter.repoDir, it.logFile).path },
                 "The library is opened again, and compiled".takeIf { _ -> isReopening }
             )
     }
 
     private companion object {
         const val MAX_FAILURES_SHOWN: Int = 20
-        const val LOGS_DIR: String = "logs"
     }
 }
 
@@ -182,15 +190,20 @@ fun Adl14ToolWindow(tool: Adl14ToolState, icon: Painter) {
                     SourceCounts(tool)
                     SettingRow("Templates") {
                         ToggleChip("Convert the .oet templates", tool.isConvertingTemplates) { tool.isConvertingTemplates = !tool.isConvertingTemplates }
+                        ToggleChip("Convert the .t.json templates", tool.isConvertingAdTemplates) { tool.isConvertingAdTemplates = !tool.isConvertingAdTemplates }
                     }
                     SettingRow("Afterwards") {
                         ToggleChip("Open the library again, and compile it", tool.isReopening) { tool.isReopening = !tool.isReopening }
                     }
                     Note("The .${Adl14RepositoryConverter.TARGET_EXTENSION} files in ${Adl14RepositoryConverter.TARGET_DIR}/ are replaced by those converted")
-                    tool.logFile?.let { it -> Note("The results are appended to the log ${it.path}") }
+                    tool.logsDir?.let { it -> Note("The logs of the conversion (archetypes, .oet templates, .t.json templates) replace those of the last one, in ${it.path}") }
                     HorizontalDivider()
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = { tool.run() }, enabled = tool.isAvailable && !tool.isRunning) { Text("Convert") }
+                        // shown afresh after a run, which may make the folder
+                        tool.result.let { _ -> tool.logsDir }?.takeIf { it -> it.isDirectory && Desktop.isDesktopSupported() }?.let { dir ->
+                            OutlinedButton(onClick = { runCatching { Desktop.getDesktop().open(dir) } }) { Text("Open log folder") }
+                        }
                         if (!tool.isAvailable)
                             Note("No ${Adl14RepositoryConverter.SOURCE_DIR}/ directory in the library")
                     }
@@ -202,12 +215,17 @@ fun Adl14ToolWindow(tool: Adl14ToolState, icon: Painter) {
     }
 }
 
-/** How many archetypes and templates there are to convert. */
+/** How many archetypes and templates (OET, .t.json) there are to convert. */
 @Composable
 private fun SourceCounts(tool: Adl14ToolState) {
     val converter = tool.converter
-    val counts by produceState<Pair<Int, Int>?>(null, converter?.repoDir, tool.result) {
-        value = withContext(Dispatchers.IO) { converter?.takeIf { it -> it.isValid }?.let { it -> it.sourceFiles().size to it.templateFiles().size } }
+    val counts by produceState<Triple<Int, Int, Int>?>(null, converter?.repoDir, tool.result) {
+        value = withContext(Dispatchers.IO) {
+            converter?.takeIf { it -> it.isValid }?.let { it -> Triple(it.sourceFiles().size, it.templateFiles().size, it.adJsonTemplateFiles().size) }
+        }
     }
-    counts?.let { (archetypes, templates) -> Note("$archetypes archetypes (.${Adl14RepositoryConverter.SOURCE_EXTENSION}), $templates templates (.${Adl14RepositoryConverter.TEMPLATE_EXTENSION})") }
+    counts?.let { (archetypes, templates, adTemplates) ->
+        Note("$archetypes archetypes (.${Adl14RepositoryConverter.SOURCE_EXTENSION}), $templates templates (.${Adl14RepositoryConverter.TEMPLATE_EXTENSION}), " +
+            "$adTemplates templates (.${Adl14RepositoryConverter.AD_TEMPLATE_EXTENSION})")
+    }
 }

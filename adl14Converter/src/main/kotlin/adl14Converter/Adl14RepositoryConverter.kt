@@ -10,8 +10,23 @@ import java.time.temporal.ChronoUnit
 
 private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
 
-/** The result of converting a repository: the counts, and the messages of each archetype with any, by source file. */
-class Adl14RepositoryConversionSummary {
+/**
+ * The result of one of the conversions of a repository, of one kind of source ([noun], e.g.
+ * `archetypes`) by one algorithm ([title], e.g. `ADL 1.4 archetype conversion`): the counts,
+ * and the messages of each source with any, by source file (relative to `adl14/`); written to
+ * a log of its own (see [logText]).
+ */
+class Adl14ConversionReport(title: String, noun: String, logFile: String, countsSpecialised: Boolean = false) {
+
+    val title: String = title
+
+    val noun: String = noun
+
+    /** The log of the conversion, relative to the repository (e.g. [Adl14RepositoryConverter.ARCHETYPE_LOG_FILE]). */
+    val logFile: String = logFile
+
+    /** True if the statistics count the specialised sources converted (archetypes). */
+    val countsSpecialised: Boolean = countsSpecialised
 
     var sourceFiles: Int = 0
 
@@ -19,16 +34,12 @@ class Adl14RepositoryConversionSummary {
 
     var convertedSpecialised: Int = 0
 
-    var templateFiles: Int = 0
-
-    var templatesConverted: Int = 0
-
-    /** The archetypes not converted (errors), by source file (relative to `adl14/`). */
+    /** The sources not converted (errors), by source file. */
     val failures: MutableMap<String, List<Adl14ConversionMessage>> = sortedMapOf()
 
     /**
-     * The messages of the archetypes and templates converted, by source file (relative to
-     * `adl14/`): warnings, and the errors of the templates converted with errors (see [withErrors]).
+     * The messages of the sources converted, by source file: warnings, and the errors of the
+     * sources converted with errors (see [withErrors]).
      */
     val warnings: MutableMap<String, List<Adl14ConversionMessage>> = sortedMapOf()
 
@@ -38,6 +49,69 @@ class Adl14RepositoryConversionSummary {
      */
     val withErrors: Map<String, List<Adl14ConversionMessage>>
         get() = warnings.mapValues { (_, messages) -> messages.filter { it -> it.isError } }.filterValues { it -> it.isNotEmpty() }
+
+    /** The warnings of the sources converted (not their errors), by source file. */
+    val warningsOnly: Map<String, List<Adl14ConversionMessage>>
+        get() = warnings.mapValues { (_, messages) -> messages.filter { it -> !it.isError } }.filterValues { it -> it.isNotEmpty() }
+
+    /** The statistics of the conversion, on one line. */
+    val statistics: String
+        get() = "$converted of $sourceFiles $noun converted" + (if (countsSpecialised) " ($convertedSpecialised specialised)" else "") +
+            ", ${withErrors.size} with errors, ${failures.size} not converted"
+
+    /**
+     * The text of the log of this conversion, run at [time] (e.g. `2026-04-01T13:20:01`): the
+     * time, the title and the statistics, then the sources not converted, those converted with
+     * errors, and the warnings, with their messages.
+     */
+    fun logText(time: String): String = buildString {
+        appendLine("$time $title: $statistics")
+        section("not converted", failures)
+        section("converted with errors", withErrors)
+        section("warnings", warningsOnly)
+    }
+
+    private fun StringBuilder.section(title: String, messages: Map<String, List<Adl14ConversionMessage>>) {
+        if (messages.isEmpty()) return
+        appendLine()
+        appendLine("---------- $title ----------")
+        messages.forEach { (file, list) ->
+            appendLine(file)
+            list.forEach { it -> appendLine("    $it") }
+        }
+    }
+}
+
+/**
+ * The result of converting a repository: the reports of the conversion of its [archetypes] and
+ * of its OET [templates] and its Archetype Designer [adJsonTemplates] (see [Adl14ConversionReport]), and the
+ * conversions of the artefacts.
+ */
+class Adl14RepositoryConversionSummary {
+
+    val archetypes: Adl14ConversionReport =
+        Adl14ConversionReport("ADL 1.4 archetype conversion", "archetypes", Adl14RepositoryConverter.ARCHETYPE_LOG_FILE, countsSpecialised = true)
+
+    val templates: Adl14ConversionReport = Adl14ConversionReport("OET template conversion", "templates", Adl14RepositoryConverter.OET_LOG_FILE)
+
+    val adJsonTemplates: Adl14ConversionReport =
+        Adl14ConversionReport("Archetype Designer (.t.json) template conversion", "templates", Adl14RepositoryConverter.TJSON_LOG_FILE)
+
+    /** The reports of the conversions run (that of the templates only if they were converted). */
+    val reports: List<Adl14ConversionReport>
+        get() = listOf(archetypes) + listOfNotNull(templates.takeIf { _ -> templates.sourceFiles > 0 }, adJsonTemplates.takeIf { _ -> adJsonTemplates.sourceFiles > 0 })
+
+    /** The sources not converted, of all the conversions, by source file. */
+    val failures: Map<String, List<Adl14ConversionMessage>>
+        get() = archetypes.failures + templates.failures + adJsonTemplates.failures
+
+    /** The messages of the sources converted, of all the conversions, by source file. */
+    val warnings: Map<String, List<Adl14ConversionMessage>>
+        get() = archetypes.warnings + templates.warnings + adJsonTemplates.warnings
+
+    /** The errors of the sources converted with errors, of all the conversions, by source file. */
+    val withErrors: Map<String, List<Adl14ConversionMessage>>
+        get() = archetypes.withErrors + templates.withErrors + adJsonTemplates.withErrors
 
     /**
      * The conversions of the artefacts converted (their sources and messages), by artefact (an
@@ -49,49 +123,13 @@ class Adl14RepositoryConversionSummary {
     /** When the conversion was run, to the second. */
     var time: LocalDateTime = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)
 
-    /** The statistics of the conversion, on one line. */
+    /** The statistics of the conversions run, on one line. */
     val statistics: String
-        get() = "$converted of $sourceFiles archetypes converted ($convertedSpecialised specialised), " +
-            "$templatesConverted of $templateFiles templates converted (${withErrors.size} with errors), ${failures.size} not converted"
+        get() = reports.joinToString("; ") { it -> it.statistics }
 
-    /** The time of the conversion, as in the log (e.g. `2026-04-01T13:20:01`). */
+    /** The time of the conversion, as in the logs (e.g. `2026-04-01T13:20:01`). */
     val timeText: String
         get() = time.format(TIME_FORMAT)
-
-    /**
-     * The entry of this conversion in the log [Adl14RepositoryConverter.LOG_FILE]: the time (e.g.
-     * `2026-04-01T13:20:01`) and the statistics, then the sources not converted, those converted
-     * with errors, and the warnings, with their messages.
-     */
-    fun logEntry(): String = buildString {
-        appendLine("$timeText ADL 1.4 conversion: $statistics")
-        if (failures.isNotEmpty()) {
-            appendLine()
-            appendLine("---------- not converted ----------")
-            failures.forEach { (file, messages) ->
-                appendLine(file)
-                messages.forEach { it -> appendLine("    $it") }
-            }
-        }
-        val errors = withErrors
-        if (errors.isNotEmpty()) {
-            appendLine()
-            appendLine("---------- converted with errors ----------")
-            errors.forEach { (file, messages) ->
-                appendLine(file)
-                messages.forEach { it -> appendLine("    $it") }
-            }
-        }
-        val warningsOnly = warnings.mapValues { (_, messages) -> messages.filter { it -> !it.isError } }.filterValues { it -> it.isNotEmpty() }
-        if (warningsOnly.isNotEmpty()) {
-            appendLine()
-            appendLine("---------- warnings ----------")
-            warningsOnly.forEach { (file, messages) ->
-                appendLine(file)
-                messages.forEach { it -> appendLine("    $it") }
-            }
-        }
-    }
 }
 
 /**
@@ -101,8 +139,12 @@ class Adl14RepositoryConversionSummary {
  * its source, as `<id>.adls`. The `.adls` files already under `adl2/` are removed first, since
  * `adl2/` is the output of the conversion. The repository's `_repo.json` is given
  * `"id_coding": "adl14"` (the coding of the output, converted by the shredder), if it has no
- * `id_coding`; and the entry of the conversion (see [Adl14RepositoryConversionSummary.logEntry])
- * is appended to the log [LOG_FILE].
+ * `id_coding`. The log of each conversion (see [Adl14ConversionReport.logText]) replaces that
+ * of the previous one: [ARCHETYPE_LOG_FILE] for the archetypes, [OET_LOG_FILE] for the OET templates,
+ * [TJSON_LOG_FILE] for the Archetype Designer (`.t.json`) templates; their statistics are appended to
+ * [HISTORY_FILE], one line per conversion. The templates are converted on the conversions of the
+ * archetypes: the OET ones by [OetTemplateConverter], the `.t.json` ones by [AdJsonTemplateConverter],
+ * all their ids reserved first (see [TemplateConversionContext]).
  *
  * The reference models must be loaded (see [ArchetypeEnv.loadReferenceModels]).
  */
@@ -112,13 +154,30 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
         const val SOURCE_DIR: String = "adl14"
         const val TARGET_DIR: String = "adl2"
         const val REPOSITORY_FILE: String = "_repo.json"
-        const val LOG_FILE: String = "logs/adl14_conversion.txt"
+        /** The log of the last conversion of the ADL 1.4 archetypes. */
+        const val ARCHETYPE_LOG_FILE: String = "logs/adl14_archetype_conversion.txt"
+
+        /** The log of the last conversion of the OET templates. */
+        const val OET_LOG_FILE: String = "logs/oet_template_conversion.txt"
+
+        /** The log of the last conversion of the `.t.json` templates (by their converter, to come). */
+        const val TJSON_LOG_FILE: String = "logs/tjson_template_conversion.txt"
+
+        /** The statistics of every conversion, one line each, appended. */
+        const val HISTORY_FILE: String = "logs/conversion_history.txt"
+
+        /** The directory of the logs. */
+        const val LOGS_DIR: String = "logs"
         const val SOURCE_EXTENSION: String = "adl"
         const val TEMPLATE_EXTENSION: String = "oet"
         const val TARGET_EXTENSION: String = "adls"
         const val STEP_READING: String = "Reading the archetypes"
         const val STEP_CONVERTING: String = "Converting the archetypes"
         const val STEP_TEMPLATES: String = "Converting the templates"
+        const val STEP_AD_TEMPLATES: String = "Converting the .t.json templates"
+
+        /** The extension of the Archetype Designer templates (`.t.json`). */
+        const val AD_TEMPLATE_EXTENSION: String = "t.json"
         private const val ID_CODING_KEY: String = "id_coding"
         private const val ADL14_CODING: String = "adl14"
     }
@@ -142,11 +201,11 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
      * [onProgress] is told of the step under way (e.g. "Reading"), and how many of its items are
      * done, of how many.
      */
-    fun convert(convertTemplates: Boolean = true, onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): Adl14RepositoryConversionSummary {
+    fun convert(convertTemplates: Boolean = true, convertAdTemplates: Boolean = true, onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): Adl14RepositoryConversionSummary {
         require(isValid) { "not a repository with $SOURCE_DIR/ and $REPOSITORY_FILE: $repoDir" }
         val summary = Adl14RepositoryConversionSummary()
         val files = sourceFiles()
-        summary.sourceFiles = files.size
+        summary.archetypes.sourceFiles = files.size
 
         // read all, by archetype id
         val sources = linkedMapOf<String, Pair<File, Adl14Source>>()
@@ -154,9 +213,9 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
             onProgress(STEP_READING, index, files.size)
             val (source, errors) = Adl14Reader.readText(file.readText(), file.name)
             when {
-                errors.hasErrors() -> summary.failures[relativePath(file)] =
+                errors.hasErrors() -> summary.archetypes.failures[relativePath(file)] =
                     errors.errors().map { it -> Adl14ConversionMessage(true, it.qualifiedMessage()) }
-                sources.containsKey(source.archetypeId) -> summary.failures[relativePath(file)] =
+                sources.containsKey(source.archetypeId) -> summary.archetypes.failures[relativePath(file)] =
                     listOf(Adl14ConversionMessage(true, "duplicate archetype id ${source.archetypeId} (also in ${relativePath(sources.getValue(source.archetypeId).first)})"))
                 else -> sources[source.archetypeId] = Pair(file, source)
             }
@@ -179,57 +238,96 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
             val text = if (result.messages.hasErrors) null else result.legacyAdl2()
             val path = relativePath(file)
             if (text == null || result.messages.hasErrors) {
-                summary.failures[path] = result.messages.messages.filter { it -> it.isError }
+                summary.archetypes.failures[path] = result.messages.messages.filter { it -> it.isError }
                 return@forEach
             }
             val target = File(File(targetDir, file.parentFile.relativeTo(sourceDir).path), result.archetype!!.archetypeId.physicalId + "." + TARGET_EXTENSION)
             target.parentFile.mkdirs()
             target.writeText(text)
-            summary.converted++
-            if (source.parentId != null) summary.convertedSpecialised++
-            result.messages.messages.takeIf { it -> it.isNotEmpty() }?.let { it -> summary.warnings[path] = it }
+            summary.archetypes.converted++
+            if (source.parentId != null) summary.archetypes.convertedSpecialised++
+            result.messages.messages.takeIf { it -> it.isNotEmpty() }?.let { it -> summary.archetypes.warnings[path] = it }
             val archetypeId = result.archetype!!.archetypeId.physicalId
             summary.artefactConversions[archetypeId] = Adl14ArtefactConversion(repoPath(file), summary.timeText,
                 result.messages.messages.map { it -> Adl14ArtefactMessage(archetypeId, it.isError, it.text) })
         }
 
         // the templates, on the conversions of the archetypes
-        val templateConverter = OetTemplateConverter(conversions.filterValues { it -> it.archetype != null }, terminologyAccess)
-        val templateFiles = if (convertTemplates) templateFiles() else emptyList()
-        summary.templateFiles = templateFiles.size
+        val templateContext = TemplateConversionContext(conversions.filterValues { it -> it.archetype != null }, terminologyAccess)
+        val oetConverter = OetTemplateConverter(templateContext)
+        val adConverter = AdJsonTemplateConverter(templateContext)
+        val oetFiles = if (convertTemplates) templateFiles() else emptyList()
+        val adFiles = if (convertAdTemplates) adJsonTemplateFiles() else emptyList()
+        summary.templates.sourceFiles = oetFiles.size
+        summary.adJsonTemplates.sourceFiles = adFiles.size
         // all read first, so that the ids of all the templates are reserved before overlays are named
-        val oets = templateFiles.associateWith { it -> runCatching { OetReader.read(it) } }
-        templateConverter.reserveTemplateNames(oets.values.mapNotNull { it -> it.getOrNull()?.name })
-        templateFiles.forEachIndexed { index, file ->
-            onProgress(STEP_TEMPLATES, index, templateFiles.size)
-            val path = relativePath(file)
-            val result = try {
-                templateConverter.convert(oets.getValue(file).getOrThrow())
-            } catch (e: Exception) {
-                summary.failures[path] = listOf(Adl14ConversionMessage(true, "not read: ${e.message}"))
-                return@forEachIndexed
-            }
-            val text = result.legacyAdl2()
-            val template = result.template
-            if (text == null || template == null) {
-                summary.failures[path] = result.messages.messages.filter { it -> it.isError }
-                return@forEachIndexed
-            }
-            val target = File(File(targetDir, file.parentFile.relativeTo(sourceDir).path), template.archetypeId.physicalId + "." + TARGET_EXTENSION)
-            target.parentFile.mkdirs()
-            target.writeText(text)
-            summary.templatesConverted++
-            result.messages.messages.takeIf { it -> it.isNotEmpty() }?.let { it -> summary.warnings[path] = it }
-            summary.artefactConversions[template.archetypeId.physicalId] = Adl14ArtefactConversion(repoPath(file), summary.timeText,
-                artefactMessages(result.messages.messages, template.archetypeId.physicalId, result.overlays.map { it -> it.archetypeId.physicalId }))
+        val oets = oetFiles.associateWith { it -> runCatching { OetReader.read(it) } }
+        val ads = adFiles.associateWith { it -> runCatching { AdJsonReader.read(it) } }
+        templateContext.reserveTemplateNames(oets.values.mapNotNull { it -> it.getOrNull()?.name })
+        adConverter.reserve(ads.values.mapNotNull { it -> it.getOrNull() })
+        // the template files written, by template id, so that two templates with the same id are found
+        val written = mutableMapOf<String, String>()
+        oetFiles.forEachIndexed { index, file ->
+            onProgress(STEP_TEMPLATES, index, oetFiles.size)
+            convertTemplate(file, summary.templates, summary, written) { oetConverter.convert(oets.getValue(file).getOrThrow()) }
+        }
+        adFiles.forEachIndexed { index, file ->
+            onProgress(STEP_AD_TEMPLATES, index, adFiles.size)
+            convertTemplate(file, summary.adJsonTemplates, summary, written) { adConverter.convert(ads.getValue(file).getOrThrow()) }
         }
 
         markAdl14Coded()
-        File(repoDir, LOG_FILE).also { it -> it.parentFile.mkdirs() }.let { log ->
-            log.appendText((if (log.length() > 0) "\n" else "") + summary.logEntry())
-        }
+        writeLogs(summary, convertTemplates, convertAdTemplates)
         Adl14ConversionMessageFile.write(repoDir, summary.timeText, summary.artefactConversions)
         return summary
+    }
+
+    /**
+     * Convert the template [file] by [convert], writing it to `adl2/` (unless a template with its
+     * id was written already, in [written]), and recording the result in [report] and [summary].
+     */
+    private fun convertTemplate(file: File, report: Adl14ConversionReport, summary: Adl14RepositoryConversionSummary,
+                                written: MutableMap<String, String>, convert: () -> OetConversion) {
+        val path = relativePath(file)
+        val result = try {
+            convert()
+        } catch (e: Exception) {
+            report.failures[path] = listOf(Adl14ConversionMessage(true, "not read: ${e.message}"))
+            return
+        }
+        val text = result.legacyAdl2()
+        val template = result.template
+        if (text == null || template == null) {
+            report.failures[path] = result.messages.messages.filter { it -> it.isError }
+            return
+        }
+        val id = template.archetypeId.physicalId
+        written[id]?.let { other ->
+            report.failures[path] = listOf(Adl14ConversionMessage(true, "template id $id already made from $other; not written"))
+            return
+        }
+        written[id] = path
+        val target = File(File(targetDir, file.parentFile.relativeTo(sourceDir).path), id + "." + TARGET_EXTENSION)
+        target.parentFile.mkdirs()
+        target.writeText(text)
+        report.converted++
+        result.messages.messages.takeIf { it -> it.isNotEmpty() }?.let { it -> report.warnings[path] = it }
+        summary.artefactConversions[id] = Adl14ArtefactConversion(repoPath(file), summary.timeText,
+            artefactMessages(result.messages.messages, id, result.overlays.map { it -> it.archetypeId.physicalId }))
+    }
+
+    /**
+     * Write the logs of the conversions of [summary] (of the OET templates, if [convertTemplates];
+     * of the `.t.json` templates, if [convertAdTemplates]), each replacing that of the previous
+     * conversion, and append their statistics to the history.
+     */
+    private fun writeLogs(summary: Adl14RepositoryConversionSummary, convertTemplates: Boolean, convertAdTemplates: Boolean) {
+        val logs = (listOf(summary.archetypes) + listOfNotNull(summary.templates.takeIf { _ -> convertTemplates },
+            summary.adJsonTemplates.takeIf { _ -> convertAdTemplates })).map { it -> it.logFile to it }
+        logs.forEach { (path, report) ->
+            File(repoDir, path).also { it -> it.parentFile.mkdirs() }.writeText(report.logText(summary.timeText))
+        }
+        File(repoDir, HISTORY_FILE).appendText(logs.joinToString("") { (_, report) -> "${summary.timeText} ${report.title}: ${report.statistics}\n" })
     }
 
     /**
@@ -270,4 +368,7 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
 
     /** The OET template files of the repository (`adl14/**/*.oet`), in order of path. */
     fun templateFiles(): List<File> = sourceDir.walkTopDown().filter { it -> it.isFile && it.extension == TEMPLATE_EXTENSION }.sorted().toList()
+
+    /** The Archetype Designer template files of the repository (`adl14/**/*.t.json`), in order of path. */
+    fun adJsonTemplateFiles(): List<File> = sourceDir.walkTopDown().filter { it -> it.isFile && it.name.endsWith(".$AD_TEMPLATE_EXTENSION") }.sorted().toList()
 }

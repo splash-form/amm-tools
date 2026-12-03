@@ -34,8 +34,8 @@ class Adl14ConverterTest {
         val converter = Adl14RepositoryConverter(repo, TerminologyEnv.availableAccess)
         assumeTrue(converter.isValid, "no repository $repo")
         loadReferenceModels()
-        val log = File(repo, Adl14RepositoryConverter.LOG_FILE)
-        val logLength = if (log.isFile) log.readText().length else 0
+        val history = File(repo, Adl14RepositoryConverter.HISTORY_FILE)
+        val historyLength = if (history.isFile) history.readText().length else 0
         val summary = converter.convert()
         val warnings = sortedMapOf<String, Int>()
         summary.warnings.values.flatten().forEach { it ->
@@ -45,12 +45,24 @@ class Adl14ConverterTest {
         warnings.forEach { (text, count) -> println("$count x $text") }
         summary.failures.forEach { (file, messages) -> println("$file: ${messages.take(3)}") }
         println(summary.statistics)
-        // the conversion's entry is appended to the log, starting with the time and statistics
-        val entry = log.readText().substring(logLength).trimStart()
-        assertTrue(Regex("""^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d ADL 1.4 conversion: ${Regex.escape(summary.statistics)}\n""").containsMatchIn(entry), entry.take(200))
+        // a log per conversion (archetypes, OET templates, .t.json templates), each starting with the
+        // time, title and statistics; and a line of each in the history
+        val time = """\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d"""
+        listOf(Adl14RepositoryConverter.ARCHETYPE_LOG_FILE to summary.archetypes, Adl14RepositoryConverter.OET_LOG_FILE to summary.templates,
+            Adl14RepositoryConverter.TJSON_LOG_FILE to summary.adJsonTemplates).forEach { (path, report) ->
+            val log = File(repo, path).readText()
+            assertTrue(Regex("""^$time ${Regex.escape(report.title)}: ${Regex.escape(report.statistics)}\n""").containsMatchIn(log), log.take(200))
+        }
+        val added = history.readText().substring(historyLength)
+        assertEquals(3, added.lines().count { it -> Regex("""^$time .+: .+""").matches(it) }, added)
+        // all the .t.json templates of karolinska-models converted, some with errors of their sources
+        assertEquals(summary.adJsonTemplates.sourceFiles, summary.adJsonTemplates.converted, summary.adJsonTemplates.failures.toString())
+        // the templates converted with errors are in the templates' log
+        assertTrue(summary.templates.withErrors.isNotEmpty() && "---------- converted with errors ----------" in File(repo, Adl14RepositoryConverter.OET_LOG_FILE).readText())
         // 3 children whose parents are missing; reference_sequence.v1, whose root code is at0018;
-        // person_name-individual_provider.v0, diverging from its parent; 2 templates whose root
-        // archetypes are not found in any version (GECCO core, eReferral)
+        // person_name-individual_provider.v0 and report-clinical_investigation.v0,
+        // report-post_mortem.v0, diverging from their parents; 2 templates whose root archetypes
+        // are not found in any version (GECCO core, eReferral)
         assertTrue(summary.failures.size <= EXPECTED_FAILURES, "${summary.failures.size} archetypes not converted")
     }
 
@@ -121,6 +133,22 @@ class Adl14ConverterTest {
             assertEquals(0, prohibitedObjects(template.opt.definition), "prohibited objects in the OPT of ${template.id.physicalId}")
         }
 
+        // the .t.json templates: the version from the sem_ver; a template including another (by its name)
+        // valid, with the included template in its OPT; AD's local lists as new codes with their texts,
+        // a SNOMED list bound to its codes
+        assertTrue(library.hasArchetypeWithId("openEHR-EHR-COMPOSITION.t_partogram_v1.v1.0.0-alpha.37"), "no t_partogram_v1 of version 1.0.0-alpha.37")
+        (library.archetypeWithId("openEHR-EHR-COMPOSITION.t_allergies_hypersensitivities_v1.v1.0.0-alpha.8") as ArchLibTemplate).let { template ->
+            assertEquals(CompilationState.VALIDATED, template.compilationState, template.errors.statuses.toString())
+            val roots = mutableListOf<String>()
+            CIterator(template.opt.definition).doAllOnEntry { node, _ -> if (node is org.splashform.aom2.model.constraint.CArchetypeRoot) roots.add(node.archetypeRef) }
+            // it includes the template Care unit v2
+            assertTrue(roots.any { it -> it.startsWith("openEHR-EHR-CLUSTER.t_care_unit_v2.v2") }, roots.toString())
+        }
+        val amniotomy = File(repo, "adl2/karolinska/templates/obstetrics/openEHR-EHR-ACTION.t_amniotomy.v1.0.0.adls").readText()
+        listOf("Klart", "Svag mekoniumfärgad").forEach { it -> assertTrue("text = <\"$it\">" in amniotomy, "no term $it") }
+        val conditions = File(repo, "adl2/karolinska/templates/common/openEHR-EHR-SECTION.t_conditions_and_treatments.v1.0.0-alpha.7.adls").readText()
+        assertTrue("<http://snomed.info/id/41291007>" in conditions)
+
         val libraryIds = mutableSetOf<String>()
         library.doAllArchetypes { ara -> libraryIds.add(ara.id.physicalId) }
         val fileIds = File(repo, "adl2").walkTopDown().filter { it -> it.extension == "adls" }.map { it -> it.nameWithoutExtension }.toSet()
@@ -136,10 +164,14 @@ class Adl14ConverterTest {
     }
 
     private companion object {
-        const val EXPECTED_FAILURES: Int = 7
+        const val EXPECTED_FAILURES: Int = 9
 
-        /** All but individual_credentials (VACMCO) and composition_metadata_tc (VDTE), errors of their sources. */
-        const val MIN_VALID: Int = 687
+        /**
+         * As found in karolinska-models (1310 artefacts, with the templates converted from .oet and
+         * .t.json): the others have errors of their sources (e.g. individual_credentials, VACMCO;
+         * generic_entry_obx, VDTE; templates replacing a parent's value set with codes not in it).
+         */
+        const val MIN_VALID: Int = 1256
     }
 
     private fun loadReferenceModels() {

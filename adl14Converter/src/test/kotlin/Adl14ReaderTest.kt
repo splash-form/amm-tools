@@ -45,5 +45,5 @@ private val COUNTED = setOf("CDomainTypeContext", "COrdinalContext", "OrdinalTer
     "CComplexObjectProxyContext", "CTerminologyCodeContext", "CComplexObjectContext", "CObjectTypeContext", "CArchetypeRootContext")
 
 object Adl14TestRepositories {
-    val karolinskaRepoPath: String = System.getProperty("user.home") + "/dev/karolinska/karolinska-test"
+    val karolinskaRepoPath: String = System.getProperty("user.home") + "/dev/karolinska/karolinska-models"
 }

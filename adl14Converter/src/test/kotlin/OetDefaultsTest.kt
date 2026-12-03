@@ -27,7 +27,7 @@ class OetDefaultsTest {
 
     @BeforeAll
     fun convert() {
-        val archetype = File(Adl14TestRepositories.karolinskaRepoPath, "adl14/local/archetypes/entry/admin_entry/$ARCHETYPE_ID.adl")
+        val archetype = File(Adl14TestRepositories.karolinskaRepoPath, "adl14/CKM-mirror/local/archetypes/entry/admin_entry/$ARCHETYPE_ID.adl")
         assumeTrue(archetype.isFile, "no archetype $archetype")
         loadReferenceModels()
         repo = kotlin.io.path.createTempDirectory("oet-defaults-test").toFile()

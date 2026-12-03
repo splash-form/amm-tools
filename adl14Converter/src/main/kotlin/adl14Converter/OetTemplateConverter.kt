@@ -64,7 +64,7 @@ class OetConversion(template: Template?, overlays: List<TemplateOverlay>, codeMa
 /**
  * Converts OET templates ([OetTemplate]) to ADL 2 templates, with an overlay for each archetype
  * included and constrained by the template (Task17), on the conversions of the archetypes of
- * the repository ([archetypes], by ADL 1.4 id, e.g. `openEHR-EHR-CLUSTER.address.v1`). An
+ * the repository (in its [TemplateConversionContext], with the naming of templates and overlays). An
  * overlay is named after the template and the archetype it specialises, both shortened:
  * `openEHR-EHR-EVALUATION.t_heart_failure_clinic-reason_for_encounter.v1.0.0`, numbered (`_2`,
  * `_3`, ...) for the next overlays with the same name in the repository (see [overlayConceptId]).
@@ -94,87 +94,33 @@ class OetConversion(template: Template?, overlays: List<TemplateOverlay>, codeMa
  *
  * The template and its overlays are in the template's original language only.
  */
-class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminologyAccess: TerminologyAccess?) {
+class OetTemplateConverter(context: TemplateConversionContext) {
 
     companion object {
         const val TEMPLATE_VERSION: String = "1.0.0"
-        const val TEMPLATE_CONCEPT_PREFIX: String = "t_"
+        const val TEMPLATE_CONCEPT_PREFIX: String = TemplateConversionContext.TEMPLATE_CONCEPT_PREFIX
 
-        /** The use of a template whose OET description has none. */
+        /** The use of a template whose description has none (a released template must have one, VDTE). */
         const val DEFAULT_USE: String = "See purpose"
-        private val VERSION_REGEX: Regex = Regex("""\.v([0-9]+)$""")
         private val NAME_PREDICATE_REGEX: Regex = Regex("""^(at[0-9.]+)\s+and\s+name/value\s*=\s*'([^']*)'$""")
         private val SEGMENT_REGEX: Regex = Regex("""/([a-zA-Z_][a-zA-Z0-9_]*)(?:\[([^\]]*)\])?""")
 
-        /** The longest and shortest a part of the concept id of an overlay may be, shortened (see [shortened]). */
-        const val SHORTENED_MAX: Int = 20
-        const val SHORTENED_MIN: Int = 10
-
-        /**
-         * [id] (a concept id) shortened for the concept id of an overlay: whole, if at most
-         * [SHORTENED_MAX] characters; else cut before its last underscore or dash that leaves
-         * from [SHORTENED_MIN] to [SHORTENED_MAX] characters (`heart_failure_clinic_first_visit_summary`:
-         * `heart_failure_clinic`); else cut at [SHORTENED_MAX].
-         */
-        fun shortened(id: String): String {
-            if (id.length <= SHORTENED_MAX) return id
-            val cut = (SHORTENED_MAX downTo SHORTENED_MIN).firstOrNull { it -> id[it] == '_' || id[it] == '-' } ?: SHORTENED_MAX
-            return id.substring(0, cut)
-        }
-
-        /** The concept id of a template named [name], e.g. `t_vital_signs`. */
-        fun conceptId(name: String): String =
-            TEMPLATE_CONCEPT_PREFIX + name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        /** The concept id of a template named [name], e.g. `t_vital_signs` (see [TemplateConversionContext.conceptId]). */
+        fun conceptId(name: String): String = TemplateConversionContext.conceptId(name)
     }
 
-    private val archetypes: Map<String, Adl14Conversion> = archetypes
+    private val context: TemplateConversionContext = context
 
-    private val terminologyAccess: TerminologyAccess? = terminologyAccess
+    private val terminologyAccess: TerminologyAccess? = context.terminologyAccess
 
-    /** The mapping of the terminology ids of coded terms; its warnings go to a log of its own. */
-    private val terminologyIds: Adl14TerminologyIds = Adl14TerminologyIds(terminologyAccess, Adl14ConversionMessages())
+    /** The mapping of the terminology ids of coded terms. */
+    private val terminologyIds: Adl14TerminologyIds = context.terminologyIds
 
-    /**
-     * The number of overlays made of each archetype (by qualified RM class and concept id), over
-     * all the templates converted, so that the ids of overlays are unique in the repository.
-     */
-    private val overlayCounts: MutableMap<String, Int> = mutableMapOf()
+    /** See [TemplateConversionContext.overlayConceptId]. */
+    private fun overlayConceptId(templateConceptId: String, archetypeId: ArchetypeHrid): String = context.overlayConceptId(templateConceptId, archetypeId)
 
-    /** The concept ids of the templates of the repository (see [reserveTemplateNames]), which overlays may not take. */
-    private val templateConceptIds: MutableSet<String> = mutableSetOf()
-
-    /**
-     * Reserve the concept ids of the templates named [names] (the names of the OET templates of
-     * the repository, e.g. `Symptom sign screening`: `t_symptom_sign_screening`), so that no
-     * overlay, of any template, has the id of a template.
-     */
-    fun reserveTemplateNames(names: Collection<String>) {
-        names.mapTo(templateConceptIds) { it -> conceptId(it) }
-    }
-
-    /**
-     * The concept id of a new overlay of the archetype [archetypeId] in the template whose concept
-     * id is [templateConceptId]: the template prefix, the template's concept id (without its
-     * prefix) and the archetype's, each shortened (see [shortened]), joined by a dash, e.g.
-     * `t_heart_failure_clinic-reason_for_encounter`; then numbered (`_2`, `_3`, ...) for the next
-     * overlays with the same id, in any template; skipping any id of an archetype or a template
-     * of the repository.
-     */
-    private fun overlayConceptId(templateConceptId: String, archetypeId: ArchetypeHrid): String {
-        val base = TEMPLATE_CONCEPT_PREFIX + shortened(templateConceptId.removePrefix(TEMPLATE_CONCEPT_PREFIX)) + "-" + shortened(archetypeId.conceptId)
-        val key = "${archetypeId.qualifiedRmClass}.$base"
-        while (true) {
-            val n = (overlayCounts[key] ?: 0) + 1
-            overlayCounts[key] = n
-            val conceptId = base + (if (n > 1) "_$n" else "")
-            if (versions["${archetypeId.qualifiedRmClass}.$conceptId"] == null && conceptId !in templateConceptIds)
-                return conceptId
-        }
-    }
-
-    /** The ADL 1.4 ids of the archetypes, by id without version, newest last. */
-    private val versions: Map<String, List<String>> = archetypes.keys.groupBy { it -> it.replace(VERSION_REGEX, "") }
-        .mapValues { (_, ids) -> ids.sortedBy { it -> VERSION_REGEX.find(it)?.groupValues?.get(1)?.toInt() ?: 0 } }
+    /** See [TemplateConversionContext.resolve]. */
+    private fun resolve(id: String, messages: Adl14ConversionMessages): Adl14Conversion? = context.resolve(id, messages)
 
     fun convert(oet: OetTemplate): OetConversion {
         val messages = Adl14ConversionMessages()
@@ -192,14 +138,6 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
             messages.error("not converted: ${e.message} (${e.stackTrace.firstOrNull()})")
             OetConversion(null, emptyList(), emptyMap(), messages)
         }
-    }
-
-    /** The conversion of the archetype [id], else of its newest major version (with a warning); null if none. */
-    private fun resolve(id: String, messages: Adl14ConversionMessages): Adl14Conversion? {
-        archetypes[id]?.let { it -> return it.takeIf { c -> c.archetype != null } }
-        val newest = versions[id.replace(VERSION_REGEX, "")]?.lastOrNull { it -> archetypes[it]?.archetype != null } ?: return null
-        messages.warning("archetype $id not found; using $newest")
-        return archetypes[newest]
     }
 
     // ---- One template ----

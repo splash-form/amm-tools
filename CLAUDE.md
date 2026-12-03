@@ -63,8 +63,8 @@ models, used by `ammParser` for those of archetype libraries.)
   the outputs ticked are written afresh. (`awb` itself does not use these settings yet.)
   Tools > ADL 1.4 conversion..., shown only for a library with an `adl14/` directory, opens a
   window to run the ADL 1.4 converter (`Adl14ToolState`; options: convert the `.oet` templates,
-  open the library again and compile it), with its progress and result; the results are appended
-  to the log `logs/adl14_conversion.txt`.
+  convert the `.t.json` templates, open the library again and compile it), with its progress and result; the logs of the conversion
+  replace those of the last one in `logs/` (see the ADL 1.4 converter below).
   Tools > TODO/FIXME... opens a window, kept on top, of the TODOs and FIXMEs of the library's
   artefacts, found in their shredded forms (`amm2Materializer.ShreddedTodoFinder`: the texts that
   can be translated, through the `todos` of the section DTOs, and the comments of
@@ -138,11 +138,14 @@ its codes and inherited terms consistent with the parent's; its differential for
 is made by the comparator in ADL 1.4 mode, and given the parent's languages it lacks (terms
 `*text (en)`). `Adl14RepositoryConverter` converts a whole repository: `adl14/**/*.adl` to
 `adl2/**/<id>.adls` (replacing the `.adls` files there), `_repo.json` given `"id_coding":
-"adl14"`, and an entry (the time, e.g. `2026-04-01T13:20:01`, and the statistics, then the
-sources not converted, those converted with errors, and the warnings) appended to the log
-`logs/adl14_conversion.txt`; awb runs it with `--convert-adl14`. An included archetype not found
+"adl14"`, and a log per conversion, replaced by each (the time, e.g. `2026-04-01T13:20:01`, and
+the statistics, then the sources not converted, those converted with errors, and the warnings;
+`Adl14ConversionReport`): `logs/adl14_archetype_conversion.txt` for the archetypes,
+`logs/oet_template_conversion.txt` for the OET templates (`logs/tjson_template_conversion.txt`
+reserved for the `.t.json` converter), their statistics appended to `logs/conversion_history.txt`;
+awb runs it with `--convert-adl14`. An included archetype not found
 in any version is left out of its template with an error, so the template is converted with
-errors (counted in the statistics, listed in the log and the AWB's conversion window). Each
+errors (counted in the statistics, listed in the templates' log and the AWB's conversion window). Each
 conversion also replaces `logs/adl14_conversion_messages.json` (`Adl14ConversionMessageFile`): for
 each artefact converted (an archetype; a template, with its overlays), its source file and its
 messages, each tagged with the artefact it is about; awbGui shows them in a Conversion tab
@@ -159,10 +162,27 @@ exclusions, types, quantities, counts, durations, events, names) to a copy of th
 each archetype one level deeper, then differentiating it with the comparator (the new codes of
 the template and its overlays from one counter, `Adl14CodeCounter`, so that no two are the same
 in the OPT; an overlay named after its template and the archetype it specialises, each cut to
-10..20 characters at a separator (`OetTemplateConverter.shortened`),
+10..20 characters at a separator (`TemplateConversionContext.shortened`),
 `t_heart_failure_clinic-reason_for_encounter`, then `_2`, `_3`, ... for the next overlays with
 that name in the repository, and never the id of a template or archetype); an archetype
 referenced in a version not there is taken in its newest major version.
+
+And the Archetype Designer templates (`.t.json`, Task18; `logs/tjson_template_conversion.txt`):
+`AdJsonReader` reads them leniently (`AdJsonTemplate`, the parts kept as JSON);
+`AdJsonTemplateConverter` makes each artefact (the template, and each AD overlay) from its AD
+definition, a differential nested from the root, as an ADL 2 differential (codes through the
+parents' code maps; objects without node ids taking those of the parent's objects they match by
+RM type; prohibitions by the parent's ids, without content; one-row tuples as plain attributes,
+tuples in the parent's order; duration intervals in the pattern, `PD/|P14D..P99D|`), then flattens
+it onto its parent and differentiates it again with the comparator. The template's id is from its
+name, its version its `sem_ver`; an included template (`referenceType: templateId`) is a
+`use_archetype` of the converted template (all templates' names reserved first, in the shared
+`TemplateConversionContext`); AD's local code lists (`local_terms`...) become new local codes with
+their texts, in a value set (their codes dropped), SNOMED lists the same, bound to the codes;
+`defaultValue`s become `.default` objects. Malformed or not-valid source constructs are errors
+(e.g. a list replacing a parent's value set with codes not in it, a SNOMED "code" that is an ECL
+expression, a node the parent hasn't got). The OET and `.t.json` converters are tested on
+`~/dev/karolinska/karolinska-models` (`Adl14ConverterTest`).
 
 AOM 2 here also has constraint strengths (`CAttribute.constraintStatus`, cADL
 `matches {preferred ...}`, also `extensible`, `example`) and the `rm_overlay` section

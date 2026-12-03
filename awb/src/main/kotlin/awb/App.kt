@@ -148,7 +148,8 @@ fun main(args: Array<String>) {
 /**
  * Convert the ADL 1.4 archetypes of the repository at [repoDir] to legacy ADL 2 (Task16, see
  * [Adl14RepositoryConverter]), printing a summary (the full report is in the repository's
- * [Adl14RepositoryConverter.LOG_FILE], to which an entry is appended for each conversion). If the repository is a library of the config, its
+ * logs of the repository, one per conversion, replaced by each: [Adl14RepositoryConverter.ARCHETYPE_LOG_FILE],
+ * [Adl14RepositoryConverter.OET_LOG_FILE]). If the repository is a library of the config, its
  * new legacy files are shredded, and the library rebuilt, for any compile that follows.
  */
 private fun convertAdl14(repoDir: File) {
@@ -162,7 +163,7 @@ private fun convertAdl14(repoDir: File) {
         println("    $file")
         messages.forEach { it -> println("        $it") }
     }
-    println("  log: ${File(converter.repoDir, Adl14RepositoryConverter.LOG_FILE)}")
+    summary.reports.forEach { report -> println("  ${report.title} log: ${File(converter.repoDir, report.logFile)}") }
 
     val libraries = ArchetypeEnv.libraries
     if (libraries.hasPath(converter.repoDir.path)) {
