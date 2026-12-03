@@ -64,7 +64,10 @@ class OetConversion(template: Template?, overlays: List<TemplateOverlay>, codeMa
 /**
  * Converts OET templates ([OetTemplate]) to ADL 2 templates, with an overlay for each archetype
  * included and constrained by the template (Task17), on the conversions of the archetypes of
- * the repository ([archetypes], by ADL 1.4 id, e.g. `openEHR-EHR-CLUSTER.address.v1`).
+ * the repository ([archetypes], by ADL 1.4 id, e.g. `openEHR-EHR-CLUSTER.address.v1`). An
+ * overlay is named after the template and the archetype it specialises, both shortened:
+ * `openEHR-EHR-EVALUATION.t_heart_failure_clinic-reason_for_encounter.v1.0.0`, numbered (`_2`,
+ * `_3`, ...) for the next overlays with the same name in the repository (see [overlayConceptId]).
  *
  * Each artefact (the template, specialising the template's root archetype, and each overlay,
  * specialising an included archetype) is made by applying the template's rules and inclusions
@@ -72,7 +75,8 @@ class OetConversion(template: Template?, overlays: List<TemplateOverlay>, codeMa
  * differentiating it from that archetype with the comparator:
  *
  *  - an archetype is found by its id, else (an out-of-date version) by the newest major version
- *    of the repository, with a warning; an inclusion of an archetype not found is left out;
+ *    of the repository, with a warning; an inclusion of an archetype not found is left out, with
+ *    an error (the template is still converted);
  *  - a rule whose path is not found is dropped, with a warning;
  *  - `max`/`min` give the occurrences of the node (`max="0"`: a prohibition);
  *  - a `name` gives the node a specialised node id, with the name as its term; with `clone`, a
@@ -102,6 +106,22 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
         private val NAME_PREDICATE_REGEX: Regex = Regex("""^(at[0-9.]+)\s+and\s+name/value\s*=\s*'([^']*)'$""")
         private val SEGMENT_REGEX: Regex = Regex("""/([a-zA-Z_][a-zA-Z0-9_]*)(?:\[([^\]]*)\])?""")
 
+        /** The longest and shortest a part of the concept id of an overlay may be, shortened (see [shortened]). */
+        const val SHORTENED_MAX: Int = 20
+        const val SHORTENED_MIN: Int = 10
+
+        /**
+         * [id] (a concept id) shortened for the concept id of an overlay: whole, if at most
+         * [SHORTENED_MAX] characters; else cut before its last underscore or dash that leaves
+         * from [SHORTENED_MIN] to [SHORTENED_MAX] characters (`heart_failure_clinic_first_visit_summary`:
+         * `heart_failure_clinic`); else cut at [SHORTENED_MAX].
+         */
+        fun shortened(id: String): String {
+            if (id.length <= SHORTENED_MAX) return id
+            val cut = (SHORTENED_MAX downTo SHORTENED_MIN).firstOrNull { it -> id[it] == '_' || id[it] == '-' } ?: SHORTENED_MAX
+            return id.substring(0, cut)
+        }
+
         /** The concept id of a template named [name], e.g. `t_vital_signs`. */
         fun conceptId(name: String): String =
             TEMPLATE_CONCEPT_PREFIX + name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
@@ -113,6 +133,44 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
 
     /** The mapping of the terminology ids of coded terms; its warnings go to a log of its own. */
     private val terminologyIds: Adl14TerminologyIds = Adl14TerminologyIds(terminologyAccess, Adl14ConversionMessages())
+
+    /**
+     * The number of overlays made of each archetype (by qualified RM class and concept id), over
+     * all the templates converted, so that the ids of overlays are unique in the repository.
+     */
+    private val overlayCounts: MutableMap<String, Int> = mutableMapOf()
+
+    /** The concept ids of the templates of the repository (see [reserveTemplateNames]), which overlays may not take. */
+    private val templateConceptIds: MutableSet<String> = mutableSetOf()
+
+    /**
+     * Reserve the concept ids of the templates named [names] (the names of the OET templates of
+     * the repository, e.g. `Symptom sign screening`: `t_symptom_sign_screening`), so that no
+     * overlay, of any template, has the id of a template.
+     */
+    fun reserveTemplateNames(names: Collection<String>) {
+        names.mapTo(templateConceptIds) { it -> conceptId(it) }
+    }
+
+    /**
+     * The concept id of a new overlay of the archetype [archetypeId] in the template whose concept
+     * id is [templateConceptId]: the template prefix, the template's concept id (without its
+     * prefix) and the archetype's, each shortened (see [shortened]), joined by a dash, e.g.
+     * `t_heart_failure_clinic-reason_for_encounter`; then numbered (`_2`, `_3`, ...) for the next
+     * overlays with the same id, in any template; skipping any id of an archetype or a template
+     * of the repository.
+     */
+    private fun overlayConceptId(templateConceptId: String, archetypeId: ArchetypeHrid): String {
+        val base = TEMPLATE_CONCEPT_PREFIX + shortened(templateConceptId.removePrefix(TEMPLATE_CONCEPT_PREFIX)) + "-" + shortened(archetypeId.conceptId)
+        val key = "${archetypeId.qualifiedRmClass}.$base"
+        while (true) {
+            val n = (overlayCounts[key] ?: 0) + 1
+            overlayCounts[key] = n
+            val conceptId = base + (if (n > 1) "_$n" else "")
+            if (versions["${archetypeId.qualifiedRmClass}.$conceptId"] == null && conceptId !in templateConceptIds)
+                return conceptId
+        }
+    }
 
     /** The ADL 1.4 ids of the archetypes, by id without version, newest last. */
     private val versions: Map<String, List<String>> = archetypes.keys.groupBy { it -> it.replace(VERSION_REGEX, "") }
@@ -167,7 +225,8 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
         /** The template's rm_overlay, with paths from its root. */
         private val rmOverlay: RmOverlay = RmOverlay()
 
-        private var overlayCount: Int = 0
+        /** The counter of the new codes of the template and its overlays, so that no two are the same (e.g. in the OPT). */
+        private val codeCounter: Adl14CodeCounter = Adl14CodeCounter()
 
         fun run(): OetConversion {
             val rootArchetype = root.archetype!!
@@ -191,7 +250,7 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
             val rmModel = ArchetypeEnv.modelForArchetypeId(parent.archetypeId)
             val depth = parent.specialisationDepth + 1
             val usedCodes = conversion.lineageCodeMaps.flatMap { it -> it.values }.toSet()
-            val codes = Adl14Codes(usedCodes, depth)
+            val codes = Adl14Codes(usedCodes, depth, codeCounter)
             val child = parent.deepCopy()
             child.archetypeId = ArchetypeHrid.makeFromString(artefactId)
             child.parentArchetypeId = parent.archetypeId.physicalId
@@ -372,7 +431,8 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
                 if (inclusion.max == 0) return null
                 val conversion = resolve(inclusion.archetypeId, messages)
                 if (conversion?.archetype == null) {
-                    warn("included archetype ${inclusion.archetypeId} not found in any version; left out")
+                    // an error, since the template is converted without the archetype's content
+                    error("included archetype ${inclusion.archetypeId} not found in any version; left out")
                     return null
                 }
                 val archetype = conversion.archetype!!
@@ -384,10 +444,9 @@ class OetTemplateConverter(archetypes: Map<String, Adl14Conversion>, terminology
                     return null
                 }
                 val nodeId = slot?.let { it -> legacyCode(it.nodeId)?.let { legacy -> codes.newSpecialisedNodeId(legacy) } } ?: codes.newNodeId()
-                val ref = if (inclusion.hasConstraints) {
-                    overlayCount++
-                    "${archetype.archetypeId.qualifiedRmClass}.$conceptId-$overlayCount.v${TEMPLATE_VERSION.substringBefore(".")}"
-                } else
+                val ref = if (inclusion.hasConstraints)
+                    "${archetype.archetypeId.qualifiedRmClass}.${overlayConceptId(conceptId, archetype.archetypeId)}.v${TEMPLATE_VERSION.substringBefore(".")}"
+                else
                     archetype.archetypeId.semanticId
                 val arRoot = CArchetypeRoot(inclusion.rmType ?: archetype.archetypeId.rmClass, nodeId, ref)
                 if (slot != null) attr.putChildRight(arRoot, lastAfter(attr, slot)) else attr.putChild(arRoot)

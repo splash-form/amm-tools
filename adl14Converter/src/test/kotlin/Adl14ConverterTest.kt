@@ -114,12 +114,10 @@ class Adl14ConverterTest {
         println("$opts OPTs generated ($optsWithRmOverlay with rm_overlay), ${optFailures.size} failed")
         assertTrue(optFailures.isEmpty(), "${optFailures.size} OPTs not generated")
 
-        // the removed (prohibited) nodes of an overlay are in its flat form, but not in the OPT of its template
-        library.archetypeWithId("openEHR-EHR-INSTRUCTION.t_eprescription_fhir-1.v1.0.0")?.let { overlay ->
-            val flat = overlay.safeFlatArchetype
-            assertTrue(prohibitedObjects(flat.definition) > 0, "no prohibited objects in the flat form of ${overlay.id.physicalId}")
-        }
+        // the removed (prohibited) nodes of an overlay (of medication_order) are in its flat form, but not in the OPT of its template
         (library.archetypeWithId("openEHR-EHR-COMPOSITION.t_eprescription_fhir.v1.0.0") as? ArchLibTemplate)?.let { template ->
+            val overlay = template.overlays.first { it -> it.id.rmClass == "INSTRUCTION" }
+            assertTrue(prohibitedObjects(overlay.safeFlatArchetype.definition) > 0, "no prohibited objects in the flat form of ${overlay.id.physicalId}")
             assertEquals(0, prohibitedObjects(template.opt.definition), "prohibited objects in the OPT of ${template.id.physicalId}")
         }
 

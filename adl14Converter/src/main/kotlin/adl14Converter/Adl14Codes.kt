@@ -11,9 +11,11 @@ import org.splashform.aom2.model.terminology.Adl2TermCodeTools
  * New codes are created as by the Archie converter: in the legacy (ADL 1.4) form, with a single
  * counter from 9000 for all kinds of code (node ids, value codes and value set codes), skipping
  * any code already in use, at the specialisation depth of the archetype (e.g. `at9000`,
- * `ac9001`, `at0.9002`).
+ * `ac9001`, `at0.9002`). The counter ([counter]) may be shared by several artefacts, e.g. a
+ * template and its overlays, so that their new codes are all different (an OPT then has no two
+ * nodes with the same new code).
  */
-class Adl14Codes(usedCodes: Set<String>, specialisationDepth: Int) {
+class Adl14Codes(usedCodes: Set<String>, specialisationDepth: Int, counter: Adl14CodeCounter = Adl14CodeCounter()) {
 
     companion object {
         const val NEW_CODE_START: Int = 9000
@@ -29,7 +31,7 @@ class Adl14Codes(usedCodes: Set<String>, specialisationDepth: Int) {
 
     private val specialisationDepth: Int = specialisationDepth
 
-    private var counter: Int = NEW_CODE_START
+    private val counter: Adl14CodeCounter = counter
 
     /** The ADL 1.4 code of each ADL 2 code, created or converted. */
     val codeMap: MutableMap<String, String> = linkedMapOf()
@@ -80,13 +82,18 @@ class Adl14Codes(usedCodes: Set<String>, specialisationDepth: Int) {
     /** A new ADL 1.4 code with [leader], whose number isn't used by a code of any kind. */
     private fun newLegacyCode(leader: String): String {
         val depthPrefix = "0.".repeat(specialisationDepth)
-        while (LEADERS.any { it -> it + depthPrefix + counter in usedCodes })
-            counter++
-        val result = leader + depthPrefix + counter
-        counter++
+        while (LEADERS.any { it -> it + depthPrefix + counter.next in usedCodes })
+            counter.next++
+        val result = leader + depthPrefix + counter.next
+        counter.next++
         usedCodes.add(result)
         return result
     }
 
     private val LEADERS: List<String> = listOf(Adl2TermCodeTools.VALUE_CODE_LEADER, Adl2TermCodeTools.VALUE_SET_CODE_LEADER)
+}
+
+/** The number of the next new code (see [Adl14Codes]), from [Adl14Codes.NEW_CODE_START]. */
+class Adl14CodeCounter {
+    var next: Int = Adl14Codes.NEW_CODE_START
 }
