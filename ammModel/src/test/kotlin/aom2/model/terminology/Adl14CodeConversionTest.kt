@@ -61,6 +61,32 @@ class Adl14CodeConversionTest {
     }
 
     @Test
+    fun computesTheAdl14FormOfAdl2Codes() {
+        mapOf(
+            "id1" to "at0000",
+            "id5" to "at0004",
+            "id5.1" to "at0004.1",
+            "id40.0.4" to "at0039.0.4",
+            "id1000" to "at0999",
+            "id1234" to "at1234",
+            "id0.36" to "at0.36",
+            "id9000" to "at9000",
+            "at39" to "at0039",
+            "at34.4" to "at0034.4",
+            "at0.9000" to "at0.9000",
+            "at9000" to "at9000",
+            "ac5" to "ac0005",
+            "ac9002.1" to "ac9002.1",
+            "not a code" to "not a code"
+        ).forEach { (code, expected) -> assertEquals(expected, Adl2TermCodeTools.adl2CodeToAdl14Code(code), code) }
+        // the inverse of the conversion of zero-padded ADL 1.4 codes
+        listOf("at0000", "at0004.1", "at0039.0.4", "at0999").forEach { it ->
+            assertEquals(it, Adl2TermCodeTools.adl2CodeToAdl14Code(Adl2TermCodeTools.adl14IdCodeToAdl2IdCode(it)))
+            assertEquals(it, Adl2TermCodeTools.adl2CodeToAdl14Code(Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode(it)))
+        }
+    }
+
+    @Test
     fun rejectsNonAdl14Codes() {
         assertFailsWith<IllegalArgumentException> { Adl2TermCodeTools.adl14IdCodeToAdl2IdCode("id1") }
         assertFailsWith<IllegalArgumentException> { Adl2TermCodeTools.adl14ValueCodeToAdl2ValueCode("id1") }

@@ -57,7 +57,6 @@ import androidx.compose.ui.window.application
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
-import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.workbenchUi.TreeItem
@@ -269,32 +268,46 @@ private const val XDG_OPEN: String = "xdg-open"
 
 /**
  * The context menu of the node [item] of the tree of the library of [state]: of an archetype or
- * a template (not a template overlay, which is in its template's file), Open in file system,
- * showing its source file (in the `adl2` directory of the library) in the file manager.
+ * a template (not a template overlay, which is in its template's file), those of these that it
+ * has: Open in file system (its folder in the shredded area, in the file manager), Open ADL2 file
+ * (its file in `adl2/`), and Open ADL1.4 (or OET, .t.json) file (the file in `adl14/` it was
+ * converted from, in the last conversion of the repository); files in the editor of the platform.
  */
 private fun libraryTreeContextMenu(state: LibraryState, item: TreeItem): List<ContextMenuItem> {
     val archetype = item.payload as? ArchLibArchetype ?: return emptyList()
     if (archetype is ArchLibTemplateOverlay) return emptyList()
-    return listOf(ContextMenuItem("Open in file system") {
-        val file = state.libraryInterface?.legacySourceFile(File(archetype.sourcePath), archetype.id)
-        state.status = when (file) {
-            null -> "no source file of ${archetype.id.physicalId} in ${ArchetypeLibraryInterface.LEGACY_FILES_DIR}"
-            else -> showInFileManager(file)?.let { it -> "${file.parent} not opened: $it" } ?: "Opened ${file.parent}"
-        }
-    })
+    // its folder in the shredded area, its adl2/ file, and the file it was converted from (adl14/)
+    val shreddedDir = File(archetype.sourcePath).takeIf { it -> it.isDirectory }
+    val adl2File = state.libraryInterface?.legacySourceFile(File(archetype.sourcePath), archetype.id)?.takeIf { it -> it.isFile }
+    val originalFile = artefactConversion(archetype)?.source
+        ?.let { it -> File(File(archetype.library.libraryAccess.rootPath), it) }?.takeIf { it -> it.isFile }
+    return listOfNotNull(
+        shreddedDir?.let { dir ->
+            ContextMenuItem("Open in file system") {
+                state.status = openFolder(dir)?.let { it -> "${dir.path} not opened: $it" } ?: "Opened ${dir.path}"
+            }
+        },
+        adl2File?.let { file -> ContextMenuItem("Open ADL2 file") { state.status = openFile(file) } },
+        originalFile?.let { file -> ContextMenuItem("Open ${originalFileKind(file)} file") { state.status = openFile(file) } }
+    )
 }
 
-/**
- * Show [file] in the file manager of the platform: selected in its directory, if the platform
- * can; else its directory opened (or failing that, by `xdg-open`). Returns why it could not be;
- * null if it was.
- */
-private fun showInFileManager(file: File): String? {
+/** The kind of the original source [file] of an artefact, by its extension: ADL 1.4, OET, .t.json. */
+private fun originalFileKind(file: File): String =
+    when {
+        file.name.endsWith(".t.json") -> ".t.json"
+        file.extension == "oet" -> "OET"
+        else -> "ADL1.4"
+    }
+
+/** Open [file] in the editor of the platform; the status to show. */
+private fun openFile(file: File): String = openInEditor(file)?.let { it -> "${file.path} not opened: $it" } ?: "Opened ${file.path}"
+
+/** Open the folder [dir] in the file manager of the platform (or failing that, by `xdg-open`). Returns why it could not be; null if it was. */
+private fun openFolder(dir: File): String? {
     val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
-    val dir = file.absoluteFile.parentFile
     val attempts: List<() -> Unit> = listOfNotNull(
-        desktop?.takeIf { it -> it.isSupported(Desktop.Action.BROWSE_FILE_DIR) }?.let { it -> { it.browseFileDirectory(file.absoluteFile) } },
-        desktop?.takeIf { it -> it.isSupported(Desktop.Action.OPEN) }?.let { it -> { it.open(dir) } },
+        desktop?.takeIf { it -> it.isSupported(Desktop.Action.OPEN) }?.let { it -> { it.open(dir.absoluteFile) } },
         { ProcessBuilder(XDG_OPEN, dir.absolutePath).start().let { _ -> } }
     )
     var error: String? = null
@@ -308,6 +321,7 @@ private fun showInFileManager(file: File): String? {
     }
     return error
 }
+
 
 /** Directory chosen by the user in a dialog titled [title], starting in [startPath]; null if cancelled. */
 private fun chooseDirectory(startPath: String?, title: String): String? {

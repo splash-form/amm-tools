@@ -94,7 +94,8 @@ enum class DefinitionTab(val title: String) {
  * A node of the definition of an archetype: [constraint], with its specialisation [status]; for
  * an object, the [code] shown (its node id, if shown) and the [text] of its code (in the language
  * shown), if any; for an attribute, the [rmProperty] it constrains, if known. [isDefault] if it
- * is a node of a default value (under a [DefaultObjectNode]), not a constraint.
+ * is a node of a default value (under a [DefaultObjectNode]), not a constraint. In an operational
+ * template, the root of an included archetype has its id ([includedArchetype]), shown in its label.
  */
 data class ConstraintNode(
     val constraint: ArchetypeConstraint,
@@ -102,7 +103,8 @@ data class ConstraintNode(
     val code: String? = null,
     val text: String? = null,
     val rmProperty: BmmProperty? = null,
-    val isDefault: Boolean = false
+    val isDefault: Boolean = false,
+    val includedArchetype: String? = null
 )
 
 /** An assertion of a slot (an include if [isInclude], else an exclude), with the [status] of the slot. */
@@ -133,7 +135,7 @@ fun DefinitionView(state: LibraryState, archetype: ArchLibArchetype, view: Defin
         else -> {
             // the texts of the codes inherited are in the terminology of the flat archetype only
             val texts = (if (archetype.isValid) archetype.flatArchetype else null) ?: shown
-            DefinitionTree(state, shown, texts, runCatching { archetype.refModel }.getOrNull(), language, view)
+            DefinitionTree(state, archetype, shown, texts, runCatching { archetype.refModel }.getOrNull(), language, view)
         }
     }
 }
@@ -141,13 +143,16 @@ fun DefinitionView(state: LibraryState, archetype: ArchLibArchetype, view: Defin
 /**
  * The definition of [shown] (an archetype, in its differential or flat form, or an operational
  * template) as a tree-table, with the texts of the codes of [texts] in [language], on the RM
- * [refModel], as chosen in [view].
+ * [refModel], as chosen in [view]; its codes as shown in [state] (see [CodeDisplay]), looked up in
+ * [artefact], the artefact shown.
  */
 @Composable
-fun DefinitionTree(state: LibraryState, shown: Archetype, texts: Archetype, refModel: BmmModel?, language: String, view: DefinitionViewState) {
+fun DefinitionTree(state: LibraryState, artefact: ArchLibArchetype, shown: Archetype, texts: Archetype, refModel: BmmModel?, language: String,
+                   view: DefinitionViewState) {
     val colours = definitionColours()
     val options = DefinitionOptions(language, view.isNodeIds, view.isRmOverlay, view.isShowRemoved)
-    val source = remember(shown, options) { DefinitionTreeSource(shown, texts, refModel, options) }
+    val codeDisplay = state.codeDisplay
+    val source = remember(shown, options, codeDisplay) { DefinitionTreeSource(shown, texts, refModel, options, codeDisplay, artefact) }
     // the tree shown before for this archetype (with other options), whose nodes expanded are kept
     val previous = remember(shown) { mutableStateOf<TreeState?>(null) }
     val treeState = remember(source) {
@@ -238,9 +243,16 @@ data class DefinitionOptions(val language: String, val isNodeIds: Boolean, val i
  * operational template, the texts of the codes of the nodes of an included archetype are from
  * its terminology (see [OperationalTemplate.componentTerminologies]).
  */
-class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: BmmModel?, options: DefinitionOptions) : TreeSource {
+class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: BmmModel?, options: DefinitionOptions,
+                           codeDisplay: CodeDisplay? = null, artefact: ArchLibArchetype? = null) : TreeSource {
 
     val archetype: Archetype = archetype
+
+    /** How the codes are shown (see [showCode]); as they are if null. */
+    val codeDisplay: CodeDisplay? = codeDisplay
+
+    /** The artefact of [archetype] in the library, in which its codes are looked up. */
+    val artefact: ArchLibArchetype? = artefact
 
     val texts: Archetype = texts
 
@@ -291,14 +303,16 @@ class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: Bmm
             is ArchetypeSlot -> node.includes.isNotEmpty() || node.excludes.isNotEmpty()
             else -> false
         }
-        val code = node.nodeId.takeIf { it -> options.isNodeIds && it.isNotEmpty() && node !is CPrimitiveObject }
+        val code = node.nodeId.takeIf { it -> options.isNodeIds && it.isNotEmpty() && node !is CPrimitiveObject }?.let { it -> showCode(node, it) }
         val text = node.nodeId.takeIf { it -> node !is CPrimitiveObject && it.isNotEmpty() }
             ?.let { it -> textOfCode(node, it) }
-        return TreeItem("$parentId/[${node.nodeId}]#$index", node.rmTypeName, aomTypeName(node::class.simpleName ?: ""), hasChildren, ConstraintNode(node, status, code, text))
+        val included = (node as? CArchetypeRoot)?.takeIf { it -> texts is OperationalTemplate && !it.isRoot }?.archetypeRef
+        return TreeItem("$parentId/[${node.nodeId}]#$index", node.rmTypeName, aomTypeName(node::class.simpleName ?: ""), hasChildren,
+            ConstraintNode(node, status, code, text, includedArchetype = included))
     }
 
     private fun attributeItem(parentId: String, node: CAttribute, parentStatus: SpecialisationStatus, rmProperty: BmmProperty?): TreeItem {
-        val name = node.differentialPath ?: node.rmAttributeName
+        val name = node.differentialPath?.let { it -> showText(node, it) } ?: node.rmAttributeName
         val status = if (parentStatus == SpecialisationStatus.ADDED || !archetype.isDifferential) parentStatus else attributeStatus(node, parentStatus)
         return TreeItem("$parentId/@$name", name, "C_ATTRIBUTE", node.children.isNotEmpty(), ConstraintNode(node, status, rmProperty = rmProperty))
     }
@@ -323,6 +337,31 @@ class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: Bmm
         TreeItem("$parentId/#$index", node.rmTypeName, aomTypeName(node::class.simpleName ?: ""),
             node is CComplexObject && node.attributes.isNotEmpty(), ConstraintNode(node, status, isDefault = true))
 
+    // ---- Codes ----
+
+    /** [code], of [node], as shown ([codeDisplay]): in the coding chosen, looked up in the archetype [node] is in. */
+    fun showCode(node: ArchetypeConstraint, code: String): String {
+        val display = codeDisplay ?: return code
+        return includingArchetypeRef(node)?.let { it -> display.code(code, it) } ?: artefact?.let { it -> display.code(code, it) } ?: code
+    }
+
+    /** [text] (a path, a constraint), of [node], with its codes as shown (see [showCode]). */
+    fun showText(node: ArchetypeConstraint, text: String): String {
+        val display = codeDisplay ?: return text
+        return includingArchetypeRef(node)?.let { it -> display.text(text, it) } ?: artefact?.let { it -> display.text(text, it) } ?: text
+    }
+
+    /** In an operational template, the reference of the archetype included that [node] is in (the nearest archetype root above it); null if none. */
+    private fun includingArchetypeRef(node: ArchetypeConstraint): String? {
+        if (texts !is OperationalTemplate) return null
+        var csr: ArchetypeConstraint? = node.parent
+        while (csr != null) {
+            if (csr is CArchetypeRoot && !csr.isRoot) return csr.archetypeRef
+            csr = csr.parent
+        }
+        return null
+    }
+
     // ---- Texts ----
 
     /**
@@ -336,7 +375,8 @@ class DefinitionTreeSource(archetype: Archetype, texts: Archetype, refModel: Bmm
     /** The terminologies in which to find the codes of [node], first that of the archetype it is in. */
     private fun terminologiesOf(node: ArchetypeConstraint): List<ArchetypeTerminology> {
         val opt = texts as? OperationalTemplate ?: return listOf(texts.terminology)
-        var csr: ArchetypeConstraint? = node
+        // the code of the root of an included archetype is one of the archetype it is in
+        var csr: ArchetypeConstraint? = if (node is CArchetypeRoot) node.parent else node
         while (csr != null) {
             if (csr is CArchetypeRoot && !csr.isRoot && opt.hasComponentTerminology(csr.archetypeRef))
                 return listOf(opt.componentTerminology(csr.archetypeRef), opt.terminology)
@@ -458,7 +498,9 @@ private fun definitionLabel(item: TreeItem, isDomainView: Boolean, colours: Defi
                     // in domain terms, the RM type only of an object with neither a text nor a code shown
                     val rmType = TextPart(node.rmTypeName, color = colour).takeIf { _ -> !isDomainView || (payload.text == null && payload.code == null) }
                     val separator = TextPart(" ").takeIf { _ -> rmType != null && (payload.code != null || payload.text != null) }
-                    listOfNotNull(rmType, separator) + codedText(payload.code, payload.text, colour)
+                    // in an OPT, the root of an included archetype with the archetype's id
+                    listOfNotNull(rmType, separator) + codedText(payload.code, payload.text, colour) +
+                        listOfNotNull(payload.includedArchetype?.let { it -> TextPart(" $it", isSubdued = true) })
                 }
                 else -> listOf(TextPart(item.label, color = colour))
             }
@@ -595,9 +637,10 @@ class DefinitionColours(isDark: Boolean) {
     val redefined: Color = if (isDark) Color(0xFFF68728) else Color(0xFFE07B24)
 
     /** Inherited nodes: a light grey (dark theme), a mid grey (light). */
-    val inherited: Color = if (isDark) Color(0xFFD2D8E0) else Color(0xFF8C919B)
+    val inherited: Color = if (isDark) Color(0xFFB9BFCA) else Color(0xFF7A7F89)
 
-    val rmDefault: Color = if (isDark) Color(0xFFB9BFCA) else Color(0xFF7A7F89)
+    /** The RM: a light-mid blue, as bright as [inherited]. */
+    val rmDefault: Color = if (isDark) Color(0xFFA9C0E6) else Color(0xFF6382B5)
 
     /** Default values (`.default` blocks, and the defaults of primitive constraints): yellow (dark theme), a dark gold (light). */
     val defaultValue: Color = if (isDark) Color(0xFFF2D04B) else Color(0xFFA67C00)
@@ -667,16 +710,17 @@ private fun constraintText(item: TreeItem, source: DefinitionTreeSource): String
         is ConstraintNode -> when (val node = payload.constraint) {
             is CTerminologyCode -> {
                 val text = source.textOfCode(node, node.constraint)
-                node.asString() + (text?.let { it -> "  ($it)" } ?: "")
+                source.showText(node, node.asString()) + (text?.let { it -> "  ($it)" } ?: "")
             }
             is CPrimitiveObject -> node.asString()
-            is CArchetypeRoot -> node.archetypeRef
-            is CComplexObjectProxy -> "use_node ${node.targetPath}"
+            // in an OPT, an included archetype is no longer a constraint (its id is in the node's label)
+            is CArchetypeRoot -> if (payload.includedArchetype != null) "" else node.archetypeRef
+            is CComplexObjectProxy -> "use_node ${source.showText(node, node.targetPath)}"
             is ArchetypeSlot -> if (node.isClosed) "closed" else ""
             else -> ""
         }
         is SlotAssertionNode -> payload.assertion.sourceText
-        is DefaultObjectNode -> defaultObjectText(payload.defaultObject)
+        is DefaultObjectNode -> source.artefact?.let { it -> source.codeDisplay?.text(defaultObjectText(payload.defaultObject), it) } ?: defaultObjectText(payload.defaultObject)
         else -> ""
     }
 

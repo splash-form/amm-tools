@@ -82,8 +82,12 @@ fun DefinitionSourceView(state: LibraryState, archetype: ArchLibArchetype) {
     val goTo = state.definitionGoTo?.takeIf { it -> it.qualifiedName == archetype.qualifiedName }
     val modified = remember(goTo, state.compileRevision) { File(archetype.sourcePath, ArchetypeMaterializer.DEFINITION_FILE).lastModified() }
     // the text, with when its file was changed when read
-    val read by produceState<Pair<Long, String>?>(null, archetype, modified) {
-        value = modified to withContext(Dispatchers.IO) { definitionSourceText(archetype) }
+    // with its codes as shown (see CodeDisplay)
+    val codes = state.codeDisplay
+    val read by produceState<Pair<Long, String>?>(null, archetype, modified, codes) {
+        value = modified to withContext(Dispatchers.IO) {
+            definitionSourceText(archetype).let { it -> codes.freshRestorer()?.restoreCodes(it, archetype) ?: it }
+        }
     }
     when (val source = read) {
         null -> CentredText("")
@@ -162,10 +166,12 @@ fun FlatView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState) 
             !archetype.isValid -> CentredText(notValidText(archetype, "flat form"))
             else -> {
                 val language = shownLanguage(state, archetype)
-                GeneratedText(state, archetype, syntaxOf(format), "${ArchetypeTab.FLAT.name}/$format", format, language) {
+                // the codes as shown (see CodeDisplay)
+                val codes = state.codeDisplay
+                GeneratedText(state, archetype, syntaxOf(format), "${ArchetypeTab.FLAT.name}/$format", format, language, codes) {
                     when (format) {
-                        SerialisationFormat.JSON.name -> prettyJson(archetype.serialiseDto(AomForm.FLAT, AomFormat.JSON))
-                        else -> archetype.serialiseFlatAdl2(language)
+                        SerialisationFormat.JSON.name -> prettyJson(codes.json(archetype.serialiseDto(AomForm.FLAT, AomFormat.JSON), archetype))
+                        else -> codes.adl(archetype.serialiseFlatAdl2(language), archetype)
                     }
                 }
             }
@@ -193,15 +199,16 @@ fun OptView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState, v
                 GeneratedContent(generatedValue(state, archetype, OPT_TREE_TAB) { archetype.opt }) { opt ->
                     when (language) {
                         null -> CentredText("No language")
-                        else -> DefinitionTree(state, opt, opt, refModel, language, view)
+                        else -> DefinitionTree(state, archetype, opt, opt, refModel, language, view)
                     }
                 }
                 return@SubTabbedPane
             }
-            GeneratedText(state, archetype, syntaxOf(format), "${ArchetypeTab.OPT.name}/$format", format, language) {
+            val codes = state.codeDisplay
+            GeneratedText(state, archetype, syntaxOf(format), "${ArchetypeTab.OPT.name}/$format", format, language, codes) {
                 when (format) {
-                    SerialisationFormat.JSON.name -> prettyJson(archetype.serialiseDto(AomForm.OPT, AomFormat.JSON))
-                    else -> archetype.serialiseOptAdl2(language)
+                    SerialisationFormat.JSON.name -> prettyJson(codes.json(archetype.serialiseDto(AomForm.OPT, AomFormat.JSON), archetype))
+                    else -> codes.adl(archetype.serialiseOptAdl2(language), archetype)
                 }
             }
         }

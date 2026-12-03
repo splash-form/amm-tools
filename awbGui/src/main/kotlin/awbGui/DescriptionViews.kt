@@ -160,11 +160,20 @@ fun TerminologyView(state: LibraryState, archetype: ArchLibArchetype, tabs: Tabs
         else -> {
             val terminology = shown.terminology
             val language = shownLanguage(state, archetype)?.takeIf { it -> terminology.hasLanguage(it) } ?: terminology.originalLanguage
+            // the codes as shown (see CodeDisplay); the rows in the order of the ADL 2 codes
+            val codes = state.codeDisplay
             SubTabbedPane(tabs) { tab ->
                 when (tab) {
-                    TerminologyTab.VALUE_SETS.name -> ValueSetTable(valueSetRows(terminology, language))
-                    TerminologyTab.BINDINGS.name -> BindingTable(bindingRows(terminology))
-                    else -> TermTable(termRows(terminology, language))
+                    TerminologyTab.VALUE_SETS.name -> ValueSetTable(valueSetRows(terminology, language).map { it ->
+                        it.copy(id = codes.code(it.id, archetype), members = it.members.lines().joinToString("\n") { line ->
+                            val member = line.substringBefore("  ")
+                            codes.code(member, archetype) + line.substring(member.length)
+                        })
+                    })
+                    TerminologyTab.BINDINGS.name -> BindingTable(bindingRows(terminology).map { it ->
+                        it.copy(key = if (it.key.startsWith("/")) codes.text(it.key, archetype) else codes.code(it.key, archetype))
+                    })
+                    else -> TermTable(termRows(terminology, language).map { it -> it.copy(code = codes.code(it.code, archetype)) })
                 }
             }
         }
@@ -278,7 +287,8 @@ fun AnnotationsView(state: LibraryState, archetype: ArchLibArchetype) {
         shown == null -> CentredText(notParsedText(archetype))
         resource == null -> CentredText("A template overlay has no annotations of its own")
         else -> {
-            val rows = annotationRows(resource, shownLanguage(state, archetype) ?: resource.originalLanguage)
+            val codes = state.codeDisplay
+            val rows = annotationRows(resource, shownLanguage(state, archetype) ?: resource.originalLanguage).map { it -> it.copy(path = codes.text(it.path, archetype)) }
             when {
                 rows.isEmpty() -> CentredText("No annotations")
                 else -> TableView(

@@ -50,6 +50,18 @@ class AwbConfigTest {
     }
 
     @Test
+    fun theIdCodingShownIsSaved() {
+        val file = File(directory, "awb.cfg.json")
+        val config = AwbConfig(file)
+        // ADL 2 by default
+        assertTrue(!config.isAdl14IdCoding)
+        config.isAdl14IdCoding = true
+        assertNull(config.save())
+        assertTrue(AwbConfig(file).isAdl14IdCoding)
+        assertTrue("\"display_id_coding\": \"adl14\"" in file.readText(), file.readText())
+    }
+
+    @Test
     fun outputSettingsNotValidHaveTheirDefaults() {
         val file = File(directory, "awb.cfg.json")
         file.writeText("""{ "outputs": { "exports": ["json_flat", "gone"], "export_coding": "klingon", "kg_ikm": true } }""")

@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.splashform.adl2Shredder.ShreddedArchetypeWriter
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchetypeLibrary
@@ -51,9 +52,16 @@ import java.io.File
  * Without a [library] (e.g. in the ADL 1.4 converter, Task16), the code maps are given to
  * [restoreAdl] directly, and nothing is logged: the unrestored codes are only in [unrestoredCodes].
  */
-class Adl14CodeRestorer(library: ArchetypeLibrary?) {
+class Adl14CodeRestorer(library: ArchetypeLibrary?, computeUnrecorded: Boolean = false) {
 
     val library: ArchetypeLibrary? = library
+
+    /**
+     * True to give a code with no ADL 1.4 code recorded (e.g. of an ADL 2-coded archetype, or new)
+     * its computed ADL 1.4 form ([Adl2TermCodeTools.adl2CodeToAdl14Code], e.g. `at39`: `at0039`),
+     * rather than leave it as it is: for showing an artefact in ADL 1.4 coding.
+     */
+    val computeUnrecorded: Boolean = computeUnrecorded
 
     /** ADL 2 codes that couldn't be restored, keyed by the id of the archetype they were in. */
     val unrestoredCodes: Map<String, Set<String>>
@@ -86,7 +94,7 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
             !codeLookup(archetypeIdOf(obj)).isEmpty ||
                 (obj[COMPONENT_TERMINOLOGIES_KEY] as? JsonObject)?.keys?.any { id -> !codeLookup(id).isEmpty } == true
         }
-        return if (!isAdl14Coded) content
+        return if (!isAdl14Coded && !computeUnrecorded) content
         else {
             val restored = mapEntries(archive) { key, value ->
                 when (key) {
@@ -107,8 +115,29 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
     fun restorePath(path: String, ara: ArchLibArchetype): String {
         register(ara)
         val lookup = codeLookup(ara.id.physicalId)
-        return if (lookup.isEmpty) path else restoreText(path, lookup)
+        return if (lookup.isEmpty && !computeUnrecorded) path else restoreText(path, lookup)
     }
+
+    /** The ADL 1.4 code of the ADL 2 code [code] of the archetype [ara] (see [restoreCode]). */
+    fun adl14Code(code: String, ara: ArchLibArchetype): String {
+        register(ara)
+        return restoreCode(code, codeLookup(ara.id.physicalId))
+    }
+
+    /** The ADL 1.4 code of the ADL 2 code [code] of the archetype with id (or ref) [archetypeRef], found in the [library]. */
+    fun adl14Code(code: String, archetypeRef: String): String = restoreCode(code, codeLookup(archetypeRef))
+
+    /**
+     * [text] (e.g. cADL, a path, or a constraint such as `[ac9002]`), of the archetype [ara], with
+     * the codes in it, outside strings and comments, restored (see [restoreCode]).
+     */
+    fun restoreCodes(text: String, ara: ArchLibArchetype): String {
+        register(ara)
+        return restoreText(text, codeLookup(ara.id.physicalId))
+    }
+
+    /** As [restoreCodes], for the archetype with id (or ref) [archetypeRef], found in the [library]. */
+    fun restoreCodes(text: String, archetypeRef: String): String = restoreText(text, codeLookup(archetypeRef))
 
     /**
      * [text], the archetype with id [archetypeId] serialised by `ArchetypeAdl2Serialiser`, with the
@@ -180,11 +209,17 @@ class Adl14CodeRestorer(library: ArchetypeLibrary?) {
         fun find(code: String): String? = maps.firstNotNullOfOrNull { it -> it[code] }
     }
 
-    /** The ADL 1.4 code of [code], or [code] if there is none (recorded in [unrestored] if it is an ADL 2 code). */
+    /**
+     * The ADL 1.4 code of [code]; else its computed form, if [computeUnrecorded]; else [code]
+     * (recorded in [unrestored] if it is an ADL 2 code).
+     */
     private fun restoreCode(code: String, lookup: CodeLookup): String =
-        lookup.find(code) ?: code.also { it ->
-            if (isAdl2Code(it))
-                unrestored.getOrPut(lookup.archetypeId) { linkedSetOf() }.add(it)
+        lookup.find(code) ?: when {
+            computeUnrecorded && isAdl2Code(code) -> Adl2TermCodeTools.adl2CodeToAdl14Code(code)
+            else -> code.also { it ->
+                if (isAdl2Code(it))
+                    unrestored.getOrPut(lookup.archetypeId) { linkedSetOf() }.add(it)
+            }
         }
 
     /** [text] (cADL, or a path) with the codes in it, outside strings and comments, restored. */

@@ -325,6 +325,40 @@ object Adl2TermCodeTools {
         return leader + newTopLevel + code.substring(leader.length + topLevel.length)
     }
 
+    /**
+     * The ADL 1.4 form of the ADL 2 code [code], computed: the inverse of
+     * [adl14IdCodeToAdl2IdCode] and [adl14ValueCodeToAdl2ValueCode] (for a code with no ADL 1.4
+     * code recorded).
+     *   id5     -> at0004
+     *   id5.1   -> at0004.1
+     *   at39    -> at0039
+     *   ac5     -> ac0005
+     *   id0.36  -> at0.36
+     *   at9000  -> at9000
+     *   id1234  -> at1234
+     * Anything else is returned as it is.
+     */
+    fun adl2CodeToAdl14Code(code: String): String {
+        if (!isValidCode(code)) return code
+        val leader = code.substring(0, leaderLength(code))
+        val rest = code.substring(leader.length)
+        val topLevel = rest.substringBefore(SPECIALISATION_SEPARATOR)
+        val tail = rest.substring(topLevel.length)
+        val n = topLevel.toIntOrNull() ?: return code
+        return when {
+            // a code new at a specialisation level (at0.36), not padded; a bare at0 is at0000
+            n == 0 && tail.isNotEmpty() -> (if (leader == ID_CODE_LEADER) VALUE_CODE_LEADER else leader) + topLevel + tail
+            // zero-padded ADL 1.4 codes (at0000..at0999) were shifted by one as node ids, and unpadded
+            leader == ID_CODE_LEADER && n <= ADL14_PADDED_LIMIT + 1 -> VALUE_CODE_LEADER + "%04d".format(n - 1) + tail
+            leader == ID_CODE_LEADER -> VALUE_CODE_LEADER + topLevel + tail
+            n <= ADL14_PADDED_LIMIT -> leader + "%04d".format(n) + tail
+            else -> leader + topLevel + tail
+        }
+    }
+
+    /** The largest top-level number of a zero-padded ADL 1.4 code (`at0999`); `at1000` and above are not padded, so unchanged. */
+    private const val ADL14_PADDED_LIMIT = 999
+
     /** Number of digits of the zero-padded top-level part of an ADL 1.4 code, e.g. `at0004`. */
     private const val ADL14_PADDED_CODE_DIGITS = 4
 

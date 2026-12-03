@@ -352,6 +352,20 @@ class LibraryState(app: AwbApp) {
         return true
     }
 
+    private var codeDisplayCache: CodeDisplay? = null
+
+    /**
+     * How codes are shown in this window: in the coding chosen ([AwbConfig.isAdl14IdCoding], the
+     * same in all the windows), for the library shown.
+     */
+    val codeDisplay: CodeDisplay
+        get() {
+            val current = library
+            val isAdl14 = app.config.isAdl14IdCoding
+            codeDisplayCache?.takeIf { it -> it.library === current && it.isAdl14 == isAdl14 }?.let { it -> return it }
+            return CodeDisplay(current, isAdl14).also { it -> codeDisplayCache = it }
+        }
+
     /**
      * The find bars of the text tabs (Source, Flat, OPT...), by archetype and tab ([findHolder]),
      * kept while the tab is not shown, until the user closes them.

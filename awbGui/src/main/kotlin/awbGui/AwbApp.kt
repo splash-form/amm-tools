@@ -146,6 +146,13 @@ class AwbApp(config: AwbConfig, bmmConfigFile: File, scope: CoroutineScope, onEx
      * Keep [outputs] as the settings of the outputs of the tools in the [config], and save it,
      * after reading it again if changed by something else (keeping [outputs]).
      */
+    /** Show codes in ADL 1.4 coding if [isAdl14] (else ADL 2), in all the windows, saved in the config. */
+    fun setAdl14IdCoding(isAdl14: Boolean) {
+        reloadConfigIfChanged()
+        config.isAdl14IdCoding = isAdl14
+        saveConfig()
+    }
+
     fun saveOutputs(outputs: OutputSettings) {
         reloadConfigIfChanged()
         config.outputs = outputs

@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.splashform.archetypeLibrary.ArchLibArchetype
+import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
 import org.splashform.bmmModel.modelAccess.AmmProfile
 import org.splashform.workbenchUi.IconImage
@@ -144,7 +145,10 @@ class ArchetypeTabs(state: LibraryState) {
         fun page(tab: ArchetypeTab, content: @Composable () -> Unit): Tab = Tab(tab.name, tab.title, icon = icon(tab)) { content() }
         return TabsState().also { pages ->
             val isConverted = artefactConversion(archetype) != null
-            ArchetypeTab.entries.filter { it -> it != ArchetypeTab.CONVERSION || isConverted }.forEach { tab ->
+            // the Conversion tab only for an artefact converted; the OPT tab only for a template
+            ArchetypeTab.entries.filter { it ->
+                (it != ArchetypeTab.CONVERSION || isConverted) && (it != ArchetypeTab.OPT || archetype is ArchLibTemplate)
+            }.forEach { tab ->
                 pages.open(page(tab) {
                     when (tab) {
                         ArchetypeTab.DESCRIPTION -> DescriptionView(state, archetype)
@@ -167,7 +171,8 @@ class ArchetypeTabs(state: LibraryState) {
                     }
                 })
             }
-            pages.select(selected)
+            // the page selected before, if this artefact has it (e.g. not OPT, of a template, for an archetype)
+            pages.select(if (pages.tabs.any { it -> it.id == selected }) selected else pages.tabs.first().id)
         }
     }
 
@@ -293,6 +298,11 @@ fun ArchetypesToolBar(state: LibraryState, search: @Composable () -> Unit) {
         Spacer(Modifier.weight(1f))
         ToggleChip("Differential", !state.isFlatView) { state.isFlatView = false }
         ToggleChip("Flat", state.isFlatView) { state.isFlatView = true }
+        // the coding in which codes are shown, in all the windows (saved in the config)
+        val isAdl14 = state.app.config.isAdl14IdCoding
+        TextButton(onClick = { state.app.setAdl14IdCoding(!isAdl14) }) {
+            Text("Id-coding: ${if (isAdl14) "ADL1.4" else "ADL2"}", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+        }
         LanguageSelector(state, state.selected)
     }
 }

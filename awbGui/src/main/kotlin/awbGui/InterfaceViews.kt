@@ -124,7 +124,8 @@ private fun PathsView(state: LibraryState, archetype: ArchLibArchetype, form: In
                 else -> TableView(
                     it,
                     listOf(
-                        TableColumn("Path", 0.62f, monospace = true) { row -> row.shownPath },
+                        // with its codes as shown (see CodeDisplay)
+                        TableColumn("Path", 0.62f, monospace = true) { row -> state.codeDisplay.text(row.shownPath, archetype) },
                         TableColumn("RM type", 0.2f, monospace = true) { row -> row.rmType },
                         TableColumn("AOM type", 0.18f, monospace = true) { row -> row.aomType }
                     ),
@@ -210,7 +211,7 @@ private fun TagsView(state: LibraryState, archetype: ArchLibArchetype, form: Int
                         else -> TableView(
                             it,
                             listOf(
-                                TableColumn("Path", 0.55f, monospace = true) { row -> row.path },
+                                TableColumn("Path", 0.55f, monospace = true) { row -> state.codeDisplay.text(row.path, archetype) },
                                 TableColumn("Interface tag", 0.45f, monospace = true) { row -> row.tag }
                             ),
                             Modifier.fillMaxSize()

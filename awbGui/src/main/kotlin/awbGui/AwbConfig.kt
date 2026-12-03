@@ -60,6 +60,12 @@ class AwbConfig(file: File) {
     /** The settings of the outputs of the tools (exports, reports, knowledge graph), the same for all libraries. */
     var outputs: OutputSettings by mutableStateOf(OutputSettings())
 
+    /**
+     * True to show the codes of artefacts in ADL 1.4 coding (`at0004`, `at0039`), else in their ADL 2
+     * coding (`id5`, `at39`), in all the windows (see [CodeDisplay]).
+     */
+    var isAdl14IdCoding: Boolean by mutableStateOf(false)
+
     /** The modification time of the file when last read or saved; 0 if there was none. */
     private var fileTime: Long = 0
 
@@ -150,6 +156,7 @@ class AwbConfig(file: File) {
         currentLibrary = (repository[CURRENT_LIBRARY_NAME] as? JsonPrimitive)?.content?.takeIf { it -> it in libraries }
         windows = (root[WINDOWS] as? JsonArray)?.mapNotNull { it -> (it as? JsonObject)?.let { window -> windowConfig(window) } } ?: emptyList()
         outputs = (root[OUTPUTS] as? JsonObject)?.let { it -> OutputSettings.fromJson(it) } ?: OutputSettings()
+        isAdl14IdCoding = (root[ID_CODING] as? JsonPrimitive)?.content == ID_CODING_ADL14
         otherRepositoryMembers = repository.filterKeys { it -> it !in KNOWN_REPOSITORY_MEMBERS }
         otherMembers = root.filterKeys { it -> it !in KNOWN_MEMBERS }
     }
@@ -181,6 +188,7 @@ class AwbConfig(file: File) {
         if (windows.isNotEmpty())
             members[WINDOWS] = JsonArray(windows.map { it -> toJson(it) })
         members[OUTPUTS] = outputs.toJson()
+        members[ID_CODING] = JsonPrimitive(if (isAdl14IdCoding) ID_CODING_ADL14 else ID_CODING_ADL2)
         members.putAll(otherMembers)
         return JsonObject(members)
     }
@@ -199,13 +207,18 @@ class AwbConfig(file: File) {
         const val WINDOWS: String = "windows"
         const val OUTPUTS: String = "outputs"
 
+        /** The coding in which codes are shown: [ID_CODING_ADL14] or [ID_CODING_ADL2]. */
+        const val ID_CODING: String = "display_id_coding"
+        const val ID_CODING_ADL14: String = "adl14"
+        const val ID_CODING_ADL2: String = "adl2"
+
         private const val LIBRARY: String = "library"
         private const val X: String = "x"
         private const val Y: String = "y"
         private const val WIDTH: String = "width"
         private const val HEIGHT: String = "height"
 
-        private val KNOWN_MEMBERS: Set<String> = setOf(LOGGING_LEVEL, REPOSITORY, WINDOWS, OUTPUTS)
+        private val KNOWN_MEMBERS: Set<String> = setOf(LOGGING_LEVEL, REPOSITORY, WINDOWS, OUTPUTS, ID_CODING)
 
         private val KNOWN_REPOSITORY_MEMBERS: Set<String> = setOf(LOCATIONS, CURRENT_LIBRARY_NAME)
 

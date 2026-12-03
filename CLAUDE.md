@@ -89,6 +89,10 @@ models, used by `ammParser` for those of archetype libraries.)
   the texts of the codes of included archetypes from their component terminologies.
   A `use_archetype` node of the definition tree has a context menu item Show in library tree,
   selecting the archetype, template or overlay it refers to in the library tree.
+  The Id-coding button (top right, by Language) shows all codes (definition tree, terminology,
+  paths, flat/OPT/definition source texts) in ADL 2 coding or ADL 1.4 coding (`CodeDisplay`: the
+  ADL 1.4 codes recorded by the shredder, else `Adl2TermCodeTools.adl2CodeToAdl14Code`), in all
+  windows, kept in `awb.cfg.json` (`display_id_coding`).
   File > Config... opens `awb.cfg.json` in the editor of the platform (as the BMM workbench's
   File > Config...), read again when a window is next focused.
   Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.

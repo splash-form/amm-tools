@@ -49,7 +49,12 @@ fun SlotsView(state: LibraryState, archetype: ArchLibArchetype, revision: Int) {
         )
         else -> {
             val isFlat = state.isFlatView && archetype.isValid
-            GeneratedContent(generatedValue(state, archetype, isFlat, revision) { slotTrees(library, archetype, isFlat) }) { it ->
+            // the paths with their codes as shown (see CodeDisplay)
+            val codes = state.codeDisplay
+            GeneratedContent(generatedValue(state, archetype, isFlat, revision, codes) {
+                val restorer = codes.freshRestorer()
+                slotTrees(library, archetype, isFlat) { artefact, path -> restorer?.restoreCodes(path, artefact) ?: path }
+            }) { it ->
                 Row(Modifier.fillMaxSize()) {
                     SlotTree(state, "Slots, and the archetypes that can fill them", it.fillers, "No slots", Modifier.weight(1f))
                     VerticalDivider()
@@ -95,9 +100,11 @@ private fun slotTreeIcon(item: TreeItem): Painter? =
 /**
  * The [SlotTrees] of [archetype] of [library]: the slots of its flat form if [isFlat], else of
  * its differential form. The archetypes whose slots it can fill are known once the slot fillers
- * of all of them are (see [indexSlotOwners]).
+ * of all of them are (see [indexSlotOwners]). The paths of the slots are shown by [showPath] (of
+ * the artefact they are in), e.g. with their codes in another coding.
  */
-fun slotTrees(library: ArchetypeLibrary, archetype: ArchLibArchetype, isFlat: Boolean): SlotTrees {
+fun slotTrees(library: ArchetypeLibrary, archetype: ArchLibArchetype, isFlat: Boolean,
+              showPath: (ArchLibArchetype, String) -> String = { _, path -> path }): SlotTrees {
     val shown = if (isFlat) archetype.flatArchetype else archetype.differentialArchetype
     val slotTypes = shown?.slotIndex?.associate { it -> it.path to it.rmTypeName } ?: emptyMap()
     val fillersIndex = if (isFlat) archetype.flatSlotFillersIndex else archetype.slotFillersIndex
@@ -108,7 +115,8 @@ fun slotTrees(library: ArchetypeLibrary, archetype: ArchLibArchetype, isFlat: Bo
         val fillerItems = ids.sorted().filter { it -> library.hasArchetypeWithId(it) }.map { it ->
             archetypeItem("$slotId/$it", library.archetypeWithId(it))
         }
-        fillers.add(TreeItem(slotId, "$path (${fillerItems.size})", slotTypes[path] ?: "", fillerItems.isNotEmpty(), SlotNode(path, slotTypes[path] ?: "")), fillerItems)
+        fillers.add(TreeItem(slotId, "${showPath(archetype, path)} (${fillerItems.size})", slotTypes[path] ?: "", fillerItems.isNotEmpty(),
+            SlotNode(path, slotTypes[path] ?: "")), fillerItems)
     }
 
     val owners = StaticTreeSource()
@@ -118,7 +126,7 @@ fun slotTrees(library: ArchetypeLibrary, archetype: ArchLibArchetype, isFlat: Bo
         val ownerSlots = runCatching { owner.slotFillersIndex }.getOrDefault(emptyMap())
             .filterValues { it -> id in it }.keys.sorted()
         val ownerItemId = "owner:$ownerId"
-        val slotItems = ownerSlots.map { it -> TreeItem("$ownerItemId/$it", it, "slot", false, SlotNode(it, "")) }
+        val slotItems = ownerSlots.map { it -> TreeItem("$ownerItemId/$it", showPath(owner, it), "slot", false, SlotNode(it, "")) }
         owners.add(archetypeItem(ownerItemId, owner, slotItems.isNotEmpty()), slotItems)
     }
     return SlotTrees(fillers, owners)
