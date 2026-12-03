@@ -171,17 +171,31 @@ fun FlatView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState) 
     }
 }
 
+/** The id of the sub-tab of the OPT showing it as a tree (see [OptView]). */
+const val OPT_TREE_TAB: String = "TREE"
+
 /**
- * The operational template of [archetype], if a template, in the format of the sub-tab selected
- * of [tabs], in the language of [state].
+ * The operational template of [archetype], if a template, as in the sub-tab selected of [tabs]:
+ * as a tree (as the definition, with the choices of [view]), or in a format, in the language of
+ * [state].
  */
 @Composable
-fun OptView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState) {
+fun OptView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState, view: DefinitionViewState) {
     when {
         archetype !is ArchLibTemplate -> CentredText("Only templates have an operational template")
         archetype.compilationState != CompilationState.VALIDATED -> CentredText(notValidText(archetype, "operational template"))
         else -> SubTabbedPane(tabs) { format ->
             val language = shownLanguage(state, archetype)
+            if (format == OPT_TREE_TAB) {
+                val refModel = runCatching { archetype.refModel }.getOrNull()
+                GeneratedContent(generatedValue(state, archetype, OPT_TREE_TAB) { archetype.opt }) { opt ->
+                    when (language) {
+                        null -> CentredText("No language")
+                        else -> DefinitionTree(state, opt, opt, refModel, language, view)
+                    }
+                }
+                return@SubTabbedPane
+            }
             GeneratedText(state, archetype, syntaxOf(format), format, language) {
                 when (format) {
                     SerialisationFormat.JSON.name -> prettyJson(archetype.serialiseDto(AomForm.OPT, AomFormat.JSON))

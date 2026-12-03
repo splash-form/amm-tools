@@ -4,7 +4,10 @@ Generates the SVG icons of archetypes and of the nodes of the trees of archetype
 (awbGui resources icons/archetype), redrawn after the PNGs of the ADL Workbench:
 - archetypes, templates and template overlays (a disc with A, T or OV), in each compile state: not
   compiled (grey), parsed (orange badge), failed (red badge), valid (green badge with a tick),
-  valid with warnings (yellow badge with a tick);
+  valid with warnings (yellow badge with a tick), valid with errors (of its conversion from an
+  original source: red badge with a tick);
+- the markers of the tabs of the errors and warnings of an archetype (its validity, its
+  conversion): a red or yellow disc with "!";
 - the archetype categories (artefact types) of the tree, and the catalogue of archetypes (the tree
   by RM class);
 - file system folders, and the file system (the tree by file);
@@ -35,6 +38,13 @@ STATES = {
     "_parse_failed": ("#E53935", None),
     "_valid": ("#5CC04A", "#FFFFFF"),
     "_warning": ("#F4C20D", "#5A4A00"),
+    "_error": ("#E53935", "#FFFFFF"),
+}
+
+# the markers of the tabs with errors or warnings: (disc colour, "!" colour)
+MARKERS = {
+    "status_error": ("#E53935", "#FFFFFF"),
+    "status_warning": ("#F4C20D", "#5A4A00"),
 }
 
 FOLDER = "M1.5 4 Q1.5 3 2.5 3 H6 L7.5 4.5 H13.5 Q14.5 4.5 14.5 5.5 V12.5 Q14.5 13.5 13.5 13.5 H2.5 Q1.5 13.5 1.5 12.5 Z"
@@ -113,6 +123,12 @@ def slot_fillers(t):
             f'<circle cx="8" cy="11.6" r="0.9" fill="{c}"/>')
 
 
+def marker(name, t):
+    colour, mark = MARKERS[name]
+    return (f'<circle cx="8" cy="8" r="6" fill="{colour}" stroke="{t["ring"]}" stroke-width="1"/>'
+            f'<path d="M8 4.6 V8.8" stroke="{mark}" stroke-width="1.8"/><circle cx="8" cy="11.2" r="1" fill="{mark}"/>')
+
+
 def icons(t):
     result = {}
     for kind in ["archetype", "template", "template_overlay"]:
@@ -127,6 +143,8 @@ def icons(t):
         "model_group": model_group(t),
         "slot_fillers": slot_fillers(t),
     })
+    for name in MARKERS:
+        result[name] = marker(name, t)
     return result
 
 

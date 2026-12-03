@@ -130,16 +130,25 @@ class Adl14ToolState(state: LibraryState) {
         }
     }
 
-    /** The lines of the result of a conversion ([summary]): its statistics, the sources not converted, and where the log is. */
-    private fun resultLines(summary: Adl14RepositoryConversionSummary, converter: Adl14RepositoryConverter): List<String> =
-        listOf("${summary.statistics}, to ${Adl14RepositoryConverter.TARGET_DIR}/") +
+    /**
+     * The lines of the result of a conversion ([summary]): its statistics, the sources not
+     * converted, those converted with errors (each with its errors), and where the log is.
+     */
+    private fun resultLines(summary: Adl14RepositoryConversionSummary, converter: Adl14RepositoryConverter): List<String> {
+        val withErrors = summary.withErrors
+        return listOf("${summary.statistics}, to ${Adl14RepositoryConverter.TARGET_DIR}/") +
             summary.failures.keys.take(MAX_FAILURES_SHOWN).map { it -> "    not converted: $it" } +
+            listOfNotNull("    ... and ${summary.failures.size - MAX_FAILURES_SHOWN} more".takeIf { _ -> summary.failures.size > MAX_FAILURES_SHOWN }) +
+            withErrors.entries.take(MAX_FAILURES_SHOWN).flatMap { (file, errors) ->
+                listOf("    converted with errors: $file") + errors.map { it -> "        ${it.text}" }
+            } +
             listOfNotNull(
-                "    ... and ${summary.failures.size - MAX_FAILURES_SHOWN} more".takeIf { _ -> summary.failures.size > MAX_FAILURES_SHOWN },
-                "${summary.warnings.size} sources converted with warnings".takeIf { _ -> summary.warnings.isNotEmpty() },
+                "    ... and ${withErrors.size - MAX_FAILURES_SHOWN} more converted with errors".takeIf { _ -> withErrors.size > MAX_FAILURES_SHOWN },
+                "${summary.warnings.size - withErrors.size} sources converted with warnings only".takeIf { _ -> summary.warnings.size > withErrors.size },
                 "The results are appended to the log ${File(converter.repoDir, Adl14RepositoryConverter.LOG_FILE).path}",
                 "The library is opened again, and compiled".takeIf { _ -> isReopening }
             )
+    }
 
     private companion object {
         const val MAX_FAILURES_SHOWN: Int = 20

@@ -8,9 +8,12 @@ import org.splashform.aom2.model.archetype.MultiplicityInterval
 import org.splashform.aom2.model.constraint.CAttribute
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.SpecialisationStatus
+import org.splashform.aom2.model.primitive.CString
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.aom2.model.terminology.ArchetypeTerm
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.awbGui.ConstraintNode
+import org.splashform.awbGui.DefaultObjectNode
 import org.splashform.awbGui.DefinitionOptions
 import org.splashform.awbGui.DefinitionTreeSource
 import org.splashform.awbGui.expandStructure
@@ -54,6 +57,31 @@ class DefinitionTreeTest {
         assertTrue(!event.hasChildren)
         assertEquals("C_ATTRIBUTE", data.kind)
         assertEquals("C_COMPLEX_OBJECT", history.kind)
+    }
+
+    @Test
+    fun aDefaultValueIsATreeUnderItsObject() {
+        val archetype = archetype()
+        val history = archetype.definition.attributes.single().children.single() as CComplexObject
+        history.defaultObject = CComplexObject("HISTORY", Adl2TermCodeTools.PRIMITIVE_NODE_ID).also { it ->
+            it.putAttribute(CAttribute.makeSingle("summary").also { summary ->
+                summary.putChild(CComplexObject("ITEM_TREE", Adl2TermCodeTools.PRIMITIVE_NODE_ID).also { tree ->
+                    tree.putAttribute(CAttribute.makeSingle("archetype_node_id").also { attr -> attr.putChild(CString().also { s -> s.addString("x") }) })
+                })
+            })
+        }
+        val source = DefinitionTreeSource(archetype, archetype, null, DefinitionOptions("en", true, false))
+        val historyItem = source.child(source.child(source.roots().single(), "data"), "HISTORY")
+        // after the attributes
+        val default = source.children(historyItem).last()
+        assertEquals(".default", default.label)
+        assertTrue(default.payload is DefaultObjectNode && default.hasChildren)
+        val summary = source.child(default, "summary")
+        val tree = source.child(summary, "ITEM_TREE")
+        val value = source.child(source.child(tree, "archetype_node_id"), "String")
+        listOf(summary, tree, value).forEach { it -> assertTrue((it.payload as ConstraintNode).isDefault, it.label) }
+        // the constraints of the definition are not defaults
+        assertTrue(!(historyItem.payload as ConstraintNode).isDefault)
     }
 
     @Test

@@ -80,6 +80,13 @@ models, used by `ammParser` for those of archetype libraries.)
   marks a node prohibited by its own id rather than deleting it, and keeps the objects of a
   prohibited attribute); OPTs have none (`OperationalTemplateBuilder` removes them, and the
   attributes left with no objects).
+  The default value of an object (`.default matches {...}`) is a `.default` node after its
+  attributes, expanding to its attributes and values, with icons of their own (`icons/am`:
+  `default_block-*`, `c_attribute-default`, `c_complex_object-default-*`,
+  `c_primitive_object-default-*`: hollow, with `=`), its labels and values in yellow; primitive
+  defaults (`; = value`) show, in yellow, in the
+  constraint column. The OPT tab's first sub-tab, Tree, shows the OPT as the definition tree, with
+  the texts of the codes of included archetypes from their component terminologies.
   A `use_archetype` node of the definition tree has a context menu item Show in library tree,
   selecting the archetype, template or overlay it refers to in the library tree.
   File > Config... opens `awb.cfg.json` in the editor of the platform (as the BMM workbench's
@@ -132,13 +139,29 @@ is made by the comparator in ADL 1.4 mode, and given the parent's languages it l
 `*text (en)`). `Adl14RepositoryConverter` converts a whole repository: `adl14/**/*.adl` to
 `adl2/**/<id>.adls` (replacing the `.adls` files there), `_repo.json` given `"id_coding":
 "adl14"`, and an entry (the time, e.g. `2026-04-01T13:20:01`, and the statistics, then the
-messages) appended to the log `logs/adl14_conversion.txt`; awb runs it with `--convert-adl14`.
+sources not converted, those converted with errors, and the warnings) appended to the log
+`logs/adl14_conversion.txt`; awb runs it with `--convert-adl14`. An included archetype not found
+in any version is left out of its template with an error, so the template is converted with
+errors (counted in the statistics, listed in the log and the AWB's conversion window). Each
+conversion also replaces `logs/adl14_conversion_messages.json` (`Adl14ConversionMessageFile`): for
+each artefact converted (an archetype; a template, with its overlays), its source file and its
+messages, each tagged with the artefact it is about; awbGui shows them in a Conversion tab
+(`ConversionView`), only for artefacts converted from an original source. The Validity and
+Conversion tabs are marked red (errors) or yellow (warnings only) (`Severity`); the icon of an
+artefact everywhere (`AwbIcons.archetypeIconName`) takes the more severe of the two: a valid
+artefact with conversion errors has a red badge with a tick (`*_error`). The library tree's context
+menu of an archetype or template (not an overlay) has Open in file system (its `adl2` source file).
 It also converts the repository's `.oet` templates (Task17): `OetReader` reads them,
 `OetTemplateConverter` makes the template and an overlay per constrained inclusion, by applying
 the rules (occurrences, renames and clones as specialised codes, inclusions as `use_archetype`
 nodes, `hide_on_form` as `rm_overlay` visibility) and `OetConstraints` (texts, coded terms,
 exclusions, types, quantities, counts, durations, events, names) to a copy of the saved form of
-each archetype one level deeper, then differentiating it with the comparator; an archetype
+each archetype one level deeper, then differentiating it with the comparator (the new codes of
+the template and its overlays from one counter, `Adl14CodeCounter`, so that no two are the same
+in the OPT; an overlay named after its template and the archetype it specialises, each cut to
+10..20 characters at a separator (`OetTemplateConverter.shortened`),
+`t_heart_failure_clinic-reason_for_encounter`, then `_2`, `_3`, ... for the next overlays with
+that name in the repository, and never the id of a template or archetype); an archetype
 referenced in a version not there is taken in its newest major version.
 
 AOM 2 here also has constraint strengths (`CAttribute.constraintStatus`, cADL

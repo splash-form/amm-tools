@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +49,10 @@ enum class ArchetypeTab(val title: String) {
     OPT("OPT"),
     ADL14_CODES("Adl14 codes"),
     ANNOTATIONS("Annotations"),
-    VALIDITY("Validity")
+    VALIDITY("Validity"),
+
+    /** Only for an artefact converted from an original source (see [artefactConversion]). */
+    CONVERSION("Conversion")
 }
 
 /** An archetype open in a tab of a window: [archetype], and the state of its [pages] (its [ArchetypeTab]s). */
@@ -70,7 +74,8 @@ class ArchetypeTabs(state: LibraryState) {
 
     private val flatTabs: TabsState = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
 
-    private val optTabs: TabsState = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
+    /** The sub-tabs of the OPT: its tree first, then its serialisations. */
+    private val optTabs: TabsState = subTabs(listOf(OPT_TREE_TAB to DefinitionTab.TREE.title) + SerialisationFormat.entries.map { it -> it.name to it.title })
 
     private val interfaceView: InterfaceViewState = InterfaceViewState()
 
@@ -125,9 +130,17 @@ class ArchetypeTabs(state: LibraryState) {
 
     /** The pages of [archetype], with [selected] (the id of an [ArchetypeTab]) selected. */
     private fun pages(archetype: ArchLibArchetype, selected: String): TabsState {
-        fun page(tab: ArchetypeTab, content: @Composable () -> Unit): Tab = Tab(tab.name, tab.title) { content() }
+        // the Validity and Conversion tabs marked if their messages have errors (red) or warnings (yellow)
+        fun icon(tab: ArchetypeTab): (@Composable () -> Painter?)? =
+            when (tab) {
+                ArchetypeTab.VALIDITY -> { -> state.compileRevision.let { _ -> severityMarker(validitySeverity(archetype)) } }
+                ArchetypeTab.CONVERSION -> { -> severityMarker(conversionSeverity(archetype)) }
+                else -> null
+            }
+        fun page(tab: ArchetypeTab, content: @Composable () -> Unit): Tab = Tab(tab.name, tab.title, icon = icon(tab)) { content() }
         return TabsState().also { pages ->
-            ArchetypeTab.entries.forEach { tab ->
+            val isConverted = artefactConversion(archetype) != null
+            ArchetypeTab.entries.filter { it -> it != ArchetypeTab.CONVERSION || isConverted }.forEach { tab ->
                 pages.open(page(tab) {
                     when (tab) {
                         ArchetypeTab.DESCRIPTION -> DescriptionView(state, archetype)
@@ -142,10 +155,11 @@ class ArchetypeTabs(state: LibraryState) {
                         ArchetypeTab.SLOTS -> SlotsView(state, archetype, state.slotRevision)
                         ArchetypeTab.SOURCE -> SourceView(state, archetype)
                         ArchetypeTab.FLAT -> FlatView(state, archetype, flatTabs)
-                        ArchetypeTab.OPT -> OptView(state, archetype, optTabs)
+                        ArchetypeTab.OPT -> OptView(state, archetype, optTabs, definitionView)
                         ArchetypeTab.ADL14_CODES -> Adl14CodesView(archetype)
                         ArchetypeTab.ANNOTATIONS -> AnnotationsView(state, archetype)
                         ArchetypeTab.VALIDITY -> ValidityView(archetype, state.compileRevision)
+                        ArchetypeTab.CONVERSION -> ConversionView(archetype)
                     }
                 })
             }

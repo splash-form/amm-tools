@@ -164,7 +164,9 @@ object AwbIcons {
 
     /**
      * The name of the icon of [archetype]: by kind (archetype, template, template overlay) and
-     * compile state (not compiled, under way, failed, valid with warnings, valid).
+     * compile state (not compiled, under way, failed, valid with warnings, valid); a valid one by
+     * the most severe of the messages of its compilation and its conversion from an original
+     * source (see [artefactSeverity]): with errors (of its conversion), with warnings, or none.
      */
     fun archetypeIconName(archetype: ArchLibArchetype): String {
         val kind = when (archetype) {
@@ -173,8 +175,10 @@ object AwbIcons {
             else -> "archetype"
         }
         val state = archetype.compilationState
+        val severity = if (state == CompilationState.VALIDATED) artefactSeverity(archetype) else Severity.NONE
         val suffix = when {
-            state == CompilationState.VALIDATED && archetype.errors.warningCount > 0 -> "_warning"
+            state == CompilationState.VALIDATED && severity == Severity.ERROR -> "_error"
+            state == CompilationState.VALIDATED && severity == Severity.WARNING -> "_warning"
             state == CompilationState.VALIDATED -> "_valid"
             state.code < 0 -> "_parse_failed"
             state == CompilationState.UNREAD -> ""

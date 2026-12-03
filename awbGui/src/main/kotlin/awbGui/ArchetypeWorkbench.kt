@@ -57,6 +57,11 @@ import androidx.compose.ui.window.application
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
+import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
+import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
+import org.splashform.archetypeLibrary.ArchLibArchetype
+import org.splashform.workbenchUi.TreeItem
+import androidx.compose.foundation.ContextMenuItem
 import javax.swing.JFileChooser
 import kotlinx.coroutines.launch
 import org.splashform.bmmCompiler.BmmEnv
@@ -262,6 +267,48 @@ private fun openInEditor(file: File): String? {
 
 private const val XDG_OPEN: String = "xdg-open"
 
+/**
+ * The context menu of the node [item] of the tree of the library of [state]: of an archetype or
+ * a template (not a template overlay, which is in its template's file), Open in file system,
+ * showing its source file (in the `adl2` directory of the library) in the file manager.
+ */
+private fun libraryTreeContextMenu(state: LibraryState, item: TreeItem): List<ContextMenuItem> {
+    val archetype = item.payload as? ArchLibArchetype ?: return emptyList()
+    if (archetype is ArchLibTemplateOverlay) return emptyList()
+    return listOf(ContextMenuItem("Open in file system") {
+        val file = state.libraryInterface?.legacySourceFile(File(archetype.sourcePath), archetype.id)
+        state.status = when (file) {
+            null -> "no source file of ${archetype.id.physicalId} in ${ArchetypeLibraryInterface.LEGACY_FILES_DIR}"
+            else -> showInFileManager(file)?.let { it -> "${file.parent} not opened: $it" } ?: "Opened ${file.parent}"
+        }
+    })
+}
+
+/**
+ * Show [file] in the file manager of the platform: selected in its directory, if the platform
+ * can; else its directory opened (or failing that, by `xdg-open`). Returns why it could not be;
+ * null if it was.
+ */
+private fun showInFileManager(file: File): String? {
+    val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
+    val dir = file.absoluteFile.parentFile
+    val attempts: List<() -> Unit> = listOfNotNull(
+        desktop?.takeIf { it -> it.isSupported(Desktop.Action.BROWSE_FILE_DIR) }?.let { it -> { it.browseFileDirectory(file.absoluteFile) } },
+        desktop?.takeIf { it -> it.isSupported(Desktop.Action.OPEN) }?.let { it -> { it.open(dir) } },
+        { ProcessBuilder(XDG_OPEN, dir.absolutePath).start().let { _ -> } }
+    )
+    var error: String? = null
+    for (attempt in attempts) {
+        error = try {
+            attempt()
+            return null
+        } catch (e: Exception) {
+            e.message ?: e.toString()
+        }
+    }
+    return error
+}
+
 /** Directory chosen by the user in a dialog titled [title], starting in [startPath]; null if cancelled. */
 private fun chooseDirectory(startPath: String?, title: String): String? {
     val chooser = JFileChooser(startPath?.takeIf { it -> it.isNotBlank() }).apply {
@@ -354,6 +401,7 @@ private fun LibraryPanel(app: AwbApp, state: LibraryState) {
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     selectedId = state.selectedId,
                     onSelect = { it -> state.select(it) },
+                    contextMenu = { it -> libraryTreeContextMenu(state, it) },
                     icon = { it ->
                         // shown afresh as the library is compiled
                         state.compileRevision
