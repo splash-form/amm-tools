@@ -2,6 +2,7 @@ package org.splashform.adl14Converter
 
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.aom2.model.archetype.ArchetypeHrid
+import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.terminology.TerminologyAccess
 import java.io.File
 import java.time.LocalDateTime
@@ -166,6 +167,9 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
         /** The statistics of every conversion, one line each, appended. */
         const val HISTORY_FILE: String = "logs/conversion_history.txt"
 
+        /** An ADL 2 (or ADL 1.4) code in a message, not part of a longer word or id. */
+        private val MESSAGE_CODE_REGEX: Regex = Regex("""(?<![A-Za-z0-9_.-])(?:id|at|ac)[0-9]+(?:\.[0-9]+)*(?![A-Za-z0-9_-])""")
+
         /** The directory of the logs. */
         const val LOGS_DIR: String = "logs"
         const val SOURCE_EXTENSION: String = "adl"
@@ -237,8 +241,10 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
             val result = conversion(id, setOf(id)) ?: return@forEach
             val text = if (result.messages.hasErrors) null else result.legacyAdl2()
             val path = relativePath(file)
+            // the messages with the ADL 1.4 codes of their ADL 2 codes
+            val messages = withAdl14Codes(result.messages.messages, emptyMap(), result.lineageCodeMaps)
             if (text == null || result.messages.hasErrors) {
-                summary.archetypes.failures[path] = result.messages.messages.filter { it -> it.isError }
+                summary.archetypes.failures[path] = messages.filter { it -> it.isError }
                 return@forEach
             }
             val target = File(File(targetDir, file.parentFile.relativeTo(sourceDir).path), result.archetype!!.archetypeId.physicalId + "." + TARGET_EXTENSION)
@@ -246,10 +252,10 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
             target.writeText(text)
             summary.archetypes.converted++
             if (source.parentId != null) summary.archetypes.convertedSpecialised++
-            result.messages.messages.takeIf { it -> it.isNotEmpty() }?.let { it -> summary.archetypes.warnings[path] = it }
+            messages.takeIf { it -> it.isNotEmpty() }?.let { it -> summary.archetypes.warnings[path] = it }
             val archetypeId = result.archetype!!.archetypeId.physicalId
             summary.artefactConversions[archetypeId] = Adl14ArtefactConversion(repoPath(file), summary.timeText,
-                result.messages.messages.map { it -> Adl14ArtefactMessage(archetypeId, it.isError, it.text) })
+                messages.map { it -> Adl14ArtefactMessage(archetypeId, it.isError, it.text) })
         }
 
         // the templates, on the conversions of the archetypes
@@ -297,8 +303,10 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
         }
         val text = result.legacyAdl2()
         val template = result.template
+        // the messages with the ADL 1.4 codes of their ADL 2 codes, of the artefact each is about
+        val messages = withAdl14Codes(result.messages.messages, result.codeMaps, template?.let { it -> result.codeMaps[it.archetypeId.physicalId] } ?: emptyList())
         if (text == null || template == null) {
-            report.failures[path] = result.messages.messages.filter { it -> it.isError }
+            report.failures[path] = messages.filter { it -> it.isError }
             return
         }
         val id = template.archetypeId.physicalId
@@ -311,10 +319,30 @@ class Adl14RepositoryConverter(repoDir: File, terminologyAccess: TerminologyAcce
         target.parentFile.mkdirs()
         target.writeText(text)
         report.converted++
-        result.messages.messages.takeIf { it -> it.isNotEmpty() }?.let { it -> report.warnings[path] = it }
+        messages.takeIf { it -> it.isNotEmpty() }?.let { it -> report.warnings[path] = it }
         summary.artefactConversions[id] = Adl14ArtefactConversion(repoPath(file), summary.timeText,
-            artefactMessages(result.messages.messages, id, result.overlays.map { it -> it.archetypeId.physicalId }))
+            artefactMessages(messages, id, result.overlays.map { it -> it.archetypeId.physicalId }))
     }
+
+    /**
+     * [messages] with the ADL 2 codes in their texts given with their ADL 1.4 codes, e.g.
+     * `at0021.1 (id22.1)`: from the code maps (ADL 2 to ADL 1.4) of the artefact each is about, in
+     * [codeMaps] by the artefact id at its start (`<id>: ...`), else [defaultMaps]. An id code with
+     * no ADL 1.4 code recorded is given its computed one; an at- or ac-code with none is left as it
+     * is (it may be an ADL 1.4 code).
+     */
+    private fun withAdl14Codes(messages: List<Adl14ConversionMessage>, codeMaps: Map<String, List<Map<String, String>>>,
+                               defaultMaps: List<Map<String, String>>): List<Adl14ConversionMessage> =
+        messages.map { message ->
+            val maps = codeMaps[message.text.substringBefore(": ")] ?: defaultMaps
+            val text = MESSAGE_CODE_REGEX.replace(message.text) { match ->
+                val code = match.value
+                val legacy = maps.firstNotNullOfOrNull { it -> it[code] }
+                    ?: if (code.startsWith(Adl2TermCodeTools.ID_CODE_LEADER)) Adl2TermCodeTools.adl2CodeToAdl14Code(code) else null
+                if (legacy == null || legacy == code) code else "$legacy ($code)"
+            }
+            if (text == message.text) message else Adl14ConversionMessage(message.isError, text)
+        }
 
     /**
      * Write the logs of the conversions of [summary] (of the OET templates, if [convertTemplates];

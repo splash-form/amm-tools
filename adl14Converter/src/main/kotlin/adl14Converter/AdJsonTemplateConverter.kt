@@ -305,6 +305,9 @@ class AdJsonTemplateConverter(context: TemplateConversionContext) {
             private val parentNodeIds: Map<String, String> = reverseCodes { it -> it.startsWith(Adl2TermCodeTools.ID_CODE_LEADER) }
             private val parentValueCodes: Map<String, String> = reverseCodes { it -> !it.startsWith(Adl2TermCodeTools.ID_CODE_LEADER) }
 
+            /** The texts of the use_archetype nodes, by node id: of what each includes (see [termOf]). */
+            private val rootTexts: MutableMap<String, Pair<String, String>> = mutableMapOf()
+
             /** The new codes made here, with their terms (text, description). */
             private val newTerms: MutableMap<String, Pair<String, String>> = linkedMapOf()
 
@@ -506,14 +509,21 @@ class AdJsonTemplateConverter(context: TemplateConversionContext) {
                     "templateId" -> {
                         val id = templateIds[ref] ?: templateIds[ref.replace(Regex("""\.v[0-9]+$"""), "")]
                             ?: return null.also { _ -> error("template '$ref' included at $rmType[$nodeId] not found; left out") }
+                        rootTexts[nodeId] = Pair(ref, ref)
                         CArchetypeRoot(rmType, nodeId, id)
                     }
                     else -> {
                         val sub = template.overlays[ref] ?: return null.also { _ -> error("overlay $ref included at $rmType[$nodeId] not in the template; left out") }
                         val subConversion = context.resolve(sub.parentArchetypeId, messages)?.takeIf { it -> it.archetype != null }
                             ?: return null.also { _ -> error("archetype ${sub.parentArchetypeId} of the overlay $ref (at $rmType[$nodeId]) not found in any version; left out") }
-                        val overlayId = overlayId(subConversion.archetype!!.archetypeId)
+                        val included = subConversion.archetype!!
+                        val overlayId = overlayId(included.archetypeId)
                         overlayRoots.add(Pair(sub, Pair(subConversion, overlayId)))
+                        // the text of what it includes: the overlay's root term, else its archetype's
+                        val includedTerm = included.terminology.termDefinitions[language]?.get(included.terminology.conceptCode)
+                        val subRoot = sub.terms(language)["at0000" + ".1".repeat(included.specialisationDepth + 1)]?.takeIf { it -> it.first.isNotBlank() }
+                        rootTexts[nodeId] = subRoot?.let { it -> Pair(it.first, it.second.ifEmpty { it.first }) }
+                            ?: includedTerm?.let { it -> Pair(it.text, it.description) } ?: Pair(included.archetypeId.conceptId, included.archetypeId.conceptId)
                         CArchetypeRoot(rmType, nodeId, semanticId(overlayId))
                     }
                 }
@@ -863,7 +873,10 @@ class AdJsonTemplateConverter(context: TemplateConversionContext) {
                     it == org.splashform.aom2.model.constraint.SpecialisationStatus.ADDED || it == org.splashform.aom2.model.constraint.SpecialisationStatus.REDEFINED
                 }
 
-            /** The term of [code]: made here; AD's, in the language, else another; else its parent code's; else its object's type. */
+            /**
+             * The term of [code]: made here; AD's, in the language, else another; of a use_archetype
+             * node, the text of what it includes; else its parent code's; else the code.
+             */
             private fun termOf(code: String): ArchetypeTerm {
                 newTerms[code]?.let { (text, description) -> return ArchetypeTerm.makeAll(code, text, description) }
                 val legacy = codes.codeMap[code] ?: conversion.lineageCodeMaps.firstNotNullOfOrNull { it -> it[code] }
@@ -871,6 +884,8 @@ class AdJsonTemplateConverter(context: TemplateConversionContext) {
                     artefact.terms(language)[legacy]?.let { (text, description) -> return ArchetypeTerm.makeAll(code, text, description.ifEmpty { text }) }
                     otherLanguageTerm(legacy)?.let { (text, description) -> return ArchetypeTerm.makeAll(code, text, description.ifEmpty { text }) }
                 }
+                // a use_archetype node: the text of what it includes
+                rootTexts[code]?.let { (text, description) -> return ArchetypeTerm.makeAll(code, text, description) }
                 parentCodeOf(code)?.let { parentCode ->
                     parent.terminology.termDefinitions[language]?.get(parentCode)?.let { it -> return ArchetypeTerm.makeAll(code, it.text, it.description) }
                 }
