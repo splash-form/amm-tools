@@ -58,7 +58,8 @@ enum class LibraryArtefactKind(val title: String, val countedTypes: List<String>
  * [org.splashform.archetypeLibrary.ArchetypeLibrarySource.itemTree]). By RM class, each specialised
  * archetype, template or overlay is under the archetype (or template) it specialises, as in
  * [ArchetypeLibrary.semanticTree]: in the tree of the templates, those archetypes are shown too, those
- * with templates or overlays under them. Only the nodes with artefacts of [kind] under them are shown,
+ * with templates or overlays under them. By file, every artefact is in its folder, and a template's
+ * overlays are under it. Only the nodes with artefacts of [kind] under them are shown,
  * each RM class or package with the number of those. An artefact has the same id in all the trees, so that it
  * can be found again when switching between them.
  */
@@ -94,18 +95,42 @@ class LibraryTreeSource(library: ArchetypeLibrary, mode: LibraryTreeMode, kind: 
     /** The children of [parent] shown in this tree (see [LibraryTreeSource]). */
     private fun shownChildren(parent: ArchLibItem): List<ArchLibItem> =
         when {
+            // by file, a template's overlays are under it (they are in its file)
+            parent is ArchLibTemplate && !isSemantic -> parent.overlays.filter { it -> kind.includes(it) }
             // the specialisations of an artefact are under it in the tree by RM class only
             parent is ArchLibArchetype && !isSemantic -> emptyList()
             else -> parent.children.filter { it -> (it is ArchLibArchetype && kind.includes(it)) || hasShownArtefacts(it) }
         }
 
     /** True if [item] has artefacts shown in this tree under it. */
-    private fun hasShownArtefacts(item: ArchLibItem): Boolean = item.subtreeArtefactCount(kind.shownTypes) > 0
+    private fun hasShownArtefacts(item: ArchLibItem): Boolean = shownCount(item) > 0
+
+    /** The number of artefacts shown in this tree under [item] (by file: in its folders, see [folderCount]). */
+    private fun shownCount(item: ArchLibItem): Int = if (isSemantic) item.subtreeArtefactCount(kind.shownTypes) else folderCount(item)
+
+    /** The folder counts (see [folderCount]), by folder. */
+    private val folderCounts: MutableMap<ArchLibItem, Int> = java.util.IdentityHashMap()
+
+    /**
+     * The number of artefacts shown in this tree in the folder [item] and its subfolders, with the
+     * overlays of its templates: by folder, not through the specialisations under each artefact
+     * (which are in folders of their own too), so that none is counted twice.
+     */
+    private fun folderCount(item: ArchLibItem): Int =
+        folderCounts.getOrPut(item) {
+            item.children.sumOf { child ->
+                when (child) {
+                    is ArchLibArchetype -> (if (kind.includes(child)) 1 else 0) +
+                        ((child as? ArchLibTemplate)?.overlays?.count { it -> kind.includes(it) } ?: 0)
+                    else -> folderCount(child)
+                }
+            }
+        }
 
     private fun treeItem(item: ArchLibItem, parentId: String): TreeItem =
         when (item) {
             is ArchLibArchetype -> TreeItem(archetypeId(item), item.name, item.artefactType, shownChildren(item).isNotEmpty(), item)
-            else -> TreeItem("$parentId/${item.qualifiedName}", "${item.name} (${item.subtreeArtefactCount(kind.shownTypes)})", item.groupName, true, item)
+            else -> TreeItem("$parentId/${item.qualifiedName}", "${item.name} (${shownCount(item)})", item.groupName, true, item)
         }
 
     companion object {

@@ -165,8 +165,9 @@ class ArchetypeLibraryFileSource(dirName: String) : ArchetypeLibrarySource() {
                                         ArchLibAuthoredArchetype(library, versionDir.path, archId)
 
                                     archPhysIdIndex[archId.physicalId] = ara
-                                    if (!ara.isSpecialised)
-                                        folderNode.putChild(ara)
+                                    // every artefact in the tree of its folders, specialised ones (e.g. all
+                                    // templates) too (they are also under their parents in the semantic tree)
+                                    folderNode.putChild(ara)
                                 }
                             }
                         }

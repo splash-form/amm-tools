@@ -260,9 +260,21 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
                 orphans.add(ala)
             }
         }
-        orphans.forEach { itemIndexRemove(it) }
+        orphans.forEach { it -> itemIndexRemove(it) }
+        // also out of the tree of folders
+        if (orphans.isNotEmpty()) removeFromFolders(libraryAccess.source.itemTree, orphans.toSet())
 
         lastPopulateTimestamp = Instant.now()
+    }
+
+    /** Remove [archetypes] from the folders of the tree of folders under [folder]. */
+    private fun removeFromFolders(folder: ArchLibItem, archetypes: Set<ArchLibArchetype>) {
+        folder.children.toList().forEach { child ->
+            when (child) {
+                is ArchLibArchetype -> if (child in archetypes) folder.removeChild(child)
+                else -> removeFromFolders(child, archetypes)
+            }
+        }
     }
 
     /** Rebuild [semanticTree] from the reference model(s) compiled in the [BmmEnv]. */
