@@ -643,24 +643,35 @@ class AdJsonTemplateConverter(context: TemplateConversionContext) {
             }
 
             /**
-             * A value set of [constraint] new at this level, narrowing the parent's value set
-             * ([parentConstraint]): renamed with a code specialising the parent's (`ac0.1` for
-             * `ac2`: `ac2.1`), as ADL 2 needs.
+             * A value set of [constraint] new at this level, redefining the parent's value set
+             * ([parentConstraint]): renamed with a code specialising the parent's (`ac0.9003` for
+             * `ac9002`: `ac9002.1`), as ADL 2 needs. If its members are not all the parent's codes,
+             * it is an error: they could be specialisations of the parent's codes, but which of
+             * them can't be known.
              */
             private fun specialiseValueSet(constraint: CTerminologyCode, parentConstraint: CTerminologyCode?) {
                 val parentCode = parentConstraint?.constraint?.takeIf { it -> Adl2TermCodeTools.isValidValueSetCode(it) } ?: return
                 val code = constraint.constraint
                 if (!Adl2TermCodeTools.isValidValueSetCode(code) || parentCodeOf(code) != null) return
-                // only a value set (AD's, or made here) of some of the parent's codes
+                // a value set (AD's, or made here)
                 val members = valueSets[code]?.members
                     ?: artefact.valueSets.entries.firstOrNull { it -> valueCode(it.key) == code }?.value?.map { it -> valueCode(it) } ?: return
-                val parentMembers = parent.terminology.valueSets[parentCode]?.members ?: return
-                if (!parentMembers.containsAll(members))
-                    return error("the term constraint ${code} (${members.joinToString()}) replaces the parent's value set $parentCode with codes not in it; " +
-                        "not valid in ADL 2, where a redefinition may only narrow the parent's value set")
                 val legacyParent = conversion.lineageCodeMaps.firstNotNullOfOrNull { it -> it[parentCode] } ?: return
                 val renamed = valueSetRenames.getOrPut(code) { codes.newSpecialisedValueSetCode(legacyParent) }
                 constraint.constraint = renamed
+                // a value set made here (e.g. of an AD local list): renamed now, with its term
+                valueSets.remove(code)?.let { it -> valueSets[renamed] = ValueSet(renamed, it.members) }
+                newTerms.remove(code)?.let { _ ->
+                    // the term of the parent's value set, which it specialises
+                    val parentTerm = parent.terminology.termDefinitions[language]?.get(parentCode)
+                    newTerms[renamed] = parentTerm?.let { t -> Pair(t.text, t.description) } ?: Pair("(values)", "(values)")
+                }
+                val parentMembers = parent.terminology.valueSets[parentCode]?.members ?: return
+                val others = members.filter { it -> it !in parentMembers }
+                if (others.isNotEmpty())
+                    error("the value set $renamed, redefining the parent's $parentCode (${parentMembers.joinToString()}), has codes not in it " +
+                        "(${others.joinToString { it -> "$it ${newTerms[it]?.first?.let { t -> "\"$t\"" } ?: ""}".trim() }}); not valid in ADL 2 unless " +
+                        "they are made specialisations of the parent's codes")
             }
 
             /** The value set of new codes for the [listed] codes of [terminologyId]: bound to them if it is a real terminology. */
