@@ -52,8 +52,7 @@ enum class ArchetypeTab(val title: String, val iconName: String?) {
     SLOTS("Slots", "slots"),
     SOURCE("Source", "source"),
     FLAT("Flat", "flat"),
-    OPT("OPT", null),
-    ADL14_CODES("Adl14 codes", null),
+    OPT("OPT", "opt"),
     ANNOTATIONS("Annotations", "annotations"),
     VALIDITY("Validity", "validity"),
 
@@ -179,7 +178,6 @@ class ArchetypeTabs(state: LibraryState) {
                         ArchetypeTab.SOURCE -> SourceView(state, archetype)
                         ArchetypeTab.FLAT -> FlatView(state, archetype, flatTabs)
                         ArchetypeTab.OPT -> OptView(state, archetype, optTabs, definitionView)
-                        ArchetypeTab.ADL14_CODES -> Adl14CodesView(archetype)
                         ArchetypeTab.ANNOTATIONS -> AnnotationsView(state, archetype)
                         ArchetypeTab.VALIDITY -> ValidityView(archetype, state.compileRevision)
                         ArchetypeTab.CONVERSION -> ConversionView(archetype)

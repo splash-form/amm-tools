@@ -96,6 +96,9 @@ models, used by `ammParser` for those of archetype libraries.)
   Its menus are File, View, Library, Tools and Help (About). The tabs of an artefact's page have
   icons (`icons/tabs`, some derived from the openEHR BMM icons, see its `NOTICE.txt`); those of
   Validity and Conversion are red or yellow when their messages have errors or warnings.
+  Tools > ADL 1.4 codes... opens a window, kept on top, of the ADL 2 codes of the artefact selected
+  with their ADL 1.4 codes (from the shredder's code map), following the selection
+  (`Adl14CodesToolState`).
   File > Config... opens `awb.cfg.json` in the editor of the platform (as the BMM workbench's
   File > Config...), read again when a window is next focused.
   Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.

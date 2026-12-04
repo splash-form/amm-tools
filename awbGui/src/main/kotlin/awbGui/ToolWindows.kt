@@ -287,6 +287,7 @@ private fun reportCells(output: ReportOutput): List<String> {
 fun LibraryToolWindows(state: LibraryState, icon: Painter) {
     listOf(state.exportTool, state.reportsTool, state.knowledgeGraphTool).filter { it -> it.isOpen }.forEach { it -> LibraryToolWindow(it, icon) }
     TodoToolWindow(state.todoTool, icon)
+    Adl14CodesToolWindow(state.adl14CodesTool, icon)
     Adl14ToolWindow(state.adl14Tool, icon)
 }
 

@@ -190,6 +190,7 @@ private fun FrameWindowScope.AwbMenuBar(app: AwbApp, awbWindow: AwbWindow) {
                 Item("ADL 1.4 conversion...", enabled = !state.isLoading) { state.adl14Tool.open() }
             Separator()
             Item("TODO/FIXME...", enabled = state.library != null) { state.todoTool.open() }
+            Item("ADL 1.4 codes...", enabled = state.library != null) { state.adl14CodesTool.open() }
         }
         Menu("Help", mnemonic = 'H') {
             Item("About") { state.isAboutShown = true }

@@ -113,6 +113,9 @@ class LibraryState(app: AwbApp) {
     /** The TODOs and FIXMEs of the comments of the sources of the library. */
     val todoTool: TodoToolState = TodoToolState(this)
 
+    /** The ADL 1.4 codes of the artefact selected. */
+    val adl14CodesTool: Adl14CodesToolState = Adl14CodesToolState(this)
+
     /** The line of the definition of an artefact to go to, once its Definition source is shown; null if none. */
     var definitionGoTo: SourceGoTo? by mutableStateOf(null)
 
