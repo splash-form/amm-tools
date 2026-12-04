@@ -13,6 +13,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
@@ -163,6 +164,18 @@ private fun FrameWindowScope.AwbMenuBar(app: AwbApp, awbWindow: AwbWindow) {
             Item("Close window") { app.closeWindow(awbWindow) }
             Item("Exit") { app.exit() }
         }
+        Menu("View", mnemonic = 'V') {
+            LibraryArtefactKind.entries.forEach { kind ->
+                RadioButtonItem(kind.title, selected = state.treeKind == kind, enabled = state.library != null) { state.showTree(state.treeMode, kind) }
+            }
+            Separator()
+            LibraryTreeMode.entries.forEach { mode ->
+                RadioButtonItem(mode.title, selected = state.treeMode == mode, enabled = state.library != null) { state.showTree(mode) }
+            }
+            Separator()
+            CheckboxItem("Console", checked = state.isConsoleExpanded) { it -> state.isConsoleExpanded = it }
+            CheckboxItem("Pin console", checked = state.isConsolePinned) { it -> state.isConsolePinned = it }
+        }
         Menu("Library", mnemonic = 'L') {
             Item("Compile", enabled = state.library != null && state.compileProgress == null) { state.compileLibrary(fromScratch = false) }
             Item("Compile from scratch", enabled = state.library != null && state.compileProgress == null) { state.compileLibrary(fromScratch = true) }
@@ -178,17 +191,8 @@ private fun FrameWindowScope.AwbMenuBar(app: AwbApp, awbWindow: AwbWindow) {
             Separator()
             Item("TODO/FIXME...", enabled = state.library != null) { state.todoTool.open() }
         }
-        Menu("View", mnemonic = 'V') {
-            LibraryArtefactKind.entries.forEach { kind ->
-                RadioButtonItem(kind.title, selected = state.treeKind == kind, enabled = state.library != null) { state.showTree(state.treeMode, kind) }
-            }
-            Separator()
-            LibraryTreeMode.entries.forEach { mode ->
-                RadioButtonItem(mode.title, selected = state.treeMode == mode, enabled = state.library != null) { state.showTree(mode) }
-            }
-            Separator()
-            CheckboxItem("Console", checked = state.isConsoleExpanded) { it -> state.isConsoleExpanded = it }
-            CheckboxItem("Pin console", checked = state.isConsolePinned) { it -> state.isConsolePinned = it }
+        Menu("Help", mnemonic = 'H') {
+            Item("About") { state.isAboutShown = true }
         }
     }
 }
@@ -347,6 +351,20 @@ private fun LibraryAdditionErrorDialog(state: LibraryState) {
     )
 }
 
+/** The About dialog (Help > About), while shown. */
+@Composable
+private fun AboutDialog(state: LibraryState) {
+    if (!state.isAboutShown) return
+    val logo = remember { appIcon() }
+    AlertDialog(
+        onDismissRequest = { state.isAboutShown = false },
+        confirmButton = { TextButton(onClick = { state.isAboutShown = false }) { Text("OK") } },
+        icon = { Image(logo, contentDescription = "SPLASH logo", modifier = Modifier.size(ABOUT_LOGO_SIZE.dp)) },
+        title = { Text(ABOUT_TITLE) },
+        text = { Text(ABOUT_TEXT) }
+    )
+}
+
 /** Read the config file of [app] again whenever the window is focused, if it was changed meanwhile. */
 @Composable
 private fun FrameWindowScope.ReloadConfigOnFocus(app: AwbApp) {
@@ -394,6 +412,7 @@ private fun WindowContent(app: AwbApp, state: LibraryState) {
             StatusBar(state)
         }
         LibraryAdditionErrorDialog(state)
+        AboutDialog(state)
     }
 }
 
@@ -591,6 +610,11 @@ fun AwbTheme(content: @Composable () -> Unit) {
 }
 
 private const val WINDOW_TITLE: String = "Archetype Workbench"
+
+/** The title and text of the About dialog, with the SPLASH logo of [ABOUT_LOGO_SIZE] dp. */
+private const val ABOUT_TITLE: String = "SPLASH Workbench"
+private const val ABOUT_TEXT: String = "A modelling tool for working with archetypes, templates, and terminology.\n\n(c) 2025- Ars Semantica, UK"
+private const val ABOUT_LOGO_SIZE: Int = 96
 private const val SELECTOR_HEIGHT: Int = 30
 private const val SEARCH_WIDTH: Int = 360
 private const val SELECTOR_MAX_WIDTH: Int = 360

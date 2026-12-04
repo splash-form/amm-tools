@@ -93,6 +93,9 @@ models, used by `ammParser` for those of archetype libraries.)
   paths, flat/OPT/definition source texts) in ADL 2 coding or ADL 1.4 coding (`CodeDisplay`: the
   ADL 1.4 codes recorded by the shredder, else `Adl2TermCodeTools.adl2CodeToAdl14Code`), in all
   windows, kept in `awb.cfg.json` (`display_id_coding`).
+  Its menus are File, View, Library, Tools and Help (About). The tabs of an artefact's page have
+  icons (`icons/tabs`, some derived from the openEHR BMM icons, see its `NOTICE.txt`); those of
+  Validity and Conversion are red or yellow when their messages have errors or warnings.
   File > Config... opens `awb.cfg.json` in the editor of the platform (as the BMM workbench's
   File > Config...), read again when a window is next focused.
   Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.

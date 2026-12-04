@@ -38,26 +38,40 @@ import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
 import org.splashform.bmmModel.modelAccess.AmmProfile
 import org.splashform.workbenchUi.IconImage
+import org.splashform.workbenchUi.SvgIcons
 import org.splashform.workbenchUi.Tab
 import org.splashform.workbenchUi.TabbedPane
 import org.splashform.workbenchUi.TabsState
 
-/** The tabs of the page of an archetype. */
-enum class ArchetypeTab(val title: String) {
-    DESCRIPTION("Description"),
-    TERMINOLOGY("Terminology"),
-    DEFINITION("Definition"),
-    INTERFACE("Interface"),
-    SLOTS("Slots"),
-    SOURCE("Source"),
-    FLAT("Flat"),
-    OPT("OPT"),
-    ADL14_CODES("Adl14 codes"),
-    ANNOTATIONS("Annotations"),
-    VALIDITY("Validity"),
+/** The tabs of the page of an archetype, with the names of their icons (in `icons/tabs`), if any. */
+enum class ArchetypeTab(val title: String, val iconName: String?) {
+    DESCRIPTION("Description", "description"),
+    TERMINOLOGY("Terminology", "terminology"),
+    DEFINITION("Definition", "definition"),
+    INTERFACE("Interface", "interface"),
+    SLOTS("Slots", "slots"),
+    SOURCE("Source", "source"),
+    FLAT("Flat", "flat"),
+    OPT("OPT", null),
+    ADL14_CODES("Adl14 codes", null),
+    ANNOTATIONS("Annotations", "annotations"),
+    VALIDITY("Validity", "validity"),
 
     /** Only for an artefact converted from an original source (see [artefactConversion]). */
-    CONVERSION("Conversion")
+    CONVERSION("Conversion", "conversion")
+}
+
+private val tabIcons: SvgIcons = SvgIcons("icons/tabs")
+
+/** The icon of [tab], if any; in its error or warning variant if [severity] is one (`validity-error`). */
+@Composable
+private fun tabIcon(tab: ArchetypeTab, severity: Severity): Painter? {
+    val name = tab.iconName ?: return null
+    return when (severity) {
+        Severity.ERROR -> tabIcons.painter("$name-error")
+        Severity.WARNING -> tabIcons.painter("$name-warning")
+        Severity.NONE -> null
+    } ?: tabIcons.painter(name)
 }
 
 /** An archetype open in a tab of a window: [archetype], and the state of its [pages] (its [ArchetypeTab]s). */
@@ -135,12 +149,13 @@ class ArchetypeTabs(state: LibraryState) {
 
     /** The pages of [archetype], with [selected] (the id of an [ArchetypeTab]) selected. */
     private fun pages(archetype: ArchLibArchetype, selected: String): TabsState {
-        // the Validity and Conversion tabs marked if their messages have errors (red) or warnings (yellow)
+        // the icon of each tab, if any; of the Validity and Conversion tabs, red or yellow if their
+        // messages have errors or warnings
         fun icon(tab: ArchetypeTab): (@Composable () -> Painter?)? =
             when (tab) {
-                ArchetypeTab.VALIDITY -> { -> state.compileRevision.let { _ -> severityMarker(validitySeverity(archetype)) } }
-                ArchetypeTab.CONVERSION -> { -> severityMarker(conversionSeverity(archetype)) }
-                else -> null
+                ArchetypeTab.VALIDITY -> { -> state.compileRevision.let { _ -> tabIcon(tab, validitySeverity(archetype)) } }
+                ArchetypeTab.CONVERSION -> { -> tabIcon(tab, conversionSeverity(archetype)) }
+                else -> tab.iconName?.let { _ -> { -> tabIcon(tab, Severity.NONE) } }
             }
         fun page(tab: ArchetypeTab, content: @Composable () -> Unit): Tab = Tab(tab.name, tab.title, icon = icon(tab)) { content() }
         return TabsState().also { pages ->

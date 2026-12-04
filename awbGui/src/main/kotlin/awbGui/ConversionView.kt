@@ -64,17 +64,6 @@ fun conversionSeverity(archetype: ArchLibArchetype): Severity {
 /** The more severe of the severities of the compilation and the conversion of [archetype]. */
 fun artefactSeverity(archetype: ArchLibArchetype): Severity = maxOf(validitySeverity(archetype), conversionSeverity(archetype))
 
-/** The marker of a tab whose messages have [severity]: red for errors, yellow for warnings only; null for none. */
-@Composable
-fun severityMarker(severity: Severity): Painter? =
-    when (severity) {
-        Severity.ERROR -> AwbIcons.tool(STATUS_ERROR_ICON)
-        Severity.WARNING -> AwbIcons.tool(STATUS_WARNING_ICON)
-        Severity.NONE -> null
-    }
-
-private const val STATUS_ERROR_ICON: String = "status_error"
-private const val STATUS_WARNING_ICON: String = "status_warning"
 
 /**
  * The conversion of [archetype] from its original source: the source, when it was converted,
