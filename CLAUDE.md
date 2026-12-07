@@ -40,7 +40,8 @@ includeBuild("../bmm-tools")
 archetype-repository catalogue code — see its own entry in `settings.gradle.kts` — and for
 `workbenchUi`, the UI components of the workbenches, and `bmmUi`, the BMM icons and class closure
 trees, both used by `awbGui`, and `bmmOntology`, the IRI scheme of the IKM ontologies of the BMM
-models, used by `ammParser` for those of archetype libraries.)
+models, used by `ammParser` for those of archetype libraries, and `bmmEvaluator`, the evaluation of
+the `as_string` functions of BMM classes, used by `ammParser` for the SPLASH web templates.)
 
 ## Applications
 
@@ -102,6 +103,25 @@ models, used by `ammParser` for those of archetype libraries.)
   File > Config... opens `awb.cfg.json` in the editor of the platform (as the BMM workbench's
   File > Config...), read again when a window is next focused.
   Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.
+
+The SPLASH web template (swt, `ammParser`, package `org.splashform.swt`, Task19) of an OPT:
+`SwtGenerator` makes a tree of path elements (`SwtNode`) from the in-memory OPT and the BMM
+model of its RM, with no RM-specific rules: each non-builtin object is a path element (named from
+its term in the language given, else `en`, else from its RM attribute; `:0` under a container
+attribute; the alternatives after the first named from their terms or types), but an object of a
+container type of a single-valued attribute (`isContainerType`: from the attributes generated);
+builtin attributes are suffixes after a dot (`systolic/value.magnitude`), `._type` where an object's
+type differs from its attribute's;
+the properties of the BMM feature group `infrastructure` excluded; the mandatory RM attributes
+not constrained generated, and optional ones (prefix `OPTIONAL_PREFIX`, empty for now) of the objects of the OPT as `SwtRmAttributes`
+says; the value of an attribute of a builtin type its atom, else the string of the type's
+`as_string` in the BMM (`BmmStringEvaluator`, module `bmmEvaluator` of bmm-tools), else
+an object of its properties; no path deeper than `MAX_PATH_DEPTH` (20) segments, e.g. through templates included in
+templates (the elements left out counted in `pathsTruncated`, and logged on export); example values
+from the constraints, else per builtin type. `SwtWriter` writes it flat or
+structured. Exported as `ExportOutput.SWT_FLAT` / `SWT_STRUCTURED` to
+`gen/swt/opt/<id>.swt.flat.json` / `.swt.structured.json`; shown in awbGui's OPT tab (SWT flat,
+SWT structured), the choice of RM attributes kept in `awb.cfg.json` (`swt_rm_attributes`).
 
 The IKM ontologies (`org.splashform.archetypeIkm`, Task014) are OWL (RDF/XML, via Eclipse RDF4J)
 versions of a library, in `kg/ikm-<safe model id>-<library>.owl`, one per BMM model, importing the

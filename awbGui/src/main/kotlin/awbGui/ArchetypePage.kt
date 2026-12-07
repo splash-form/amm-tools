@@ -92,8 +92,9 @@ class ArchetypeTabs(state: LibraryState) {
 
     private val flatTabs: TabsState = subTabs(SerialisationFormat.entries.map { it -> it.name to it.title })
 
-    /** The sub-tabs of the OPT: its tree first, then its serialisations. */
-    private val optTabs: TabsState = subTabs(listOf(OPT_TREE_TAB to DefinitionTab.TREE.title) + SerialisationFormat.entries.map { it -> it.name to it.title })
+    /** The sub-tabs of the OPT: its tree first, then its serialisations, then its SPLASH web template. */
+    private val optTabs: TabsState = subTabs(listOf(OPT_TREE_TAB to DefinitionTab.TREE.title) + SerialisationFormat.entries.map { it -> it.name to it.title } +
+        listOf(OPT_SWT_FLAT_TAB to "SWT flat", OPT_SWT_STRUCTURED_TAB to "SWT structured"))
 
     private val interfaceView: InterfaceViewState = InterfaceViewState()
 

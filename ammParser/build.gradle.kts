@@ -50,6 +50,9 @@ dependencies {
     // bmmOntology: the IRI scheme of the IKM ontologies of the BMM models, also used for those of
     // archetype libraries (the RM types and attributes they refer to)
     implementation("org.splashform:bmmOntology:$bmmToolsVersion")
+    // bmmEvaluator: the evaluation of the as_string functions of BMM classes, for the values of the
+    // SPLASH web templates (swt)
+    implementation("org.splashform:bmmEvaluator:$bmmToolsVersion")
     // Eclipse RDF4J: the RDF model and its RDF/XML writer, for the IKM ontologies of archetype libraries
     implementation("org.eclipse.rdf4j:rdf4j-model:$rdf4jVersion")
     implementation("org.eclipse.rdf4j:rdf4j-rio-api:$rdf4jVersion")

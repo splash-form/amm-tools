@@ -1,6 +1,15 @@
 package org.splashform.awbGui
 
 import androidx.compose.foundation.layout.Column
+import org.splashform.swt.SwtWriter
+import org.splashform.swt.SwtRmAttributes
+import org.splashform.swt.SwtGenerator
+import kotlinx.serialization.json.JsonObject
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -182,6 +191,10 @@ fun FlatView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState) 
 /** The id of the sub-tab of the OPT showing it as a tree (see [OptView]). */
 const val OPT_TREE_TAB: String = "TREE"
 
+/** The ids of the sub-tabs of the OPT showing its SPLASH web template, flat and structured (see [SwtView]). */
+const val OPT_SWT_FLAT_TAB: String = "SWT_FLAT"
+const val OPT_SWT_STRUCTURED_TAB: String = "SWT_STRUCTURED"
+
 /**
  * The operational template of [archetype], if a template, as in the sub-tab selected of [tabs]:
  * as a tree (as the definition, with the choices of [view]), or in a format, in the language of
@@ -204,6 +217,10 @@ fun OptView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState, v
                 }
                 return@SubTabbedPane
             }
+            if (format == OPT_SWT_FLAT_TAB || format == OPT_SWT_STRUCTURED_TAB) {
+                SwtView(state, archetype, format == OPT_SWT_FLAT_TAB)
+                return@SubTabbedPane
+            }
             val codes = state.codeDisplay
             GeneratedText(state, archetype, syntaxOf(format), "${ArchetypeTab.OPT.name}/$format", format, language, codes) {
                 when (format) {
@@ -214,6 +231,41 @@ fun OptView(state: LibraryState, archetype: ArchLibArchetype, tabs: TabsState, v
         }
     }
 }
+
+/**
+ * The SPLASH web template of the template [archetype], [isFlat] or structured, in the language
+ * of [state] (else `en`), with its codes as shown (see [CodeDisplay]), with the RM attributes not
+ * constrained of the choice kept in the config ([OutputSettings.swtRmAttributes]).
+ */
+@Composable
+private fun SwtView(state: LibraryState, archetype: ArchLibTemplate, isFlat: Boolean) {
+    val choice = state.app.config.outputs.swtRmAttributes
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("RM attributes:", style = MaterialTheme.typography.labelMedium)
+            SwtRmAttributes.entries.forEach { it ->
+                ToggleChip(it.title, it == choice) { state.app.saveOutputs(state.app.config.outputs.copy(swtRmAttributes = it)) }
+            }
+        }
+        val codes = state.codeDisplay
+        val language = state.language
+        val tab = if (isFlat) OPT_SWT_FLAT_TAB else OPT_SWT_STRUCTURED_TAB
+        GeneratedText(state, archetype, SourceSyntax.PLAIN, "${ArchetypeTab.OPT.name}/$tab", tab, language, codes, choice) {
+            // a restorer of its own, off the UI thread
+            val restorer = codes.freshRestorer()
+            val root = SwtGenerator(archetype.opt, archetype.refModel, language, choice, codeShown = { code, archetypeRef ->
+                restorer?.adl14Code(code, archetypeRef) ?: code
+            }).generate()
+            SWT_JSON.encodeToString(JsonObject.serializer(), if (isFlat) SwtWriter.flat(root) else SwtWriter.structured(root))
+        }
+    }
+}
+
+private val SWT_JSON: Json = Json { prettyPrint = true }
 
 /** The syntax of the text of the sub-tab [format] (see [SerialisationFormat]). */
 private fun syntaxOf(format: String): SourceSyntax =

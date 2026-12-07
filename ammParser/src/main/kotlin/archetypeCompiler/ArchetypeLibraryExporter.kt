@@ -1,5 +1,7 @@
 package org.splashform.archetypeCompiler
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.splashform.adl14Coding.Adl14CodeRestorer
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.persistence.AomForm
@@ -11,6 +13,9 @@ import org.splashform.archetypeLibrary.ArchLibTemplate
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.archetypeLibrary.ArchetypeLibraryInterface
 import org.splashform.grammarUtils.compilerUtils.BuildManager
+import org.splashform.swt.SwtGenerator
+import org.splashform.swt.SwtRmAttributes
+import org.splashform.swt.SwtWriter
 import java.io.File
 
 /**
@@ -19,7 +24,17 @@ import java.io.File
  */
 enum class ExportSyntax {
     ADL2,
-    JSON
+    JSON,
+
+    /** The SPLASH web template (swt) of an OPT, flat form (see [org.splashform.swt.SwtGenerator]). */
+    SWT_FLAT,
+
+    /** The SPLASH web template of an OPT, structured form. */
+    SWT_STRUCTURED;
+
+    /** True for the forms of the SPLASH web template, of OPTs only, written in `gen/swt`. */
+    val isSwt: Boolean
+        get() = this == SWT_FLAT || this == SWT_STRUCTURED
 }
 
 /**
@@ -64,12 +79,14 @@ data class ExportFileType(val kind: ExportFileKind, val syntax: ExportSyntax, va
         get() = when (syntax) {
             ExportSyntax.ADL2 -> if (kind == ExportFileKind.OPT) AomForm.OPT.fileSuffix else ""
             ExportSyntax.JSON -> kind.aomForm.fileSuffix
+            ExportSyntax.SWT_FLAT -> SWT_FLAT_SUFFIX
+            ExportSyntax.SWT_STRUCTURED -> SWT_STRUCTURED_SUFFIX
         }
 
     private val syntaxExtension: String
         get() = when (syntax) {
             ExportSyntax.ADL2 -> if (kind == ExportFileKind.DIFF) AmmDefinitions.FILE_EXTENSION_ARCHETYPE_SOURCE else AmmDefinitions.FILE_EXTENSION_ARCHETYPE_FLAT
-            ExportSyntax.JSON -> AomFormat.JSON.fileExtension
+            ExportSyntax.JSON, ExportSyntax.SWT_FLAT, ExportSyntax.SWT_STRUCTURED -> AomFormat.JSON.fileExtension
         }
 
     /** The directory of the files of this type in an export directory, e.g. `opt`, `opt+rm`. */
@@ -99,6 +116,10 @@ data class ExportFileType(val kind: ExportFileKind, val syntax: ExportSyntax, va
     companion object {
         /** Marks the names of files with RM multiplicities included. */
         const val RM_TAG: String = "+rm"
+
+        /** The ends of the names of the files of the SPLASH web templates, before `.json`. */
+        const val SWT_FLAT_SUFFIX: String = ".swt.flat"
+        const val SWT_STRUCTURED_SUFFIX: String = ".swt.structured"
 
         /**
          * The types of the files of an export in [form] and [syntax], with RM multiplicities if
@@ -133,7 +154,9 @@ enum class ExportOutput(val kind: ExportFileKind, val syntax: ExportSyntax, val 
     JSON_DIFF(ExportFileKind.DIFF, ExportSyntax.JSON, false, true, true),
     JSON_FLAT(ExportFileKind.FLAT, ExportSyntax.JSON, false, false, true),
     JSON_OPT(ExportFileKind.OPT, ExportSyntax.JSON, false, false, false),
-    JSON_OPT_RM(ExportFileKind.OPT, ExportSyntax.JSON, true, false, true);
+    JSON_OPT_RM(ExportFileKind.OPT, ExportSyntax.JSON, true, false, true),
+    SWT_FLAT(ExportFileKind.OPT, ExportSyntax.SWT_FLAT, false, false, false),
+    SWT_STRUCTURED(ExportFileKind.OPT, ExportSyntax.SWT_STRUCTURED, false, false, false);
 
     val fileType: ExportFileType
         get() = ExportFileType(kind, syntax, includeRm)
@@ -164,6 +187,8 @@ enum class ExportOutput(val kind: ExportFileKind, val syntax: ExportSyntax, val 
  *
  * If [fileTypes] is given, the files written are of those types (all in [syntax]), rather than
  * those of [form] and [exportWithRm] (see [ExportFileType.ofExport]).
+ *
+ * [swtRmAttributes]: the RM attributes not constrained generated in the SPLASH web templates.
  */
 data class ArchetypeExporterBuildArgs(
     val library: ArchetypeLibrary,
@@ -173,7 +198,8 @@ data class ArchetypeExporterBuildArgs(
     val form: ExportForm,
     val exportWithRm: Boolean,
     val restoreAdl14Codes: Boolean = false,
-    val fileTypes: List<ExportFileType>? = null
+    val fileTypes: List<ExportFileType>? = null,
+    val swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY
 )
 
 /** Counts of the outcomes of an export run, and the ADL 1.4 code restoration done, if any. */
@@ -232,6 +258,9 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     /** The types of the files written. */
     private var fileTypes: List<ExportFileType> = emptyList()
 
+    /** The RM attributes not constrained generated in the SPLASH web templates. */
+    private var swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY
+
     /** Restorer of ADL 1.4 codes, if they are restored in this export (applied to the serialised output). */
     var adl14CodeRestorer: Adl14CodeRestorer? = null
         private set
@@ -257,6 +286,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
         form = exportArgs.form
         exportWithRm = exportArgs.exportWithRm
         fileTypes = exportArgs.fileTypes ?: ExportFileType.ofExport(form, syntax, exportWithRm)
+        swtRmAttributes = exportArgs.swtRmAttributes
         adl14CodeRestorer = if (exportArgs.restoreAdl14Codes) Adl14CodeRestorer(library) else null
         summary = ArchetypeExportSummary()
 
@@ -325,6 +355,18 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
                 val content = ara.serialiseDto(type.kind.aomForm, AomFormat.JSON, type.includeRm)
                 adl14CodeRestorer?.restoreJson(content, ara) ?: content
             }
+
+            ExportSyntax.SWT_FLAT, ExportSyntax.SWT_STRUCTURED -> {
+                val template = ara as ArchLibTemplate
+                val restorer = adl14CodeRestorer
+                val generator = SwtGenerator(template.opt, template.refModel, null, swtRmAttributes,
+                    { code, archetypeRef -> restorer?.adl14Code(code, archetypeRef) ?: code })
+                val root = generator.generate()
+                if (generator.pathsTruncated > 0)
+                    ara.library.logger.warn { "web template of ${ara.id.physicalId}: ${generator.pathsTruncated} elements deeper than ${SwtGenerator.MAX_PATH_DEPTH} path segments left out" }
+                val json = if (type.syntax == ExportSyntax.SWT_FLAT) SwtWriter.flat(root) else SwtWriter.structured(root)
+                SWT_JSON.encodeToString(JsonObject.serializer(), json).toByteArray(Charsets.UTF_8)
+            }
         }
 
     /** Write [content] to the file of [type] for [ara], in the directory of [type] mirroring its source location. */
@@ -344,3 +386,6 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
         return sourceDir.canonicalFile.relativeTo(sourceRootDir.canonicalFile).path
     }
 }
+
+/** The JSON format of the SPLASH web templates written. */
+private val SWT_JSON: Json = Json { prettyPrint = true }

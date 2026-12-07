@@ -1,5 +1,6 @@
 package org.splashform.archetypeLibrary
 
+import org.splashform.swt.SwtRmAttributes
 import org.splashform.grammarUtils.logger.CompilerOptions
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.LogLevel
@@ -203,9 +204,11 @@ class ArchetypeLibraryInterface(rootPath: String) {
      * [idCoding] if given, else the library's own (but ADL 2 for the outputs always ADL 2-coded,
      * see [ExportOutput.isAlwaysAdl2Coded]); as [export] otherwise. The outputs are exported in
      * a pass over the library for each syntax and coding. If [tracker] is given, it follows each
-     * pass, and can stop the export.
+     * pass, and can stop the export. [swtRmAttributes]: the RM attributes not constrained
+     * generated in the SPLASH web templates.
      */
-    fun export(outputs: Collection<ExportOutput>, idCoding: IdCoding? = null, tracker: BuildTracker? = null): ArchetypeExportSummary =
+    fun export(outputs: Collection<ExportOutput>, idCoding: IdCoding? = null, tracker: BuildTracker? = null,
+               swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY): ArchetypeExportSummary =
         withCompiledLibrary { library ->
             val passes = outputs.sortedBy { it -> it.ordinal }
                 .groupBy { it -> Pair(it.syntax, if (it.isAlwaysAdl2Coded) IdCoding.ADL2 else idCoding) }
@@ -214,7 +217,7 @@ class ArchetypeLibraryInterface(rootPath: String) {
                 val passSummary = if (tracker?.isCancelled?.invoke() == true)
                     ArchetypeExportSummary()
                 else
-                    exportFileTypes(library, passOutputs.map { it -> it.fileType }, syntax, libraryGeneratedDir(rootPath, syntax), passCoding, tracker)
+                    exportFileTypes(library, passOutputs.map { it -> it.fileType }, syntax, libraryGeneratedDir(rootPath, syntax), passCoding, tracker, swtRmAttributes)
                 // the archetypes skipped as invalid are the same in each pass
                 (summary + passSummary).copy(invalidSkipped = maxOf(summary.invalidSkipped, passSummary.invalidSkipped))
             }
@@ -225,13 +228,14 @@ class ArchetypeLibraryInterface(rootPath: String) {
      * coding [idCoding] if given, else the library's own, after removing those of an earlier export.
      */
     private fun exportFileTypes(library: ArchetypeLibrary, fileTypes: List<ExportFileType>, syntax: ExportSyntax,
-                                outputDir: File, idCoding: IdCoding?, tracker: BuildTracker?): ArchetypeExportSummary {
+                                outputDir: File, idCoding: IdCoding?, tracker: BuildTracker?,
+                                swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY): ArchetypeExportSummary {
         fileTypes.forEach { it -> it.removeFiles(outputDir) }
         outputDir.mkdirs()
         val exporter = ArchetypeLibraryExporter()
         val outputIdCoding = idCoding ?: definition.idCoding
         exporter.setupBuild(ArchetypeExporterBuildArgs(library, outputDir.path, shreddedDir.path, syntax, ExportForm.FLAT,
-            fileTypes.any { it -> it.includeRm }, outputIdCoding == IdCoding.ADL14, fileTypes))
+            fileTypes.any { it -> it.includeRm }, outputIdCoding == IdCoding.ADL14, fileTypes, swtRmAttributes))
         tracker?.follow(exporter)
         check(exporter.executionState == BuildManager.ExecutionState.IS_SETUP) { "could not set up export to $outputDir" }
         exporter.buildAll()
@@ -583,7 +587,10 @@ class ArchetypeLibraryInterface(rootPath: String) {
             File(libraryGeneratedDir(path), syntaxDirName(syntax))
 
         /** The name of the directory of the files generated in [syntax] (under [GENERATED_FILES_DIR]), e.g. `json`. */
-        fun syntaxDirName(syntax: ExportSyntax): String = syntax.name.lowercase()
+        fun syntaxDirName(syntax: ExportSyntax): String = if (syntax.isSwt) SWT_DIR_NAME else syntax.name.lowercase()
+
+        /** The directory of the SPLASH web templates (both forms) in the generated-files directory. */
+        const val SWT_DIR_NAME: String = "swt"
 
         /** The path of the directory of the files generated in [syntax], relative to the library root, e.g. `gen/json`. */
         fun generatedDirName(syntax: ExportSyntax): String = "$GENERATED_FILES_DIR/${syntaxDirName(syntax)}"

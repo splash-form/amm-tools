@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.splashform.archetypeCompiler.ArchetypeExportSummary
 import org.splashform.archetypeCompiler.ExportOutput
+import org.splashform.swt.SwtRmAttributes
 import org.splashform.archetypeGraph.KgSourceForm
 import org.splashform.archetypeIkm.IkmCatalogue
 import org.splashform.archetypeIkm.IkmLibraryExporter
@@ -163,7 +164,7 @@ class LibraryToolState(state: LibraryState, tool: LibraryTool) {
     }
 
     private fun export(libraryInterface: ArchetypeLibraryInterface, settings: OutputSettings): ToolResult {
-        val summary = libraryInterface.export(settings.exports, settings.exportCoding.idCoding, tracker("Exporting"))
+        val summary = libraryInterface.export(settings.exports, settings.exportCoding.idCoding, tracker("Exporting"), settings.swtRmAttributes)
         val dirs = ExportOutput.entries.filter { it -> it in settings.exports }.joinToString(", ") { it -> it.dirName }
         return ToolResult(exportLines(summary, dirs), outputDir(libraryInterface))
     }
@@ -261,8 +262,11 @@ private fun exportCells(output: ExportOutput): List<String> {
         ExportOutput.JSON_FLAT -> "JSON flat" to "Operational use"
         ExportOutput.JSON_OPT -> "JSON opt2" to "Operational use, code-gen"
         ExportOutput.JSON_OPT_RM -> "JSON opt2+rm" to "Operational use, code-gen"
+        ExportOutput.SWT_FLAT -> "SWT flat" to "Example data, form building"
+        ExportOutput.SWT_STRUCTURED -> "SWT structured" to "Example data, form building"
     }
-    return listOf(title, output.kind.dirName, output.syntax.name.lowercase(), output.dirName, purpose)
+    val format = if (output.syntax.isSwt) "json" else output.syntax.name.lowercase()
+    return listOf(title, output.kind.dirName, format, output.dirName, purpose)
 }
 
 /** The title, format and purpose of [output], and its file name. */
@@ -342,6 +346,9 @@ private fun ExportSettings(tool: LibraryToolState) {
         }
     })
     Choices("Coding", ExportCoding.entries, tool.settings.exportCoding, { it -> it.title }) { coding -> tool.update { it -> it.copy(exportCoding = coding) } }
+    Choices("SWT RM attributes", SwtRmAttributes.entries, tool.settings.swtRmAttributes, { it -> it.title }) { choice ->
+        tool.update { it -> it.copy(swtRmAttributes = choice) }
+    }
 }
 
 @Composable
