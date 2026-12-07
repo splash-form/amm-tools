@@ -38,77 +38,18 @@ includeBuild("../bmm-tools")
 
 (`includeBuild("../bmm-tools")` is also needed for `bmmModel`/`bmmParser`, consumed by the
 archetype-repository catalogue code — see its own entry in `settings.gradle.kts` — and for
-`workbenchUi`, the UI components of the workbenches, and `bmmUi`, the BMM icons and class closure
-trees, both used by `awbGui`, and `bmmOntology`, the IRI scheme of the IKM ontologies of the BMM
-models, used by `ammParser` for those of archetype libraries, and `bmmEvaluator`, the evaluation of
-the `as_string` functions of BMM classes, used by `ammParser` for the SPLASH web templates, and
-`terminologyUi`, the views of the terminology and units repositories, used by `awbGui`.)
+`bmmOntology`, the IRI scheme of the IKM ontologies of the BMM models, used by `ammParser` for
+those of archetype libraries, and `bmmEvaluator`, the evaluation of the `as_string` functions of
+BMM classes, used by `ammParser` for the SPLASH web templates.)
 
 ## Applications
 
 * `awb`: the command-line archetype tool (compile, export, report a library, and write its
   knowledge graph and IKM ontologies; `--convert-adl14 <repository>` converts a repository's
   ADL 1.4 archetypes to legacy ADL 2 first, see the ADL 1.4 converter below).
-* `awbGui`: the archetype workbench, a desktop GUI (Compose Multiplatform) browsing archetype
-  libraries, one per window:
-  `./gradlew :awbGui:run --args="[--cfg <awb.cfg.json>] [--bmm-cfg <bmmwb.cfg.json>] [<library>]"`.
-  Its library tree has a tab each for the archetypes and the templates and overlays (each under
-  the archetype it specialises, those archetypes shown too), by RM class or by file (`LibraryTreeSource`, `LibraryArtefactKind`); its console is pinned
-  under the panes by default, or can lie over them.
-  The ADL texts shown (source, flat and OPT in ADL, `definition.cdl`) have their definition
-  sections (cADL) coloured, by the compiler's cADL lexer (`adlLanguage.Cadl2Tokenizer`, finding the
-  sections with `Adl2Lexer`), in the colours of the BMM workbench (`workbenchUi.CodePalette`).
-  Its Tools menu has a dialog each (Task015) to export a library (`gen/`), write its reports
-  (`reports/`), and its knowledge graph and IKM ontologies (`kg/`), each a grid of the outputs
-  to tick (`ExportOutput`, `ReportOutput`); the settings, the same for all libraries, are kept in
-  the `outputs` member of `awb.cfg.json` (`OutputSettings`), saved on each run. Only the files of
-  the outputs ticked are written afresh. (`awb` itself does not use these settings yet.)
-  Tools > ADL 1.4 conversion..., shown only for a library with an `adl14/` directory, opens a
-  window to run the ADL 1.4 converter (`Adl14ToolState`; options: convert the `.oet` templates,
-  convert the `.t.json` templates, open the library again and compile it), with its progress and result; the logs of the conversion
-  replace those of the last one in `logs/` (see the ADL 1.4 converter below).
-  Tools > TODO/FIXME... opens a window, kept on top, of the TODOs and FIXMEs of the library's
-  artefacts, found in their shredded forms (`amm2Materializer.ShreddedTodoFinder`: the texts that
-  can be translated, through the `todos` of the section DTOs, and the comments of
-  `definition.cdl`), scanned again as their files change; a click on a location opens its page
-  (the definition source at its line, the description, terminology or annotations).
-  File > Add library... (also a button under the list of libraries, when none is shown) adds a
-  library directory the user chooses to the config, named by its key, if
-  `ArchetypeLibraries.validCandidateLibrary` and not in the config already (`AwbApp.addLibrary`,
-  else a dialog says why), saves the config, and opens the library.
-  The definition tree shows removed nodes (objects with `occurrences matches {0}`, common in flat
-  templates, and attributes with `existence matches {0}`), with their subtrees, unless hidden by
-  its "Hide removed" toggle. Flat forms keep removed nodes, with their subtrees (the flattener
-  marks a node prohibited by its own id rather than deleting it, and keeps the objects of a
-  prohibited attribute); OPTs have none (`OperationalTemplateBuilder` removes them, and the
-  attributes left with no objects).
-  The default value of an object (`.default matches {...}`) is a `.default` node after its
-  attributes, expanding to its attributes and values, with icons of their own (`icons/am`:
-  `default_block-*`, `c_attribute-default`, `c_complex_object-default-*`,
-  `c_primitive_object-default-*`: hollow, with `=`), its labels and values in yellow; primitive
-  defaults (`; = value`) show, in yellow, in the
-  constraint column. The OPT tab's first sub-tab, Tree, shows the OPT as the definition tree, with
-  the texts of the codes of included archetypes from their component terminologies.
-  A `use_archetype` node of the definition tree has a context menu item Show in library tree,
-  selecting the archetype, template or overlay it refers to in the library tree.
-  The Id-coding button (top right, by Language) shows all codes (definition tree, terminology,
-  paths, flat/OPT/definition source texts) in ADL 2 coding or ADL 1.4 coding (`CodeDisplay`: the
-  ADL 1.4 codes recorded by the shredder, else `Adl2TermCodeTools.adl2CodeToAdl14Code`), in all
-  windows, kept in `awb.cfg.json` (`display_id_coding`).
-  Its menus are File, View, Library, Tools and Help (About). The tabs of an artefact's page have
-  icons (`icons/tabs`, some derived from the openEHR BMM icons, see its `NOTICE.txt`); those of
-  Validity and Conversion are red or yellow when their messages have errors or warnings.
-  Tools > ADL 1.4 codes... opens a window, kept on top, of the ADL 2 codes of the artefact selected
-  with their ADL 1.4 codes (from the shredder's code map), following the selection
-  (`Adl14CodesToolState`).
-  The left panel's tabs Terminology and Units (after Archetypes and Templates) show the knowledge
-  resources, the terminology and units repositories, as in the BMM workbench (`terminologyUi` of
-  bmm-tools, Task20): their trees and search, the resources opened among the archetype tabs, the
-  terminologies' texts in the language of the Language selector (which offers the terminologies'
-  languages when a resource's tab is selected), else `en`.
-  File > Config... opens `awb.cfg.json` in the editor of the platform (as the BMM workbench's
-  File > Config...), read again when a window is next focused.
-  Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.
+* The archetype workbench (`awbGui`), a desktop GUI, lives in the sibling
+  [`splash-wb`](../splash-wb) repo (the SPLASH WorkBench, Splash-WB), which includes this repo as
+  a composite build; this repo has no Compose code.
 
 The SPLASH web template (swt, `ammParser`, package `org.splashform.swt`, Task19) of an OPT:
 `SwtGenerator` makes a tree of path elements (`SwtNode`) from the in-memory OPT and the BMM
@@ -126,8 +67,8 @@ an object of its properties; no path deeper than `MAX_PATH_DEPTH` (20) segments,
 templates (the elements left out counted in `pathsTruncated`, and logged on export); example values
 from the constraints, else per builtin type. `SwtWriter` writes it flat or
 structured. Exported as `ExportOutput.SWT_FLAT` / `SWT_STRUCTURED` to
-`gen/swt/opt/<id>.swt.flat.json` / `.swt.structured.json`; shown in awbGui's OPT tab (SWT flat,
-SWT structured), the choice of RM attributes kept in `awb.cfg.json` (`swt_rm_attributes`).
+`gen/swt/opt/<id>.swt.flat.json` / `.swt.structured.json`; shown in the archetype workbench's OPT tab (SWT flat,
+SWT structured; splash-wb), the choice of RM attributes kept in `awb.cfg.json` (`swt_rm_attributes`).
 
 The IKM ontologies (`org.splashform.archetypeIkm`, Task014) are OWL (RDF/XML, via Eclipse RDF4J)
 versions of a library, in `kg/ikm-<safe model id>-<library>.owl`, one per BMM model, importing the
@@ -184,7 +125,7 @@ in any version is left out of its template with an error, so the template is con
 errors (counted in the statistics, listed in the templates' log and the AWB's conversion window). Each
 conversion also replaces `logs/adl14_conversion_messages.json` (`Adl14ConversionMessageFile`): for
 each artefact converted (an archetype; a template, with its overlays), its source file and its
-messages, each tagged with the artefact it is about; awbGui shows them in a Conversion tab
+messages, each tagged with the artefact it is about; the archetype workbench (splash-wb) shows them in a Conversion tab
 (`ConversionView`), only for artefacts converted from an original source. The Validity and
 Conversion tabs are marked red (errors) or yellow (warnings only) (`Severity`); the icon of an
 artefact everywhere (`AwbIcons.archetypeIconName`) takes the more severe of the two: a valid

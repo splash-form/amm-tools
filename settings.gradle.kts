@@ -13,8 +13,6 @@ dependencyResolutionManagement {
     repositories {
         mavenLocal()
         mavenCentral()
-        // Compose Multiplatform's androidx dependencies (awbGui)
-        google()
     }
 }
 
@@ -43,4 +41,3 @@ include(":ammUtils")
 include(":adl14Converter")
 
 include("awb")
-include("awbGui")
