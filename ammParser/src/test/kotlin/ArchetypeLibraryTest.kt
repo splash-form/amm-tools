@@ -46,8 +46,8 @@ class ArchetypeLibraryTest {
 
         // the semantic tree has one top-level node per BMM domain model loaded from openehr-bmm
         // (the clinical "healthcare" domain, kept separate from the "languages"/"test" domains
-        // that this repo also happens to define), each of which then has one child per rm_package
-        // actually used by this library's archetypes (keeping e.g. EHR and DEMOGRAPHIC CLUSTER
+        // that this repo also happens to define), each of which then has one child per top-level
+        // package of the model, e.g. ehr, demographic, ehr_extract, env (keeping e.g. EHR and DEMOGRAPHIC CLUSTER
         // archetypes in separate hierarchies), each in turn rooted at LOCATABLE's immediate
         // descendants rather than every primitive/leaf type under `Any`
         val domainNames = library.semanticTree.children.map { it -> it.name }.toSet()
@@ -55,7 +55,7 @@ class ArchetypeLibraryTest {
 
         val healthcareDomain = library.semanticTree.childWithName("healthcare")
         val rmPackageNames = healthcareDomain.children.map { it -> it.name }.toSet()
-        assertEquals(setOf("EHR", "DEMOGRAPHIC", "EHR_EXTRACT"), rmPackageNames)
+        assertEquals(setOf("EHR", "DEMOGRAPHIC", "EHR_EXTRACT", "ENV"), rmPackageNames)
         healthcareDomain.children.forEach { packageNode ->
             assertEquals(setOf("LOCATABLE"), packageNode.children.map { it -> it.name }.toSet())
         }

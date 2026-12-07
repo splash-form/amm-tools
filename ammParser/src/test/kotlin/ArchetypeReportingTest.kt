@@ -147,7 +147,9 @@ class ArchetypeReportingTest {
         assertTrue(locatableGroup.containsKey("OBSERVATION") && locatableGroup.getValue("OBSERVATION").isArchetypeRootClass)
         assertTrue(modelStats.rmClassGroups.getValue("DATA_VALUE").containsKey("DV_CODED_TEXT"))
         assertTrue(modelStats.rmClassGroups.getValue(ArchetypeStatisticalDefinitions.RM_PRIMITIVE_GROUP_KEY).isNotEmpty())
-        assertTrue(modelStats.rmClassGroups.getValue("Any").containsKey("CODE_PHRASE") && !locatableGroup.containsKey("CODE_PHRASE"))
+        // CODE_PHRASE, a builtin type of the openEHR RM, with the primitives
+        assertTrue(modelStats.rmClassGroups.getValue(ArchetypeStatisticalDefinitions.RM_PRIMITIVE_GROUP_KEY).containsKey("CODE_PHRASE") &&
+            !locatableGroup.containsKey("CODE_PHRASE"))
 
         // terminology bindings and the markdown form
         assertTrue(report.terminologyBindings.isNotEmpty())
