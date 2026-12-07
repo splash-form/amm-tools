@@ -2,6 +2,8 @@
 
 package org.splashform.awbGui
 
+import org.splashform.terminologyUi.KnowledgeKind
+import org.splashform.terminologyUi.KnowledgePane
 import androidx.compose.foundation.background
 import java.awt.Desktop
 import androidx.compose.ui.text.style.TextOverflow
@@ -430,20 +432,24 @@ private fun LibraryPanel(app: AwbApp, state: LibraryState) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     LibrarySelector(app, state)
                 }
-                TreeView(
-                    state = treeState,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    selectedId = state.selectedId,
-                    onSelect = { it -> state.select(it) },
-                    contextMenu = { it -> libraryTreeContextMenu(state, it) },
-                    icon = { it ->
-                        // shown afresh as the library is compiled
-                        state.compileRevision
-                        libraryTreeIcon(it)
-                    },
-                    toolBarEnd = { TreeModeToggle(state) },
-                    header = { TreeKindTabs(state) }
-                )
+                when (val kind = state.knowledgeKind) {
+                    // the trees of the knowledge resources (terminologies, units)
+                    null -> TreeView(
+                        state = treeState,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        selectedId = state.selectedId,
+                        onSelect = { it -> state.select(it) },
+                        contextMenu = { it -> libraryTreeContextMenu(state, it) },
+                        icon = { it ->
+                            // shown afresh as the library is compiled
+                            state.compileRevision
+                            libraryTreeIcon(it)
+                        },
+                        toolBarEnd = { TreeModeToggle(state) },
+                        header = { TreeKindTabs(state) }
+                    )
+                    else -> KnowledgePane(state.knowledge, kind, state.language, Modifier.weight(1f).fillMaxWidth(), header = { TreeKindTabs(state) })
+                }
                 state.compileProgress?.let { it -> CompileProgressBar(it) }
             }
             state.isLoading -> CentredText("")
@@ -543,10 +549,20 @@ private fun LibrarySelector(app: AwbApp, state: LibraryState) {
 private fun TreeKindTabs(state: LibraryState) {
     val library = state.library ?: return
     val kinds = LibraryArtefactKind.entries
+    // then the knowledge resources
+    val knowledgeKinds = KnowledgeKind.entries
     MiniTabs(
-        titles = kinds.map { it -> "${it.title}(${it.count(library)})" },
-        selectedIndex = kinds.indexOf(state.treeKind),
-        onSelect = { it -> state.showTree(state.treeMode, kinds[it]) }
+        titles = kinds.map { it -> "${it.title}(${it.count(library)})" } + knowledgeKinds.map { it -> it.title },
+        selectedIndex = state.knowledgeKind?.let { it -> kinds.size + knowledgeKinds.indexOf(it) } ?: kinds.indexOf(state.treeKind),
+        onSelect = { it ->
+            when {
+                it < kinds.size -> {
+                    state.knowledgeKind = null
+                    state.showTree(state.treeMode, kinds[it])
+                }
+                else -> state.knowledgeKind = knowledgeKinds[it - kinds.size]
+            }
+        }
     )
 }
 

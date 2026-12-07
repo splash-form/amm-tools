@@ -41,7 +41,8 @@ archetype-repository catalogue code — see its own entry in `settings.gradle.kt
 `workbenchUi`, the UI components of the workbenches, and `bmmUi`, the BMM icons and class closure
 trees, both used by `awbGui`, and `bmmOntology`, the IRI scheme of the IKM ontologies of the BMM
 models, used by `ammParser` for those of archetype libraries, and `bmmEvaluator`, the evaluation of
-the `as_string` functions of BMM classes, used by `ammParser` for the SPLASH web templates.)
+the `as_string` functions of BMM classes, used by `ammParser` for the SPLASH web templates, and
+`terminologyUi`, the views of the terminology and units repositories, used by `awbGui`.)
 
 ## Applications
 
@@ -100,6 +101,11 @@ the `as_string` functions of BMM classes, used by `ammParser` for the SPLASH web
   Tools > ADL 1.4 codes... opens a window, kept on top, of the ADL 2 codes of the artefact selected
   with their ADL 1.4 codes (from the shredder's code map), following the selection
   (`Adl14CodesToolState`).
+  The left panel's tabs Terminology and Units (after Archetypes and Templates) show the knowledge
+  resources, the terminology and units repositories, as in the BMM workbench (`terminologyUi` of
+  bmm-tools, Task20): their trees and search, the resources opened among the archetype tabs, the
+  terminologies' texts in the language of the Language selector (which offers the terminologies'
+  languages when a resource's tab is selected), else `en`.
   File > Config... opens `awb.cfg.json` in the editor of the platform (as the BMM workbench's
   File > Config...), read again when a window is next focused.
   Compose needs Google's Maven repository (AndroidX dependencies), declared in `settings.gradle.kts`.

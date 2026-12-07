@@ -1,5 +1,7 @@
 package org.splashform.awbGui
 
+import org.splashform.terminologyUi.KnowledgeResource
+import org.splashform.terminologyUi.KnowledgeState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -324,11 +326,17 @@ fun ArchetypesToolBar(state: LibraryState, search: @Composable () -> Unit) {
 /** The choice of the language to show archetypes in, among those of [archetype] (that shown); none if null. */
 @Composable
 private fun LanguageSelector(state: LibraryState, archetype: ArchLibArchetype?) {
-    val languages = archetype?.differentialArchetype?.languagesAvailable?.sorted() ?: emptyList()
+    // a knowledge resource shown (e.g. a terminology): the languages of the terminologies
+    val isKnowledge = archetype == null && state.archetypeTabs.tabs.selected?.payload is KnowledgeResource
+    val languages = when {
+        isKnowledge -> state.knowledge.languages
+        else -> archetype?.differentialArchetype?.languagesAvailable?.sorted() ?: emptyList()
+    }
     var isExpanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { isExpanded = true }, enabled = languages.isNotEmpty()) {
-            Text("Language: ${archetype?.let { it -> shownLanguage(state, it) } ?: state.language ?: "-"} ▾", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+            val shown = archetype?.let { it -> shownLanguage(state, it) } ?: state.language ?: (if (isKnowledge) KnowledgeState.DEFAULT_LANGUAGE else "-")
+            Text("Language: $shown ▾", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
         }
         DropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
             languages.forEach { language ->
