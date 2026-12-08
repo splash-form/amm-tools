@@ -115,38 +115,37 @@ object AppConfig {
 
     // ------------ Well-known paths ------------
 
-    /** The section of the config file of the settings of the archetype tools (see [SplashConfig]). */
-    private const val TOOLS: String = "/${SplashConfig.ARCHETYPE_TOOLS}"
+    // the paths are those of SplashConfig, where all the keys of the config file are defined
 
-    const val COMPILER_VALIDATION_STRICT =  "$TOOLS/compiler/validation_strict"
-    const val COMPILER_COMPILER_QUIET =     "$TOOLS/compiler/compiler_quiet"
-    const val COMPILER_RM_FLATTENING =      "$TOOLS/compiler/rm_flattening"
-    const val COMPILER_TYPE_MARKING =       "$TOOLS/compiler/type_marking"
-    const val COMPILER_EXPORT_TPLS_AS_OPTS = "$TOOLS/compiler/export_tpls_as_opts"
+    const val COMPILER_VALIDATION_STRICT =  SplashConfig.ArchetypeTools.COMPILER_VALIDATION_STRICT
+    const val COMPILER_COMPILER_QUIET =     SplashConfig.ArchetypeTools.COMPILER_COMPILER_QUIET
+    const val COMPILER_RM_FLATTENING =      SplashConfig.ArchetypeTools.COMPILER_RM_FLATTENING
+    const val COMPILER_TYPE_MARKING =       SplashConfig.ArchetypeTools.COMPILER_TYPE_MARKING
+    const val COMPILER_EXPORT_TPLS_AS_OPTS = SplashConfig.ArchetypeTools.COMPILER_EXPORT_TPLS_AS_OPTS
 
     /**
      * Boolean: if true, generated outputs have ADL 2 coding, even from libraries whose `idCoding`
      * is `adl14` (as for the `--adl2-coding` option).
      */
-    const val EXPORT_ADL2_CODING = "$TOOLS/export/adl2_coding"
+    const val EXPORT_ADL2_CODING = SplashConfig.ArchetypeTools.EXPORT_ADL2_CODING
     // knowledge graph (kg/): the form of the archetypes used: "differential" (default), "flat" or "opt"
-    const val KG_FORM = "$TOOLS/kg/form"
+    const val KG_FORM = SplashConfig.ArchetypeTools.KG_FORM
     // IKM ontologies (kg/ikm-*.owl): whether they are written (default: no); the languages of the
     // terms and descriptions, e.g. ["en", "sv"] (default: the original language of each archetype);
     // and whether the OPTs have their definitions
-    const val KG_IKM = "$TOOLS/kg/ikm"
-    const val KG_IKM_LANGUAGES = "$TOOLS/kg/ikm_languages"
-    const val KG_IKM_OPT_DEFINITIONS = "$TOOLS/kg/ikm_opt_definitions"
+    const val KG_IKM = SplashConfig.ArchetypeTools.KG_IKM
+    const val KG_IKM_LANGUAGES = SplashConfig.ArchetypeTools.KG_IKM_LANGUAGES
+    const val KG_IKM_OPT_DEFINITIONS = SplashConfig.ArchetypeTools.KG_IKM_OPT_DEFINITIONS
 
-    const val FILE_SYSTEM_AOM_PROFILE_USER_DIRECTORY    = "$TOOLS/file_system/aom_profile_user_directory"
-    const val FILE_SYSTEM_TERMINOLOGY_DIRECTORY         = "$TOOLS/file_system/terminology_directory"
-    const val FILE_SYSTEM_EXPORT_DIRECTORY              = "$TOOLS/file_system/export_directory"
-    const val FILE_SYSTEM_HTML_EXPORT_DIRECTORY         = "$TOOLS/file_system/html_export_directory"
+    const val FILE_SYSTEM_AOM_PROFILE_USER_DIRECTORY    = SplashConfig.ArchetypeTools.FILE_SYSTEM_AOM_PROFILE_USER_DIRECTORY
+    const val FILE_SYSTEM_TERMINOLOGY_DIRECTORY         = SplashConfig.ArchetypeTools.FILE_SYSTEM_TERMINOLOGY_DIRECTORY
+    const val FILE_SYSTEM_EXPORT_DIRECTORY              = SplashConfig.ArchetypeTools.FILE_SYSTEM_EXPORT_DIRECTORY
+    const val FILE_SYSTEM_HTML_EXPORT_DIRECTORY         = SplashConfig.ArchetypeTools.FILE_SYSTEM_HTML_EXPORT_DIRECTORY
 
-    const val AUTHOR_NAME       = "$TOOLS/author_info/name"
-    const val AUTHOR_ORG        = "$TOOLS/author_info/org"
-    const val AUTHOR_COPYRIGHT  = "$TOOLS/author_info/copyright"
-    const val AUTHOR_LICENCE    = "$TOOLS/author_info/licence"
+    const val AUTHOR_NAME       = SplashConfig.ArchetypeTools.AUTHOR_NAME
+    const val AUTHOR_ORG        = SplashConfig.ArchetypeTools.AUTHOR_ORG
+    const val AUTHOR_COPYRIGHT  = SplashConfig.ArchetypeTools.AUTHOR_COPYRIGHT
+    const val AUTHOR_LICENCE    = SplashConfig.ArchetypeTools.AUTHOR_LICENCE
 
     /**
      * Map<String, String>, e.g.:
@@ -156,10 +155,10 @@ object AppConfig {
      * 		"abc": "/path/to/abd"
      * 	}
      */
-    const val REPOSITORY_LOCATIONS = "/${SplashConfig.LIBRARIES}/${SplashConfig.LOCATIONS}"
-    const val CURRENT_LIBRARY_NAME = "/${SplashConfig.LIBRARIES}/${SplashConfig.CURRENT_LIBRARY_NAME}"
+    const val REPOSITORY_LOCATIONS = SplashConfig.ArchetypeTools.LIBRARY_LOCATIONS
+    const val CURRENT_LIBRARY_NAME = SplashConfig.ArchetypeTools.CURRENT_LIBRARY
 
-    const val ARCHETYPE_VIEW_LANGUAGE = "$TOOLS/general/archetype_view_language"
+    const val ARCHETYPE_VIEW_LANGUAGE = SplashConfig.ArchetypeTools.ARCHETYPE_VIEW_LANGUAGE
 
     /**
      * Map<String, String>, e.g.:
@@ -169,7 +168,7 @@ object AppConfig {
      * 		"snomed": "org.snomed"
      * 	}
      */
-    const val NAMESPACES = "$TOOLS/general/namespaces"
+    const val NAMESPACES = SplashConfig.ArchetypeTools.NAMESPACES
 
     /**
      * Map<String, String>, e.g.:
@@ -180,5 +179,5 @@ object AppConfig {
      * 		"openehr":  "http://openehr.org/id/\$code_string"
      * 	}
      */
-    const val TERMINOLOGY_URL_TEMPLATES = "$TOOLS/terminology/url_templates"
+    const val TERMINOLOGY_URL_TEMPLATES = SplashConfig.ArchetypeTools.TERMINOLOGY_URL_TEMPLATES
 }

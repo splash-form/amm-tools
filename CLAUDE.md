@@ -95,9 +95,10 @@ mode, against forms flattened without expanding use_nodes.
 
 Both read the config file of all the SPLASH tools, `~/.config/splash/splash-wb.cfg.json`
 (`SplashConfig` of grammar-tools' `grammarUtils`; `awb --cfg <file>` for another): the archetype
-libraries from its `libraries` (`locations`, `current_library_name`), the reference models from
+libraries from its `archetype_libraries` (`locations`, `current_library_name`), the reference models from
 its `reference_models` (see `ArchetypeEnv.loadReferenceModels`), and awb's own settings from its
-`archetype_tools` (`compiler`, `export`, `kg`, `author_info`, ...; `AppConfig`). While there is no
+`archetype_tools` (`compiler`, `export`, `kg`, `author_info`, ...) and `terminology`
+(`namespaces`, `url_templates`) (`AppConfig`, its paths those of `SplashConfig.ArchetypeTools`). While there is no
 such file, the config files of earlier versions (`awb.cfg.json`, `bmmwb.cfg.json`) are read
 instead (`SplashConfig.rootOf`); the SPLASH WorkBench makes it from them on its first start.
 
