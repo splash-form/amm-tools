@@ -1,6 +1,7 @@
 package org.splashform.awb
 
 import org.splashform.grammarUtils.config.AppConfigFileReader
+import org.splashform.grammarUtils.config.SplashConfig
 import java.io.File
 
 /**
@@ -16,7 +17,8 @@ object AppConfig {
     fun init(file: File) {
         cfgFilePath = file.absolutePath
         check(!::reader.isInitialized) { "AppConfig.init() called more than once" }
-        reader = AppConfigFileReader.fromFile(file)
+        // while there is no default config file, the legacy files are read (see SplashConfig.rootOf)
+        reader = AppConfigFileReader.fromJson(SplashConfig.rootOf(file).toString())
     }
 
     // Keep file path for use in error reporting
@@ -113,41 +115,38 @@ object AppConfig {
 
     // ------------ Well-known paths ------------
 
-    const val COMPILER_VALIDATION_STRICT =  "/compiler/validation_strict"
-    const val COMPILER_COMPILER_QUIET =     "/compiler/compiler_quiet"
-    const val COMPILER_RM_FLATTENING =      "/compiler/rm_flattening"
-    const val COMPILER_TYPE_MARKING =       "/compiler/type_marking"
-    const val COMPILER_EXPORT_TPLS_AS_OPTS = "/compiler/export_tpls_as_opts"
+    /** The section of the config file of the settings of the archetype tools (see [SplashConfig]). */
+    private const val TOOLS: String = "/${SplashConfig.ARCHETYPE_TOOLS}"
+
+    const val COMPILER_VALIDATION_STRICT =  "$TOOLS/compiler/validation_strict"
+    const val COMPILER_COMPILER_QUIET =     "$TOOLS/compiler/compiler_quiet"
+    const val COMPILER_RM_FLATTENING =      "$TOOLS/compiler/rm_flattening"
+    const val COMPILER_TYPE_MARKING =       "$TOOLS/compiler/type_marking"
+    const val COMPILER_EXPORT_TPLS_AS_OPTS = "$TOOLS/compiler/export_tpls_as_opts"
 
     /**
      * Boolean: if true, generated outputs have ADL 2 coding, even from libraries whose `idCoding`
      * is `adl14` (as for the `--adl2-coding` option).
      */
-    const val EXPORT_ADL2_CODING = "/export/adl2_coding"
+    const val EXPORT_ADL2_CODING = "$TOOLS/export/adl2_coding"
     // knowledge graph (kg/): the form of the archetypes used: "differential" (default), "flat" or "opt"
-    const val KG_FORM = "/kg/form"
+    const val KG_FORM = "$TOOLS/kg/form"
     // IKM ontologies (kg/ikm-*.owl): whether they are written (default: no); the languages of the
     // terms and descriptions, e.g. ["en", "sv"] (default: the original language of each archetype);
     // and whether the OPTs have their definitions
-    const val KG_IKM = "/kg/ikm"
-    const val KG_IKM_LANGUAGES = "/kg/ikm_languages"
-    const val KG_IKM_OPT_DEFINITIONS = "/kg/ikm_opt_definitions"
+    const val KG_IKM = "$TOOLS/kg/ikm"
+    const val KG_IKM_LANGUAGES = "$TOOLS/kg/ikm_languages"
+    const val KG_IKM_OPT_DEFINITIONS = "$TOOLS/kg/ikm_opt_definitions"
 
-    const val FILE_SYSTEM_AOM_PROFILE_USER_DIRECTORY    = "/file_system/aom_profile_user_directory"
-    const val FILE_SYSTEM_TERMINOLOGY_DIRECTORY         = "/file_system/terminology_directory"
-    const val FILE_SYSTEM_EXPORT_DIRECTORY              = "/file_system/export_directory"
-    const val FILE_SYSTEM_HTML_EXPORT_DIRECTORY         = "/file_system/html_export_directory"
+    const val FILE_SYSTEM_AOM_PROFILE_USER_DIRECTORY    = "$TOOLS/file_system/aom_profile_user_directory"
+    const val FILE_SYSTEM_TERMINOLOGY_DIRECTORY         = "$TOOLS/file_system/terminology_directory"
+    const val FILE_SYSTEM_EXPORT_DIRECTORY              = "$TOOLS/file_system/export_directory"
+    const val FILE_SYSTEM_HTML_EXPORT_DIRECTORY         = "$TOOLS/file_system/html_export_directory"
 
-    const val AUTHOR_NAME       = "/author_info/name"
-    const val AUTHOR_ORG        = "/author_info/org"
-    const val AUTHOR_COPYRIGHT  = "/author_info/copyright"
-    const val AUTHOR_LICENCE    = "/author_info/licence"
-
-    /**
-     * No longer used: the reference models are those of the BMM config file (`bmmwb.cfg.json`,
-     * see `BmmEnv.readConfig`); this entry of the awb config file, if any, is ignored.
-     */
-    const val REFERENCE_MODELS = "/reference_models"
+    const val AUTHOR_NAME       = "$TOOLS/author_info/name"
+    const val AUTHOR_ORG        = "$TOOLS/author_info/org"
+    const val AUTHOR_COPYRIGHT  = "$TOOLS/author_info/copyright"
+    const val AUTHOR_LICENCE    = "$TOOLS/author_info/licence"
 
     /**
      * Map<String, String>, e.g.:
@@ -157,10 +156,10 @@ object AppConfig {
      * 		"abc": "/path/to/abd"
      * 	}
      */
-    const val REPOSITORY_LOCATIONS = "/repository/locations"
-    const val CURRENT_LIBRARY_NAME = "/repository/current_library_name"
+    const val REPOSITORY_LOCATIONS = "/${SplashConfig.LIBRARIES}/${SplashConfig.LOCATIONS}"
+    const val CURRENT_LIBRARY_NAME = "/${SplashConfig.LIBRARIES}/${SplashConfig.CURRENT_LIBRARY_NAME}"
 
-    const val ARCHETYPE_VIEW_LANGUAGE = "/general/archetype_view_language"
+    const val ARCHETYPE_VIEW_LANGUAGE = "$TOOLS/general/archetype_view_language"
 
     /**
      * Map<String, String>, e.g.:
@@ -170,7 +169,7 @@ object AppConfig {
      * 		"snomed": "org.snomed"
      * 	}
      */
-    const val NAMESPACES = "/general/namespaces"
+    const val NAMESPACES = "$TOOLS/general/namespaces"
 
     /**
      * Map<String, String>, e.g.:
@@ -181,5 +180,5 @@ object AppConfig {
      * 		"openehr":  "http://openehr.org/id/\$code_string"
      * 	}
      */
-    const val TERMINOLOGY_URL_TEMPLATES = "/terminology/url_templates"
+    const val TERMINOLOGY_URL_TEMPLATES = "$TOOLS/terminology/url_templates"
 }

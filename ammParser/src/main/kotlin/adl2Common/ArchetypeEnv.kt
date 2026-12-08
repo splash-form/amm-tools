@@ -21,13 +21,13 @@ object ArchetypeEnv {
         get() = workspace.libraries
 
     /**
-     * Load the reference models: the BMM repositories of the BMM config file [bmmConfigFile] (see
-     * [BmmEnv.readConfig]), each compiled (unless compiled already). Returns the problems found:
+     * Load the reference models: the BMM repositories of the config file [configFile] of the
+     * SPLASH tools (see [BmmEnv.readConfig]), each compiled (unless compiled already). Returns the problems found:
      * why the file could not be read, the reference models that are not directories, those whose
      * repository could not be compiled; empty if none.
      */
-    fun loadReferenceModels(bmmConfigFile: File = BmmEnv.DEFAULT_CONFIG_FILE): List<String> {
-        val configError = BmmEnv.readConfig(bmmConfigFile)
+    fun loadReferenceModels(configFile: File = BmmEnv.DEFAULT_CONFIG_FILE): List<String> {
+        val configError = BmmEnv.readConfig(configFile)
         val failed = BmmEnv.bmmRepositories.values.distinct()
             .filter { it -> it.bmmModels.isEmpty() }
             .mapNotNull { repository ->

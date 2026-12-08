@@ -57,6 +57,11 @@ known to work with. Later, a newer manifest may be fetched from a known URL (not
 
 ### Config
 
+(Done since: all the SPLASH tools now share one config file, `splash-wb.cfg.json`, located and
+laid out by `SplashConfig` in grammar-tools' `grammarUtils`, made from `bmmwb.cfg.json` and
+`awb.cfg.json` on the app's first start. The OS-specific location below is to be set there, in one
+place.)
+
 The config files (`awb.cfg.json`, `bmmwb.cfg.json`) are generated from the manifest on first run,
 then kept by the tools as now (windows, outputs, settings). They live in the usual config directory
 of each OS:

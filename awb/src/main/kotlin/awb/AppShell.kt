@@ -4,12 +4,12 @@ import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.awb.AppConfig
 import org.splashform.awb.AppConfig.CURRENT_LIBRARY_NAME
 import org.splashform.awb.AppConfig.REPOSITORY_LOCATIONS
-import org.splashform.awb.AppDefinitions.AWB_CFG_FILENAME
 import org.splashform.awb.AwbAppSettings
 import org.splashform.bmmCompiler.BmmEnv
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.LoggerConfig
+import org.splashform.grammarUtils.config.SplashConfig
 import java.io.File
 
 object AppShell {
@@ -23,18 +23,18 @@ object AppShell {
             } ?: LogLevel.WARN)
 
         // -------------------- Set up config file access --------------------
-        // check if source directory actually valid
-        val cfgFilePath = "${AwbAppSettings.cfgFileDir}${File.separator}$AWB_CFG_FILENAME"
-        val cfgFileFile = File(cfgFilePath)
-        if (!cfgFileFile.exists() || !cfgFileFile.isFile)
+        // the config file of the SPLASH tools (while there is no default one, the legacy files are read)
+        val cfgFileFile = AwbAppSettings.cfgFile?.let { it -> File(it) }?.let { it -> if (it.isDirectory) File(it, SplashConfig.DEFAULT_FILE.name) else it }
+            ?: SplashConfig.DEFAULT_FILE
+        val cfgFilePath = cfgFileFile.path
+        if (cfgFileFile != SplashConfig.DEFAULT_FILE && !cfgFileFile.isFile)
             throw IllegalArgumentException("Error: '$cfgFilePath' is not a valid config file")
         AppConfig.init(cfgFileFile)
 
-        // -------------------- read RMs: the repositories of the BMM config file --------------------
-        val bmmConfigFile = AwbAppSettings.bmmCfgFile?.let { it -> File(it) } ?: BmmEnv.DEFAULT_CONFIG_FILE
-        ArchetypeEnv.loadReferenceModels(bmmConfigFile).forEach { it -> Logger.warn { it } }
+        // -------------------- read RMs: the reference models of the config file --------------------
+        ArchetypeEnv.loadReferenceModels(cfgFileFile).forEach { it -> Logger.warn { it } }
         if (BmmEnv.bmmModels.isEmpty())
-            throw RuntimeException("Error: no reference models loaded from ${bmmConfigFile.path} (${BmmEnv.REFERENCE_MODELS})")
+            throw RuntimeException("Error: no reference models loaded from $cfgFilePath (${BmmEnv.REFERENCE_MODELS})")
 
         // ---------- Read archetype libraries - each is a repository, usually a Git repository root point -----------
         if (AppConfig.hasPath(REPOSITORY_LOCATIONS)) {

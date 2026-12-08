@@ -23,14 +23,12 @@ import org.splashform.grammarUtils.LogLevel
 import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.logger.CompilerOptions
 import org.splashform.terminology.TerminologyEnv
+import org.splashform.grammarUtils.config.SplashConfig
 import java.io.File
 
 object AwbAppSettings {
-    // location of App config file
-    var cfgFileDir: String = "./awb.cfg"
-
-    // the BMM config file, of the reference models; if not set, BmmEnv.DEFAULT_CONFIG_FILE
-    var bmmCfgFile: String? = null
+    // the config file of the SPLASH tools (or a directory holding it); if not set, SplashConfig.DEFAULT_FILE
+    var cfgFile: String? = null
     var logging: String = "warn"
 
     // if set, compile the current library: COMPILE_ALL, or a regex matching archetype ids
@@ -55,18 +53,11 @@ fun parseArgs(args: Array<String>) {
     // in one process (e.g. an embedding host invoking awb.main() repeatedly).
     val parser = ArgParser(PROGRAM_NAME)
 
-    val cfgFileDir by parser.option(
+    val cfgFile by parser.option(
         type = ArgType.String,
         fullName = "cfg",
         shortName = "c",
-        description = "location of awb.cfg file"
-    ).required()
-
-    val bmmCfgFile by parser.option(
-        type = ArgType.String,
-        fullName = "bmm-cfg",
-        shortName = "b",
-        description = "location of the BMM config file, of the reference models (default ~/.config/splash/bmmwb.cfg.json)"
+        description = "config file of the SPLASH tools, or a directory holding ${SplashConfig.DEFAULT_FILE.name} (default ${SplashConfig.DEFAULT_FILE})"
     )
 
     val logging by parser.option(
@@ -105,8 +96,7 @@ fun parseArgs(args: Array<String>) {
     parser.parse(args)
 
     // set the global config
-    AwbAppSettings.cfgFileDir = cfgFileDir
-    AwbAppSettings.bmmCfgFile = bmmCfgFile
+    AwbAppSettings.cfgFile = cfgFile
     AwbAppSettings.logging = logging
     AwbAppSettings.compile = compile
     AwbAppSettings.adl2Coding = adl2Coding
@@ -121,7 +111,7 @@ fun parseOrFail(args: Array<String>) {
     try {
         parseArgs(args)
     } catch (e: Exception) {
-        val usage = "Usage:\n  $PROGRAM_NAME -c|--cfg <cfg file location> [-b|--bmm-cfg <BMM config file>] [--logging <debug | trace | info | warn | error>] " +
+        val usage = "Usage:\n  $PROGRAM_NAME [-c|--cfg <config file>] [--logging <debug | trace | info | warn | error>] " +
             "[-k|--compile <${AwbAppSettings.COMPILE_ALL} | archetype id regex>] [-a|--adl2-coding] [--convert-adl14 <repository directory>]"
         System.err.println("Error: ${e.message}")
         System.err.println()

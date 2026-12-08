@@ -68,7 +68,7 @@ templates (the elements left out counted in `pathsTruncated`, and logged on expo
 from the constraints, else per builtin type. `SwtWriter` writes it flat or
 structured. Exported as `ExportOutput.SWT_FLAT` / `SWT_STRUCTURED` to
 `gen/swt/opt/<id>.swt.flat.json` / `.swt.structured.json`; shown in the archetype workbench's OPT tab (SWT flat,
-SWT structured; splash-wb), the choice of RM attributes kept in `awb.cfg.json` (`swt_rm_attributes`).
+SWT structured; splash-wb), the choice of RM attributes kept in the config file (`swt_rm_attributes`).
 
 The IKM ontologies (`org.splashform.archetypeIkm`, Task014) are OWL (RDF/XML, via Eclipse RDF4J)
 versions of a library, in `kg/ikm-<safe model id>-<library>.owl`, one per BMM model, importing the
@@ -93,9 +93,13 @@ reference libraries: flattening its differential gives its flat form again, and 
 a copy of the library with the differentials, in ADL, as the sources; and the same in ADL 1.4
 mode, against forms flattened without expanding use_nodes.
 
-Both read the archetype libraries from `~/.config/splash/awb.cfg.json` (`repository.locations`),
-and the reference models from the BMM tools' `~/.config/splash/bmmwb.cfg.json`
-(`reference_models`, see `ArchetypeEnv.loadReferenceModels`).
+Both read the config file of all the SPLASH tools, `~/.config/splash/splash-wb.cfg.json`
+(`SplashConfig` of grammar-tools' `grammarUtils`; `awb --cfg <file>` for another): the archetype
+libraries from its `libraries` (`locations`, `current_library_name`), the reference models from
+its `reference_models` (see `ArchetypeEnv.loadReferenceModels`), and awb's own settings from its
+`archetype_tools` (`compiler`, `export`, `kg`, `author_info`, ...; `AppConfig`). While there is no
+such file, the config files of earlier versions (`awb.cfg.json`, `bmmwb.cfg.json`) are read
+instead (`SplashConfig.rootOf`); the SPLASH WorkBench makes it from them on its first start.
 
 The ADL 1.4 converter (`adl14Converter`, package `org.splashform.adl14Converter`, Task16)
 converts a repository's ADL 1.4 archetypes (`adl14/`) to legacy ADL 2 (`adl2/`: ADL 2 syntax
