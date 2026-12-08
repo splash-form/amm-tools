@@ -10,15 +10,14 @@
               <build path="$PROJECT_DIR$/../bmm-tools" name="bmm-tools">
                 <projects>
                   <project path="$PROJECT_DIR$/../bmm-tools" />
+                  <project path="$PROJECT_DIR$/../bmm-tools/bmmEvaluator" />
                   <project path="$PROJECT_DIR$/../bmm-tools/bmmModel" />
                   <project path="$PROJECT_DIR$/../bmm-tools/bmmOntology" />
                   <project path="$PROJECT_DIR$/../bmm-tools/bmmParser" />
                   <project path="$PROJECT_DIR$/../bmm-tools/bmmPublish" />
-                  <project path="$PROJECT_DIR$/../bmm-tools/bmmUi" />
-                  <project path="$PROJECT_DIR$/../bmm-tools/bmmWorkbench" />
                   <project path="$PROJECT_DIR$/../bmm-tools/elParser" />
                   <project path="$PROJECT_DIR$/../bmm-tools/grammarTest" />
-                  <project path="$PROJECT_DIR$/../bmm-tools/workbenchUi" />
+                  <project path="$PROJECT_DIR$/../bmm-tools/terminology" />
                 </projects>
               </build>
               <build path="$PROJECT_DIR$/../bmm-tools/buildSrc" name="buildSrc">
@@ -53,23 +52,22 @@
         <option name="modules">
           <set>
             <option value="$PROJECT_DIR$" />
+            <option value="$PROJECT_DIR$/adl14Converter" />
             <option value="$PROJECT_DIR$/ammModel" />
             <option value="$PROJECT_DIR$/ammParser" />
             <option value="$PROJECT_DIR$/ammUtils" />
             <option value="$PROJECT_DIR$/awb" />
-            <option value="$PROJECT_DIR$/awbGui" />
             <option value="$PROJECT_DIR$/buildSrc" />
             <option value="$PROJECT_DIR$/../bmm-tools" />
+            <option value="$PROJECT_DIR$/../bmm-tools/bmmEvaluator" />
             <option value="$PROJECT_DIR$/../bmm-tools/bmmModel" />
             <option value="$PROJECT_DIR$/../bmm-tools/bmmOntology" />
             <option value="$PROJECT_DIR$/../bmm-tools/bmmParser" />
             <option value="$PROJECT_DIR$/../bmm-tools/bmmPublish" />
-            <option value="$PROJECT_DIR$/../bmm-tools/bmmUi" />
-            <option value="$PROJECT_DIR$/../bmm-tools/bmmWorkbench" />
             <option value="$PROJECT_DIR$/../bmm-tools/buildSrc" />
             <option value="$PROJECT_DIR$/../bmm-tools/elParser" />
             <option value="$PROJECT_DIR$/../bmm-tools/grammarTest" />
-            <option value="$PROJECT_DIR$/../bmm-tools/workbenchUi" />
+            <option value="$PROJECT_DIR$/../bmm-tools/terminology" />
             <option value="$PROJECT_DIR$/../grammar-tools" />
             <option value="$PROJECT_DIR$/../grammar-tools/buildSrc" />
             <option value="$PROJECT_DIR$/../grammar-tools/grammar-core" />
