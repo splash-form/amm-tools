@@ -17,7 +17,6 @@ object AppConfig {
     fun init(file: File) {
         cfgFilePath = file.absolutePath
         check(!::reader.isInitialized) { "AppConfig.init() called more than once" }
-        // while there is no default config file, the legacy files are read (see SplashConfig.rootOf)
         reader = AppConfigFileReader.fromJson(SplashConfig.rootOf(file).toString())
     }
 

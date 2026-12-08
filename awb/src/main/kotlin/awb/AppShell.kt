@@ -23,11 +23,11 @@ object AppShell {
             } ?: LogLevel.WARN)
 
         // -------------------- Set up config file access --------------------
-        // the config file of the SPLASH tools (while there is no default one, the legacy files are read)
+        // the config file of the SPLASH tools
         val cfgFileFile = AwbAppSettings.cfgFile?.let { it -> File(it) }?.let { it -> if (it.isDirectory) File(it, SplashConfig.DEFAULT_FILE.name) else it }
             ?: SplashConfig.DEFAULT_FILE
         val cfgFilePath = cfgFileFile.path
-        if (cfgFileFile != SplashConfig.DEFAULT_FILE && !cfgFileFile.isFile)
+        if (!cfgFileFile.isFile)
             throw IllegalArgumentException("Error: '$cfgFilePath' is not a valid config file")
         AppConfig.init(cfgFileFile)
 

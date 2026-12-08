@@ -98,9 +98,7 @@ Both read the config file of all the SPLASH tools, `~/.config/splash/splash-wb.c
 libraries from its `archetype_libraries` (`locations`, `current_library_name`), the reference models from
 its `reference_models` (see `ArchetypeEnv.loadReferenceModels`), and awb's own settings from its
 `archetype_tools` (`compiler`, `export`, `kg`, `author_info`, ...) and `terminology`
-(`namespaces`, `url_templates`) (`AppConfig`, its paths those of `SplashConfig.ArchetypeTools`). While there is no
-such file, the config files of earlier versions (`awb.cfg.json`, `bmmwb.cfg.json`) are read
-instead (`SplashConfig.rootOf`); the SPLASH WorkBench makes it from them on its first start.
+(`namespaces`, `url_templates`) (`AppConfig`, its paths those of `SplashConfig.ArchetypeTools`).
 
 The ADL 1.4 converter (`adl14Converter`, package `org.splashform.adl14Converter`, Task16)
 converts a repository's ADL 1.4 archetypes (`adl14/`) to legacy ADL 2 (`adl2/`: ADL 2 syntax
