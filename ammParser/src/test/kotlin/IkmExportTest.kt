@@ -309,10 +309,10 @@ class IkmExportTest {
     private fun assertCatalogue(catalogue: File, ontologyFile: String) {
         assertTrue(catalogue.isFile, "no catalogue")
         val entries = Regex("""<uri name="([^"]+)" uri="([^"]+)"/>""").findAll(catalogue.readText()).associate { it -> it.groupValues[1] to it.groupValues[2] }
-        val rmIris = RmOntologyIris("org.openehr_healthcare", "1.1.0")
+        val rmIris = RmOntologyIris("org.openehr_domain-healthcare", "1.1.0")
         assertEquals(ontologyFile, entries[vocab.scheme.ontology(ontologyFile.removeSuffix(IkmLibraryExporter.FILE_EXTENSION))])
-        assertEquals("ikm-org.openehr_healthcare.owl", entries[rmIris.ontologyIri])
-        assertEquals("ikm-org.openehr_healthcare.owl", entries[rmIris.ontologyVersionIri])
+        assertEquals("ikm-org.openehr_domain-healthcare.owl", entries[rmIris.ontologyIri])
+        assertEquals("ikm-org.openehr_domain-healthcare.owl", entries[rmIris.ontologyVersionIri])
         // as in the catalogue of the IKM openEHR package
         assertEquals("ikmopenehr.owl", entries["http://bki.skane.se/ikm/id/ontology/ikmopenehr/_history/20261110-openehr1"])
         assertEquals("tirs.owl", entries["http://bki.skane.se/tirs/ont/_history/20261110-openehr1"])
@@ -341,7 +341,7 @@ class IkmExportTest {
             val summary = libraryInterface.exportIkm(outputDir = outputDir, optDefinitions = optDefinitions, languages = languages)
             assertEquals(0, summary.failed, "export failures: $summary")
             val files = outputDir.listFiles().orEmpty().filter { it -> IkmLibraryExporter.isOntologyFile(it, libraryInterface.ikmLibraryName) }
-            assertEquals(listOf("ikm-org.openehr_healthcare-adl2-tpl.owl"), files.map { it -> it.name })
+            assertEquals(listOf("ikm-org.openehr_domain-healthcare-adl2-tpl.owl"), files.map { it -> it.name })
             assertEquals(summary.filesWritten, files.size)
             assertCatalogue(File(outputDir, IkmCatalogue.FILE_NAME), files.first().name)
             check(files.first().inputStream().use { it -> Rio.parse(it, "", RDFFormat.RDFXML) }, summary)
