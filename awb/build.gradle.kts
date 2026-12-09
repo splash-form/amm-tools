@@ -4,6 +4,8 @@ plugins {
     kotlin("jvm")
     id("convention.build-convention")
     id("kotlin-publish")
+    // the `run` task (and `installDist`/`distZip`) of the command-line tool
+    application
 }
 
 val bmmToolsVersion = extra["bmmToolsVersion"]
@@ -27,4 +29,9 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation("org.splashform:testFixtures:$grammarToolsVersion")
+}
+
+application {
+    // App.kt declares `@file:JvmName("ArchetypeWorkbench")`
+    mainClass = "org.splashform.awb.ArchetypeWorkbench"
 }

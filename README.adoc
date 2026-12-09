@@ -1,0 +1,176 @@
+= amm-tools
+:toc: macro
+:toclevels: 1
+
+Tools for openEHR archetypes and templates, in https://specifications.openehr.org/releases/AM/development/ADL2.html[ADL 2^] and the https://specifications.openehr.org/releases/AM/development/AOM2.html[AOM 2^] (Archetype Object Model), for SPLASH and openEHR.
+
+Status: in active development; used by https://github.com/splash-form/splash-wb[splash-wb^].
+
+toc::[]
+
+== The SPLASH toolchain
+
+The SPLASH tools are four repositories, each building on the ones before it:
+
+[cols="1,4"]
+|===
+| https://github.com/splash-form/grammar-tools[grammar-tools^]
+| The ANTLR grammars shared by the parsers (identifiers, primitive types and values), the ODIN parser, common utilities, and the config file of the SPLASH tools.
+
+| https://github.com/splash-form/bmm-tools[bmm-tools^]
+| BMM: the meta-model, the BMML parser and compiler, the expression language, the specification and ontology publishers, and the terminology and units repositories.
+
+| https://github.com/splash-form/amm-tools[amm-tools^]
+| Archetypes (ADL 2 / AOM 2): parsing, compiling, flattening, templates and operational templates, ADL 1.4 conversion, exports and reports; the `awb` command-line tool.
+
+| https://github.com/splash-form/splash-wb[splash-wb^]
+| The SPLASH WorkBench, the desktop application over all of the above.
+|===
+
+Dependencies run one way: grammar-tools → bmm-tools → amm-tools → splash-wb. Each repository includes the ones before it as Gradle https://docs.gradle.org/current/userguide/composite_builds.html[composite builds^], so they are cloned side by side in one parent directory, and a change in any of them is picked up at once, with no publishing step.
+
+== Contents
+
+[cols="1,4"]
+|===
+| Module | Contents
+
+| `ammModel`
+| The AOM 2 model in Kotlin: archetypes, templates and template overlays, operational templates, constraints, terminology, rules; ADL 2 codes and their ADL 1.4 forms.
+
+| `ammParser`
+| The archetype compiler and its services: parsing ADL 2 (via the shredded form of each artefact), validation, flattening and specialisation, operational templates, the comparator (the differential form of a flat archetype), serialisers (ADL 2, JSON), archetype libraries and their catalogue, exports, reports and statistics, the knowledge graph and IKM ontologies of a library, and the SPLASH web templates of OPTs.
+
+| `ammUtils`
+| Utilities: object graphs.
+
+| `adl14Converter`
+| The conversion of an ADL 1.4 repository to (legacy) ADL 2: archetypes (`.adl`), and templates from OET (`.oet`) and the Archetype Designer (`.t.json`), with logs of each conversion.
+
+| `awb`
+| The command-line archetype tool (see <<Running>>).
+|===
+
+== Requirements
+
+* A JDK to run Gradle (17 or later). The build itself targets Java 17, and downloads that JDK if it is missing (Gradle toolchains, with the Foojay resolver).
+* Git.
+* Clones of https://github.com/splash-form/grammar-tools[grammar-tools^] and https://github.com/splash-form/bmm-tools[bmm-tools^] beside this one.
+
+To use the archetype tools, you also need the BMM reference models of the archetypes (e.g. the openEHR models, `openehr-bmm`), archetype libraries, and, for ADL 1.4 conversion and value sets, the SPLASH https://github.com/splashlang/terminology[terminology^] and https://github.com/splashlang/units[units^] repositories.
+
+== Getting the source
+
+[source,shell]
+----
+mkdir splashform && cd splashform
+git clone https://github.com/splash-form/grammar-tools.git
+git clone https://github.com/splash-form/bmm-tools.git
+git clone https://github.com/splash-form/amm-tools.git
+----
+
+== Building from source
+
+The repository includes the Gradle wrapper:
+
+[source,shell]
+----
+cd amm-tools
+./gradlew build    # compile, generate the parsers, and run the tests (the sibling repositories included)
+./gradlew test     # the tests only
+./gradlew clean
+----
+
+The build includes grammar-tools and bmm-tools as composite builds (see `settings.gradle.kts`), referring to their modules by coordinate. The ADL parsers are generated from the `.g4` grammars by https://github.com/Strumenta/antlr-kotlin[antlr-kotlin^], importing those of grammar-tools and bmm-tools at source level.
+
+Some tests need archetype libraries and reference models at fixed locations on the developer's machine (e.g. the openEHR BMM models, the CKM mirror): see the tests themselves.
+
+== Running
+
+=== The `awb` command-line tool
+
+`awb` opens the archetype libraries of the config file (shredding their sources), and optionally converts an ADL 1.4 repository, or compiles the libraries and writes their outputs: exports (differential ADL 2 and JSON, flat JSON, OPTs in ADL 2) into `gen/`, the reports into `reports/`, and the knowledge graph (and, if configured, the IKM ontologies) into `kg/`, in each library.
+
+[source,shell]
+----
+./gradlew :awb:run --args="[options]"
+----
+
+In IntelliJ IDEA, the same can be run as a Kotlin run configuration of the main class `org.splashform.awb.ArchetypeWorkbench` (module `amm-tools.awb.main`). `./gradlew :awb:installDist` builds a runnable copy, with a start script, in `awb/build/install/awb`. The options:
+
+[cols="1,3"]
+|===
+| Option | Meaning
+
+| `-c`, `--cfg` | The config file, or a directory holding `splash-wb.cfg.json` (default: `~/.config/splash/splash-wb.cfg.json`, see <<Configuration>>).
+| `-k`, `--compile` | Compile the libraries (`all`, or a regular expression matching archetype ids), then write their outputs.
+| `-a`, `--adl2-coding` | Write the outputs with ADL 2 codes, even from ADL 1.4-coded libraries.
+| `--convert-adl14` | Convert the ADL 1.4 archetypes (`adl14/`) of the repository at this directory to legacy ADL 2 (`adl2/`), before any compile.
+| `-r`, `--compiler-reporting-level` | The compiler's reporting level: `warn` (default) or `error`.
+| `-l`, `--logging-level` | The logging level: `debug`, `trace`, `info`, `warn` (default) or `error`.
+|===
+
+== Configuration
+
+The archetype tools read the config file of all the SPLASH tools, `~/.config/splash/splash-wb.cfg.json`, which must exist: the archetype libraries (`archetype_libraries`), the reference models (`reference_models`), the terminology (`terminology`) and the settings of `awb` (`archetype_tools`). For example:
+
+[source,json]
+----
+{
+  "global_logging_level": "warn",
+  "reference_models": {
+    "openehr": "/path/to/openehr-bmm"
+  },
+  "terminology": {
+    "repository": "/path/to/terminology",
+    "units_repository": "/path/to/units"
+  },
+  "archetype_libraries": {
+    "locations": {
+      "my-library": "/path/to/archetype-library"
+    },
+    "current_library_name": "my-library"
+  },
+  "archetype_tools": {
+    "kg": { "form": "differential", "ikm": false }
+  }
+}
+----
+
+An archetype library is a directory with a library definition file (`_repo.json`) and its sources (ADL 2 in `adl2/`, and possibly ADL 1.4 in `adl14/`); the tools write into it (`adl2-shredded/`, `gen/`, `reports/`, `kg/`, `logs/`). The SPLASH WorkBench writes and maintains the config file; all its keys are defined in `SplashConfig` (grammar-tools, module `grammarUtils`).
+
+== Using as a library
+
+The modules are published as `org.splashform:<module>` (version: `ammToolsVersion` in `gradle.properties`); e.g. to compile archetype libraries, `ammParser`.
+
+For development against the sources, include this repository and the ones before it as composite builds, as splash-wb does:
+
+[source,kotlin]
+----
+includeBuild("../grammar-tools")
+includeBuild("../bmm-tools")
+includeBuild("../amm-tools")
+----
+
+== Development
+
+* Open the repository in IntelliJ IDEA as a Gradle project: it shows the modules of grammar-tools and bmm-tools beside its own.
+* The shared build logic is in convention plugins in `buildSrc`; dependency versions are in `gradle.properties` and `gradle/libs.versions.toml`. The build uses the Gradle build and configuration caches.
+* `CLAUDE.md` holds detailed notes on the modules, the compiler, the converters and the outputs.
+
+== Documentation
+
+* https://specifications.openehr.org/releases/AM/development/ADL2.html[ADL 2 specification^]
+* https://specifications.openehr.org/releases/AM/development/AOM2.html[AOM 2 specification^]
+* https://specifications.openehr.org/releases/AM/development/OPT2.html[OPT 2 specification^]
+* https://specifications.openehr.org/releases/LANG/development/bmm3.html[BMM specification^] (the reference models)
+
+== Licence
+
+GNU Affero General Public License, version 3: see link:LICENSE[LICENSE].
+
+Copyright (c) Ars Semantica, UK.
+
+== Contributing
+
+Issues and pull requests are welcome on https://github.com/splash-form/amm-tools[GitHub^]. Please open an issue to discuss a significant change before starting on it.
