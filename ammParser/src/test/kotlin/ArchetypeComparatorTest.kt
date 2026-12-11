@@ -7,7 +7,7 @@ import org.splashform.amm2Comparator.NodeIdLcs
 import org.splashform.amm2Validator.ArchetypePathAnalyser
 import org.splashform.amm2Flattener.ArchetypeFlattener
 import org.splashform.amm2Flattener.RmFlattener
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
@@ -334,13 +334,13 @@ class ArchetypeComparatorTest {
      * comparison fail: the flat form keeps the node prohibited, with occurrences {0}.)
      */
     private fun addsLanguages(ara: ArchLibArchetype, parent: AuthoredArchetype): Boolean {
-        val diff = ara.safeDifferentialArchetype as AuthoredArchetype
+        val diff = ara.safeDifferentialArchetyped as AuthoredArchetype
         val parentLanguages = parent.terminology.termDefinitions.keys + parent.translations.keys
         return !parentLanguages.containsAll(diff.terminology.termDefinitions.keys + diff.translations.keys)
     }
 
     private fun removesOrAdds(ara: ArchLibArchetype, parent: AuthoredArchetype): Boolean {
-        val diff = ara.safeDifferentialArchetype as AuthoredArchetype
+        val diff = ara.safeDifferentialArchetyped as AuthoredArchetype
         var prohibits = false
         CIterator(diff.definition).doAllOnEntry { node, _ ->
             if (node is CObject && node.isProhibited && node.parent?.children?.none { it -> it !== node && it.nodeId.startsWith(node.nodeId + ".") } != false)
@@ -356,7 +356,7 @@ class ArchetypeComparatorTest {
      */
     private fun savedForm(ara: ArchLibArchetype, cache: MutableMap<String, AuthoredArchetype>): AuthoredArchetype =
         cache.getOrPut(ara.id.physicalId) {
-            val diff = ara.safeDifferentialArchetype as AuthoredArchetype
+            val diff = ara.safeDifferentialArchetyped as AuthoredArchetype
             val parent = ara.specialisationParent
             if (parent != null)
                 ArchetypeFlattener.flatten(savedForm(parent, cache), diff, ara.refModel)
@@ -375,9 +375,9 @@ class ArchetypeComparatorTest {
      * overrides) that only a use_node can express, which the comparator doesn't restore.
      */
     private fun redefinesByUseNode(ara: ArchLibArchetype): Boolean {
-        val parentDepth = ara.safeDifferentialArchetype.specialisationDepth - 1
+        val parentDepth = ara.safeDifferentialArchetyped.specialisationDepth - 1
         var result = false
-        CIterator(ara.safeDifferentialArchetype.definition).doAllOnEntry { node, _ ->
+        CIterator(ara.safeDifferentialArchetyped.definition).doAllOnEntry { node, _ ->
             if (node is CComplexObjectProxy && Adl2TermCodeTools.isValidCode(node.nodeId) && Adl2TermCodeTools.codeExistsAtLevel(node.nodeId, parentDepth))
                 result = true
         }
@@ -414,7 +414,7 @@ class ArchetypeComparatorTest {
                 val flatParent = requireNotNull(ara.specialisationParent).safeFlatArchetype
                 val flat = ara.safeFlatArchetype
                 val diff = requireNotNull(ArchetypeComparator.differential(flatParent, flat, ara.refModel))
-                sourceNodes += nodeCount(ara.safeDifferentialArchetype)
+                sourceNodes += nodeCount(ara.safeDifferentialArchetyped)
                 generatedNodes += nodeCount(diff)
                 File(OUTPUT_DIR, "${repoPath.name}/$id.adls").also { it -> it.parentFile.mkdirs() }
                     .writeText(ArchetypeAdl2Serialiser().serialise(diff))
@@ -433,10 +433,10 @@ class ArchetypeComparatorTest {
         assertTrue(problems.isEmpty(), "${problems.size} of ${specialised.size} not round-tripped:\n" + problems.take(10).joinToString("\n"))
     }
 
-    /** The nodes of the definition of [archetype]. */
-    private fun nodeCount(archetype: Archetype): Int {
+    /** The nodes of the definition of [archetyped]. */
+    private fun nodeCount(archetyped: Archetyped): Int {
         var result = 0
-        CIterator(archetype.definition).doAllOnEntry { _, _ -> result++ }
+        CIterator(archetyped.definition).doAllOnEntry { _, _ -> result++ }
         return result
     }
 

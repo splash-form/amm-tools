@@ -1,7 +1,7 @@
 package org.splashform.aom2.persistence
 
 import org.splashform.aom2.model.archetype.RmOverlay
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.archetype.Assertion
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.MultiplicityInterval
@@ -40,78 +40,74 @@ object AomToDto {
 
     // ---------------- Archetypes ----------------
 
-    /** The DTO of [archetype]; plain [Archetype]s (neither authored nor overlays) aren't supported. */
-    fun archetype(archetype: Archetype): ArchetypeDto = when (archetype) {
+    /** The DTO of [archetyped]; plain [Archetyped]s (neither authored nor overlays) aren't supported. */
+    fun archetype(archetyped: Archetyped): ArchetypeDto = when (archetyped) {
         is OperationalTemplate -> OperationalTemplateDto(
-            archetypeId = archetype.archetypeId.physicalId,
-            parentArchetypeId = archetype.parentArchetypeId,
-            isGenerated = archetype.isGenerated,
-            adlVersion = archetype.adlVersion,
-            rmRelease = archetype.rmRelease,
-            uid = archetype.uid,
-            buildUid = archetype.buildUid,
-            isControlled = archetype.isControlled,
-            otherMetadata = archetype.otherMetadata.toMap(),
-            description = description(archetype.description),
-            translations = translations(archetype.translations),
-            definition = complexObject(archetype.definition),
-            rules = rules(archetype.rules),
-            rmOverlay = rmOverlay(archetype.rmOverlay),
-            terminology = terminology(archetype.terminology),
-            annotations = annotations(archetype.annotations),
-            componentTerminologies = archetype.componentTerminologies.mapValues { (_, compTerminology) -> terminology(compTerminology) }
+            archetypeId = archetyped.archetypeId.physicalId,
+            parentArchetypeId = archetyped.parentArchetypeId,
+            isGenerated = archetyped.isGenerated,
+            adlVersion = archetyped.adlVersion,
+            rmRelease = archetyped.rmRelease,
+            uid = archetyped.uid,
+            buildUid = archetyped.buildUid,
+            definition = complexObject(archetyped.definition),
+            rules = rules(archetyped.rules),
+            rmOverlay = rmOverlay(archetyped.rmOverlay),
+            terminology = terminology(archetyped.terminology, ofOpt = true),
+            annotations = annotations(archetyped.annotations),
+            componentTerminologies = archetyped.componentTerminologies.mapValues { (_, compTerminology) -> terminology(compTerminology, ofOpt = true) }
         )
 
         is Template -> TemplateDto(
-            archetypeId = archetype.archetypeId.physicalId,
-            parentArchetypeId = archetype.parentArchetypeId,
-            isGenerated = archetype.isGenerated,
-            adlVersion = archetype.adlVersion,
-            rmRelease = archetype.rmRelease,
-            uid = archetype.uid,
-            buildUid = archetype.buildUid,
-            isControlled = archetype.isControlled,
-            otherMetadata = archetype.otherMetadata.toMap(),
-            description = description(archetype.description),
-            translations = translations(archetype.translations),
-            definition = complexObject(archetype.definition),
-            rules = rules(archetype.rules),
-            rmOverlay = rmOverlay(archetype.rmOverlay),
-            terminology = terminology(archetype.terminology),
-            annotations = annotations(archetype.annotations),
-            overlayIds = archetype.overlays.toList()
+            archetypeId = archetyped.archetypeId.physicalId,
+            parentArchetypeId = archetyped.parentArchetypeId,
+            isGenerated = archetyped.isGenerated,
+            adlVersion = archetyped.adlVersion,
+            rmRelease = archetyped.rmRelease,
+            uid = archetyped.uid,
+            buildUid = archetyped.buildUid,
+            isControlled = archetyped.isControlled,
+            otherMetadata = archetyped.otherMetadata.toMap(),
+            description = description(archetyped.description),
+            translations = translations(archetyped.translations),
+            definition = complexObject(archetyped.definition),
+            rules = rules(archetyped.rules),
+            rmOverlay = rmOverlay(archetyped.rmOverlay),
+            terminology = terminology(archetyped.terminology),
+            annotations = annotations(archetyped.annotations),
+            overlayIds = archetyped.overlays.toList()
         )
 
         is AuthoredArchetype -> AuthoredArchetypeDto(
-            archetypeId = archetype.archetypeId.physicalId,
-            parentArchetypeId = archetype.parentArchetypeId,
-            isGenerated = archetype.isGenerated,
-            adlVersion = archetype.adlVersion,
-            rmRelease = archetype.rmRelease,
-            uid = archetype.uid,
-            buildUid = archetype.buildUid,
-            isControlled = archetype.isControlled,
-            otherMetadata = archetype.otherMetadata.toMap(),
-            description = description(archetype.description),
-            translations = translations(archetype.translations),
-            definition = complexObject(archetype.definition),
-            rules = rules(archetype.rules),
-            rmOverlay = rmOverlay(archetype.rmOverlay),
-            terminology = terminology(archetype.terminology),
-            annotations = annotations(archetype.annotations)
+            archetypeId = archetyped.archetypeId.physicalId,
+            parentArchetypeId = archetyped.parentArchetypeId,
+            isGenerated = archetyped.isGenerated,
+            adlVersion = archetyped.adlVersion,
+            rmRelease = archetyped.rmRelease,
+            uid = archetyped.uid,
+            buildUid = archetyped.buildUid,
+            isControlled = archetyped.isControlled,
+            otherMetadata = archetyped.otherMetadata.toMap(),
+            description = description(archetyped.description),
+            translations = translations(archetyped.translations),
+            definition = complexObject(archetyped.definition),
+            rules = rules(archetyped.rules),
+            rmOverlay = rmOverlay(archetyped.rmOverlay),
+            terminology = terminology(archetyped.terminology),
+            annotations = annotations(archetyped.annotations)
         )
 
         is TemplateOverlay -> TemplateOverlayDto(
-            archetypeId = archetype.archetypeId.physicalId,
-            parentArchetypeId = archetype.parentArchetypeId,
-            isGenerated = archetype.isGenerated,
-            definition = complexObject(archetype.definition),
-            rules = rules(archetype.rules),
-            rmOverlay = rmOverlay(archetype.rmOverlay),
-            terminology = terminology(archetype.terminology)
+            archetypeId = archetyped.archetypeId.physicalId,
+            parentArchetypeId = archetyped.parentArchetypeId,
+            isGenerated = archetyped.isGenerated,
+            definition = complexObject(archetyped.definition),
+            rules = rules(archetyped.rules),
+            rmOverlay = rmOverlay(archetyped.rmOverlay),
+            terminology = terminology(archetyped.terminology)
         )
 
-        else -> throw IllegalArgumentException("unsupported archetype class ${archetype::class.simpleName} for ${archetype.archetypeId.physicalId}")
+        else -> throw IllegalArgumentException("unsupported archetype class ${archetyped::class.simpleName} for ${archetyped.archetypeId.physicalId}")
     }
 
     private fun rules(rules: List<Assertion>?): List<AssertionDto>? = rules?.map { it -> assertion(it) }
@@ -162,8 +158,9 @@ object AomToDto {
 
     // ---------------- Terminology ----------------
 
-    fun terminology(terminology: ArchetypeTerminology): TerminologyDto = TerminologyDto(
-        originalLanguage = terminology.originalLanguage,
+    /** The DTO of [terminology]; without its original language if [ofOpt] (that of an operational template, which has none). */
+    fun terminology(terminology: ArchetypeTerminology, ofOpt: Boolean = false): TerminologyDto = TerminologyDto(
+        originalLanguage = terminology.originalLanguage.takeUnless { ofOpt },
         conceptCode = terminology.conceptCode,
         termDefinitions = terminology.termDefinitions.mapValues { (_, terms) ->
             terms.mapValues { (_, term) -> ArchetypeTermDto(term.text, term.description, term.otherItems.toMap()) }

@@ -1,6 +1,6 @@
 package org.splashform.amm2Validator
 
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.constraint.CIterator
 import org.splashform.aom2.model.primitive.CTerminologyCode
@@ -20,7 +20,7 @@ object AmmPostParseProcessor {
 
     // ---------------- Commands ----------------
 
-    fun execute(target: Archetype, refModel: BmmModel) {
+    fun execute(target: Archetyped, refModel: BmmModel) {
         updateAmmMappedTypes(target, refModel)
         updateLifecycleState(target, refModel)
     }
@@ -31,7 +31,7 @@ object AmmPostParseProcessor {
     private const val TERMINOLOGY_CODE_TYPE_NAME: String = "TERMINOLOGY_CODE"
 
     /** Find any types that have an AMM profile type mapping and write the mapping in. */
-    private fun updateAmmMappedTypes(target: Archetype, refModel: BmmModel) {
+    private fun updateAmmMappedTypes(target: Archetyped, refModel: BmmModel) {
         val mapping = refModel.ammProfile?.aomRmTypeMappings?.entries
             ?.firstOrNull { it -> it.key.equals(TERMINOLOGY_CODE_TYPE_NAME, ignoreCase = true) }?.value
             ?: return
@@ -50,7 +50,7 @@ object AmmPostParseProcessor {
      * else set initial` also resets an already *valid* state to the initial one, which is
      * evidently a bug; here a valid state is left alone.
      */
-    private fun updateLifecycleState(target: Archetype, refModel: BmmModel) {
+    private fun updateLifecycleState(target: Archetyped, refModel: BmmModel) {
         if (target is AuthoredArchetype) {
             val description = target.description
             val profile = refModel.ammProfile

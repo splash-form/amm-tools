@@ -19,7 +19,8 @@ import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_TEMPLATE_OVERLAY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_TERMINOLOGY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_RM_OVERLAY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_UID
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.ArchetypedArtefact
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.archetype.Template
@@ -50,62 +51,64 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
 
     override val formatItems: Map<Int, String> = NATIVE_FORMAT_ITEMS
 
-    /** Serialise [archetype] to ADL2 text; [lang] is the language of any linguistic elements in the definition. */
-    fun serialise(archetype: Archetype, lang: String = archetype.originalLanguage): String =
-        serialiseArchetype(archetype, lang, false)
+    /** Serialise [archetyped] to ADL2 text; [lang] is the language of any linguistic elements in the definition. */
+    fun serialise(archetyped: Archetyped, lang: String = archetyped.defaultLanguage): String =
+        serialiseArchetype(archetyped, lang, false)
 
     /**
-     * Serialise [archetype] to ADL2 text as a template overlay, i.e. with the `template_overlay`
+     * Serialise [archetyped] to ADL2 text as a template overlay, i.e. with the `template_overlay`
      * keyword, no meta-data, and only the specialise statement, definition and terminology
      * sections, as in the source form of a template. Used for the flat forms of template overlays,
      * which are flat copies of their parents, and therefore authored archetypes; [lang] as for
      * [serialise].
      */
-    fun serialiseAsOverlay(archetype: Archetype, lang: String = archetype.originalLanguage): String =
-        serialiseArchetype(archetype, lang, true)
+    fun serialiseAsOverlay(archetyped: Archetyped, lang: String = archetyped.defaultLanguage): String =
+        serialiseArchetype(archetyped, lang, true)
 
     // ---------------- Implementation ----------------
 
-    /** Serialise [archetype] to ADL2 text, as a template overlay if [asOverlay]. */
-    private fun serialiseArchetype(archetype: Archetype, lang: String, asOverlay: Boolean): String {
+    /** Serialise [archetyped] to ADL2 text, as a template overlay if [asOverlay]. */
+    private fun serialiseArchetype(archetyped: Archetyped, lang: String, asOverlay: Boolean): String {
         val odinWriter = OdinSyntaxWriter()
 
         // serialise the languages and description
         var langSerialised = ""
         var descSerialised = ""
-        if (archetype is AuthoredArchetype && !asOverlay) {
-            langSerialised = odinWriter.languageSection(archetype.originalLanguage, archetype.translations)
-            descSerialised = odinWriter.descriptionSection(archetype.description)
-        }
+        if (archetyped is AuthoredArchetype && !asOverlay) {
+            langSerialised = odinWriter.languageSection(archetyped.originalLanguage, archetyped.translations)
+            descSerialised = odinWriter.descriptionSection(archetyped.description)
+        } else if (archetyped is OperationalTemplate)
+            // an OPT has no original language, translations or description: just its languages
+            langSerialised = odinWriter.optLanguageSection(archetyped.languagesAvailable.sorted())
 
         // serialise the CADL2 part - just the definition
-        val visitor = Cadl2SyntaxSerialiser(archetype, lang)
-        CObjectVisitorIterator(archetype.definition, visitor).doAll()
+        val visitor = Cadl2SyntaxSerialiser(archetyped, lang)
+        CObjectVisitorIterator(archetyped.definition, visitor).doAll()
         visitor.finalise()
         val defSerialised = visitor.result.toString()
 
         // rm_overlay
-        val rmOverlaySerialised = archetype.rmOverlay?.takeIf { it -> !it.isEmpty }?.let { it -> odinWriter.rmOverlaySection(it) } ?: ""
+        val rmOverlaySerialised = archetyped.rmOverlay?.takeIf { it -> !it.isEmpty }?.let { it -> odinWriter.rmOverlaySection(it) } ?: ""
 
         // terminology
-        val termSerialised = odinWriter.terminologySection(archetype.terminology)
+        val termSerialised = odinWriter.terminologySection(archetyped.terminology)
 
         // annotations
-        val annotations = if (asOverlay) null else (archetype as? AuthoredArchetype)?.annotations
+        val annotations = if (asOverlay) null else (archetyped as? ArchetypedArtefact)?.annotations
         val annSerialised = if (annotations != null && !annotations.isEmpty()) odinWriter.annotationsSection(annotations) else ""
 
         // OPT only: component_terminologies section
-        val compTermsSerialised = if (archetype is OperationalTemplate && archetype.componentTerminologies.isNotEmpty())
-            odinWriter.componentTerminologiesSection(archetype.componentTerminologies)
+        val compTermsSerialised = if (archetyped is OperationalTemplate && archetyped.componentTerminologies.isNotEmpty())
+            odinWriter.componentTerminologiesSection(archetyped.componentTerminologies)
         else
             ""
 
         // put it all together
-        return serialiseFromParts(archetype, asOverlay, langSerialised, descSerialised, defSerialised, rmOverlaySerialised, termSerialised, annSerialised, compTermsSerialised)
+        return serialiseFromParts(archetyped, asOverlay, langSerialised, descSerialised, defSerialised, rmOverlaySerialised, termSerialised, annSerialised, compTermsSerialised)
     }
 
     private fun serialiseFromParts(
-        archetype: Archetype,
+        archetyped: Archetyped,
         asOverlay: Boolean,
         langSerialised: String,
         descSerialised: String,
@@ -119,10 +122,10 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
         append(formatItem(FMT_DOC_STYLES))
         append(formatItem(FMT_START_BODY))
 
-        append(archetypeIdSerialised(archetype, asOverlay))
+        append(archetypeIdSerialised(archetyped, asOverlay))
 
         // specialise statement
-        archetype.parentArchetypeId?.let { pid ->
+        archetyped.parentArchetypeId?.let { pid ->
             append(applyStyle(symbol(SYM_SPECIALIZE), STYLE_KEYWORD) + formatItem(FMT_NEWLINE))
             append(createIndent(1) + pid + formatItem(FMT_NEWLINE))
             append(formatItem(FMT_NEWLINE))
@@ -178,34 +181,37 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
     }
 
     /** Artefact type, top-level meta-data and archetype id, followed by a blank line. */
-    private fun archetypeIdSerialised(archetype: Archetype, asOverlay: Boolean): String = buildString {
-        val archKwStr = StringBuilder(symbol(if (asOverlay) SYM_TEMPLATE_OVERLAY else artefactTypeSymbol(archetype)))
+    private fun archetypeIdSerialised(archetyped: Archetyped, asOverlay: Boolean): String = buildString {
+        val archKwStr = StringBuilder(symbol(if (asOverlay) SYM_TEMPLATE_OVERLAY else artefactTypeSymbol(archetyped)))
 
-        if (archetype is AuthoredArchetype && !asOverlay) {
+        if (archetyped is ArchetypedArtefact && !asOverlay) {
+            // the authoring metadata, of an authored archetype (not of an OPT)
+            val authored = archetyped as? AuthoredArchetype
+            val otherMetadata = authored?.otherMetadata ?: emptyMap()
             val kwList = mutableListOf<String>()
 
             // adl_version
-            kwList.add(symbol(SYM_ADL_VERSION) + "=" + if (archetype.isDifferential) archetype.adlVersion else Adl2SyntaxDefinitions.LATEST_ADL_VERSION)
+            kwList.add(symbol(SYM_ADL_VERSION) + "=" + if (archetyped.isDifferential) archetyped.adlVersion else Adl2SyntaxDefinitions.LATEST_ADL_VERSION)
 
             // rm_release
-            kwList.add(symbol(SYM_RM_RELEASE) + "=" + archetype.rmRelease)
+            kwList.add(symbol(SYM_RM_RELEASE) + "=" + archetyped.rmRelease)
 
             // is_controlled flag
             val controlledKey = symbol(SYM_IS_CONTROLLED)
-            if (archetype.isControlled || archetype.otherMetadata[controlledKey] == "true")
+            if (authored?.isControlled == true || otherMetadata[controlledKey] == "true")
                 kwList.add(controlledKey)
 
             // is_generated flag
             val generatedKey = symbol(SYM_IS_GENERATED)
-            if (archetype.isGenerated || archetype.otherMetadata[generatedKey] == "true")
+            if (archetyped.isGenerated || otherMetadata[generatedKey] == "true")
                 kwList.add(generatedKey)
 
             // uid, build_uid
-            archetype.uid?.let { it -> kwList.add(symbol(SYM_UID) + "=" + it) }
-            archetype.buildUid?.let { it -> kwList.add(symbol(SYM_BUILD_UID) + "=" + it) }
+            archetyped.uid?.let { it -> kwList.add(symbol(SYM_UID) + "=" + it) }
+            archetyped.buildUid?.let { it -> kwList.add(symbol(SYM_BUILD_UID) + "=" + it) }
 
             // other meta-data; flags (recorded with the value "true") are output as their key only
-            archetype.otherMetadata.forEach { (key, value) ->
+            otherMetadata.forEach { (key, value) ->
                 if (key != controlledKey && key != generatedKey)
                     kwList.add(if (value == "true") key else "$key=$value")
             }
@@ -214,13 +220,13 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
         }
 
         append(applyStyle(archKwStr.toString(), STYLE_KEYWORD) + formatItem(FMT_NEWLINE))
-        append(createIndent(1) + applyStyle(archetype.archetypeId.physicalId, STYLE_IDENTIFIER) + formatItem(FMT_NEWLINE))
+        append(createIndent(1) + applyStyle(archetyped.archetypeId.physicalId, STYLE_IDENTIFIER) + formatItem(FMT_NEWLINE))
         append(formatItem(FMT_NEWLINE))
     }
 
-    /** Symbol for the artefact type keyword of [archetype]. */
-    private fun artefactTypeSymbol(archetype: Archetype): Int =
-        when (archetype) {
+    /** Symbol for the artefact type keyword of [archetyped]. */
+    private fun artefactTypeSymbol(archetyped: Archetyped): Int =
+        when (archetyped) {
             is OperationalTemplate -> SYM_OPERATIONAL_TEMPLATE
             is Template -> SYM_TEMPLATE
             is TemplateOverlay -> SYM_TEMPLATE_OVERLAY

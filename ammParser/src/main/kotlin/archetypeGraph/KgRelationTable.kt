@@ -1,6 +1,6 @@
 package org.splashform.archetypeGraph
 
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.archetypeLibrary.ArchLibArchetype
 import org.splashform.archetypeLibrary.ArchLibAuthoredArchetype
 import org.splashform.archetypeLibrary.ArchLibTemplateOverlay
@@ -15,8 +15,8 @@ data class KgRelation(val source: String, val relation: String, val target: Stri
 /** Extractor of a kind of relation of a knowledge graph. */
 interface KgRelationExtractor {
 
-    /** Relations of [ala], whose form used is [archetype]. */
-    fun relations(ala: ArchLibAuthoredArchetype, archetype: Archetype, view: KgLibraryView): List<KgRelation>
+    /** Relations of [ala], whose form used is [archetyped]. */
+    fun relations(ala: ArchLibAuthoredArchetype, archetyped: Archetyped, view: KgLibraryView): List<KgRelation>
 
     /** Relations generated once all the archetypes have been processed. */
     fun finalRelations(view: KgLibraryView): List<KgRelation> = emptyList()
@@ -71,7 +71,7 @@ object SpecialisationRelations : KgRelationExtractor {
 
     const val RELATION: String = "specialises"
 
-    override fun relations(ala: ArchLibAuthoredArchetype, archetype: Archetype, view: KgLibraryView): List<KgRelation> =
+    override fun relations(ala: ArchLibAuthoredArchetype, archetyped: Archetyped, view: KgLibraryView): List<KgRelation> =
         listOfNotNull(ala.parentRef?.let { ref -> view.archetypeUri(ref) }?.let { it -> KgRelation(view.archetypeUri(ala), RELATION, it) })
 }
 
@@ -92,15 +92,15 @@ object UsesRelations : KgRelationExtractor {
 
     private const val ANY_PATTERN: String = ".*"
 
-    override fun relations(ala: ArchLibAuthoredArchetype, archetype: Archetype, view: KgLibraryView): List<KgRelation> {
+    override fun relations(ala: ArchLibAuthoredArchetype, archetyped: Archetyped, view: KgLibraryView): List<KgRelation> {
         val source = view.archetypeUri(ala)
         val targetRefs = linkedSetOf<String>()
-        archetype.suppliersIndex.keys.forEach { ref ->
+        archetyped.suppliersIndex.keys.forEach { ref ->
             val supplier = view.library.archetypeMatchingRef(ref)
             targetRefs.add(if (supplier is ArchLibTemplateOverlay) supplier.parentRef ?: ref else ref)
         }
         val slotTargetIds = linkedSetOf<String>()
-        archetype.slotIndex.forEach { slot ->
+        archetyped.slotIndex.forEach { slot ->
             val slotIds = SlotArchetypeIds(slot)
             slotTargetIds.addAll(slotIds.ids)
             slotIds.unresolved.filter { it -> it != ANY_PATTERN }.forEach { it ->
@@ -117,13 +117,13 @@ object RmTypeRelations : KgRelationExtractor {
 
     const val RELATION: String = "has_rm_type"
 
-    override fun relations(ala: ArchLibAuthoredArchetype, archetype: Archetype, view: KgLibraryView): List<KgRelation> =
-        listOfNotNull(rootClass(ala, archetype)?.let { it -> KgRelation(view.archetypeUri(ala), RELATION, view.uriScheme.bmmClassUri(it)) })
+    override fun relations(ala: ArchLibAuthoredArchetype, archetyped: Archetyped, view: KgLibraryView): List<KgRelation> =
+        listOfNotNull(rootClass(ala, archetyped)?.let { it -> KgRelation(view.archetypeUri(ala), RELATION, view.uriScheme.bmmClassUri(it)) })
 
-    /** The BMM class of the root node of [archetype] (the base class, if generic), if the RM has it. */
-    fun rootClass(ala: ArchLibAuthoredArchetype, archetype: Archetype): BmmClass? {
+    /** The BMM class of the root node of [archetyped] (the base class, if generic), if the RM has it. */
+    fun rootClass(ala: ArchLibAuthoredArchetype, archetyped: Archetyped): BmmClass? {
         val model = ala.refModel
-        val rmTypeName = archetype.definition.rmTypeName
+        val rmTypeName = archetyped.definition.rmTypeName
         return if (model.hasClassDefinition(rmTypeName)) model.classDefinition(rmTypeName) else null
     }
 }
@@ -141,8 +141,8 @@ class BmmIsARelations : KgRelationExtractor {
     /** Root classes of the archetypes, by URI. */
     private val rootClasses: MutableMap<String, BmmClass> = linkedMapOf()
 
-    override fun relations(ala: ArchLibAuthoredArchetype, archetype: Archetype, view: KgLibraryView): List<KgRelation> {
-        RmTypeRelations.rootClass(ala, archetype)?.let { it -> rootClasses.putIfAbsent(view.uriScheme.bmmClassUri(it), it) }
+    override fun relations(ala: ArchLibAuthoredArchetype, archetyped: Archetyped, view: KgLibraryView): List<KgRelation> {
+        RmTypeRelations.rootClass(ala, archetyped)?.let { it -> rootClasses.putIfAbsent(view.uriScheme.bmmClassUri(it), it) }
         return emptyList()
     }
 

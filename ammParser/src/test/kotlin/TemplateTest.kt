@@ -8,7 +8,10 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.splashform.amm2Materializer.MATERIALIZER_JSON
 import org.splashform.aom2.common.AmmDefinitions
+import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.archetype.Template
+import org.splashform.aom2.persistence.AomToDto
+import org.splashform.aom2.persistence.DtoToAom
 import org.splashform.aom2.model.archetype.TemplateOverlay
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
@@ -85,13 +88,13 @@ class TemplateTest {
     fun templateAndOverlaysCompile() {
         val template = compileTemplate(CLINICAL_INFO_ID)
         assertEquals(CompilationState.VALIDATED, template.compilationState, template.errors.statuses.toString())
-        assertIs<Template>(template.safeDifferentialArchetype)
-        assertEquals(CLINICAL_INFO_OVERLAY_IDS, (template.safeDifferentialArchetype as Template).overlays)
+        assertIs<Template>(template.safeDifferentialArchetyped)
+        assertEquals(CLINICAL_INFO_OVERLAY_IDS, (template.safeDifferentialArchetyped as Template).overlays)
         assertIs<Template>(template.flatTemplate)
 
         template.overlays.forEach { overlay ->
             assertEquals(CompilationState.VALIDATED, overlay.compilationState, "${overlay.id.physicalId}: ${overlay.errors.statuses}")
-            assertIs<TemplateOverlay>(overlay.safeDifferentialArchetype)
+            assertIs<TemplateOverlay>(overlay.safeDifferentialArchetyped)
         }
     }
 
@@ -128,6 +131,42 @@ class TemplateTest {
         // OPT paths
         assertEquals("/content[Allergies & adverse reactions]", opt.annotatedPath("/content[id0.2]", "en", false))
         assertEquals("/content[id0.2]/data[id3:openEHR-EHR-EVALUATION.t_clinical_info_ds_sf-1.v1.0.0]", opt.optPath("/content[id0.2]/data[id3]"))
+    }
+
+    /**
+     * An OPT is an archetyped artefact, not an authored resource: it has the adl_version,
+     * rm_release, uid and build_uid of its template, no description or translations, and keeps
+     * them through its ADL2 form and its DTO (JSON) form.
+     */
+    @Test
+    fun operationalTemplateHasArtefactParts() {
+        val template = compileTemplate(CLINICAL_INFO_ID)
+        val opt = template.opt
+        val flat = template.flatTemplate
+        assertEquals(flat.rmRelease, opt.rmRelease)
+        assertEquals(flat.uid, opt.uid)
+        assertEquals(flat.buildUid, opt.buildUid)
+
+        val header = template.serialiseOptAdl2().lineSequence().first()
+        assertTrue(header.contains("rm_release=${opt.rmRelease}"), header)
+        opt.uid?.let { it -> assertTrue(header.contains("uid=$it"), header) }
+        // no original language, translations or description: just its languages
+        val adl = template.serialiseOptAdl2()
+        assertFalse(adl.lineSequence().any { it -> it.trim() == "description" })
+        assertFalse(adl.contains("original_language"))
+        assertTrue(adl.contains("languages = <" + opt.languagesAvailable.sorted().joinToString { it -> "[ISO_639-1::$it]" }), adl.substringBefore("definition"))
+        val dto = AomToDto.archetype(opt) as org.splashform.aom2.persistence.OperationalTemplateDto
+        assertEquals(null, dto.terminology.originalLanguage)
+        assertTrue(dto.componentTerminologies.values.all { it -> it.originalLanguage == null })
+        assertEquals("en", opt.defaultLanguage)
+
+        val copy = assertIs<OperationalTemplate>(DtoToAom.archetype(AomToDto.archetype(opt), false))
+        assertEquals(opt.adlVersion, copy.adlVersion)
+        assertEquals(opt.rmRelease, copy.rmRelease)
+        assertEquals(opt.uid, copy.uid)
+        assertEquals(opt.buildUid, copy.buildUid)
+        assertEquals(opt.annotations?.isEmpty() ?: true, copy.annotations?.isEmpty() ?: true)
+        assertEquals(opt.componentTerminologies.keys, copy.componentTerminologies.keys)
     }
 
     /**

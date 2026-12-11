@@ -35,7 +35,7 @@ import kotlin.collections.iterator
  *
  * [rulesIndex] exists but is always empty, since parsed rule expressions are not converted yet.
  */
-open class Archetype protected constructor(
+open class Archetyped protected constructor(
     archetypeId: ArchetypeHrid,
     definition: CComplexObject,
     terminology: ArchetypeTerminology
@@ -47,8 +47,8 @@ open class Archetype protected constructor(
         const val DEFAULT_LANGUAGE: String = "en"
 
         /** Make from pieces, typically obtained by parsing. */
-        fun make(archetypeId: ArchetypeHrid, definition: CComplexObject, terminology: ArchetypeTerminology): Archetype =
-            Archetype(archetypeId, definition, terminology)
+        fun make(archetypeId: ArchetypeHrid, definition: CComplexObject, terminology: ArchetypeTerminology): Archetyped =
+            Archetyped(archetypeId, definition, terminology)
 
         /** Make from all possible items. */
         fun makeAll(
@@ -57,20 +57,20 @@ open class Archetype protected constructor(
             definition: CComplexObject,
             rules: List<Assertion>?,
             terminology: ArchetypeTerminology
-        ): Archetype {
+        ): Archetyped {
             require(rules == null || rules.isNotEmpty()) { "Invariants_valid" }
-            return Archetype(archetypeId, definition, terminology).also {
+            return Archetyped(archetypeId, definition, terminology).also {
                 it.parentArchetypeId = parentArchetypeId
                 it.rules = rules?.toMutableList()
             }
         }
 
         /** Make a new differential-form archetype. */
-        fun makeEmptyDifferential(archetypeId: ArchetypeHrid, originalLanguage: String): Archetype {
+        fun makeEmptyDifferential(archetypeId: ArchetypeHrid, originalLanguage: String): Archetyped {
             require(originalLanguage.isNotEmpty()) { "Language_valid" }
             val terminology = ArchetypeTerminology.makeDifferentialEmpty(originalLanguage, 0)
             val definition = CComplexObject(archetypeId.rmClass, terminology.conceptCode)
-            return Archetype(archetypeId, definition, terminology).also {
+            return Archetyped(archetypeId, definition, terminology).also {
                 it.isValid = true
                 it.isDifferential = true
             }
@@ -82,11 +82,11 @@ open class Archetype protected constructor(
             archetypeId: ArchetypeHrid,
             parentId: String,
             originalLanguage: String
-        ): Archetype {
+        ): Archetyped {
             require(originalLanguage.isNotEmpty()) { "Language_valid" }
             val terminology = ArchetypeTerminology.makeDifferentialEmpty(originalLanguage, specDepth)
             val definition = CComplexObject(archetypeId.rmClass, terminology.conceptCode)
-            return Archetype(archetypeId, definition, terminology).also {
+            return Archetyped(archetypeId, definition, terminology).also {
                 it.isValid = true
                 it.isDifferential = true
                 it.parentArchetypeId = parentId
@@ -94,7 +94,7 @@ open class Archetype protected constructor(
         }
 
         /** A default, empty differential archetype of RM type ENTRY. */
-        fun default(): Archetype = makeEmptyDifferential(ArchetypeHrid.makeDefault(), DEFAULT_LANGUAGE)
+        fun default(): Archetyped = makeEmptyDifferential(ArchetypeHrid.makeDefault(), DEFAULT_LANGUAGE)
     }
 
     // -------- Access (Stored) --------
@@ -140,7 +140,12 @@ open class Archetype protected constructor(
 
     // -------- Access --------
 
-    open val originalLanguage: String
+    /**
+     * The language to show or serialise texts in when none is asked for: the original language
+     * of its terminology; for an operational template, which has no original language, see
+     * [OperationalTemplate.defaultLanguage].
+     */
+    open val defaultLanguage: String
         get() = terminology.originalLanguage
 
     open val languagesAvailable: Set<String>
@@ -582,8 +587,8 @@ open class Archetype protected constructor(
     // -------- Duplication --------
 
     /** A deep copy of this archetype. Equivalent of the Eiffel `deep_twin`. */
-    open fun deepCopy(): Archetype =
-        Archetype(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(), terminology.deepCopy())
+    open fun deepCopy(): Archetyped =
+        Archetyped(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(), terminology.deepCopy())
             .also { it -> copyStateTo(it) }
 
     /**
@@ -591,7 +596,15 @@ open class Archetype protected constructor(
      * a new archetype made by [deepCopy], or by one of the `makeFromOther` functions of
      * [Template]/[OperationalTemplate] (the Eiffel `make_from_other`).
      */
-    internal open fun copyStateTo(target: Archetype) {
+    internal open fun copyStateTo(target: Archetyped) {
+        copyArchetypedStateTo(target)
+    }
+
+    /**
+     * Copy the state of this class (not of a descendant) to [target], as [copyStateTo] does: e.g.
+     * of a [Template] to the [OperationalTemplate] made from it, of another class.
+     */
+    internal fun copyArchetypedStateTo(target: Archetyped) {
         target.parentArchetypeId = parentArchetypeId
         // assertions are immutable, so can be shared with the copy
         target.rules = rules?.toMutableList()
@@ -611,7 +624,7 @@ open class Archetype protected constructor(
      * terminology is reduced to [diff]'s languages, and its original language set from it), and
      * the definition root node id.
      */
-    open fun overlayDifferential(diff: Archetype) {
+    open fun overlayDifferential(diff: Archetyped) {
         require(isFlat) { "Is_flat" }
         require(diff.isDifferential) { "Differential_valid" }
         require(diff.specialisationDepth == specialisationDepth + 1) { "Valid_specialisation_relationship" }
@@ -622,7 +635,7 @@ open class Archetype protected constructor(
 
         // adjust languages
         terminology.reduceLanguagesTo(diff.terminology.languagesAvailable)
-        setOriginalLanguage(diff.originalLanguage)
+        setOriginalLanguage(diff.terminology.originalLanguage)
 
         // set definition root code to the one from `diff`
         definition.setRootNodeId(diff.conceptId)

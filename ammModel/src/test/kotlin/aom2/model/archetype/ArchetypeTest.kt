@@ -6,7 +6,7 @@ import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.aom2.model.terminology.ArchetypeTerm
 import org.splashform.aom2.model.terminology.ValueSet
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.Assertion
 import org.splashform.aom2.model.archetype.MultiplicityInterval
@@ -37,11 +37,11 @@ import kotlin.test.assertTrue
  * from the constraint-model constructors — demonstrating that the converted model can represent
  * a real, non-trivial archetype's structure, occurrences, terminology and value set in memory.
  */
-private fun buildLabTestPanelArchetype(): Archetype {
+private fun buildLabTestPanelArchetype(): Archetyped {
     val archetypeId = ArchetypeHrid.makeFromString("openEHR-EHR-CLUSTER.lab_test_panel.v1.0.0")
-    val archetype = Archetype.makeEmptyDifferential(archetypeId, "en")
+    val archetyped = Archetyped.makeEmptyDifferential(archetypeId, "en")
 
-    val root = archetype.definition
+    val root = archetyped.definition
     root.rmTypeName = "CLUSTER"
     // makeEmptyDifferential already gave root the terminology's concept code (id1) as its node id.
 
@@ -72,7 +72,7 @@ private fun buildLabTestPanelArchetype(): Archetype {
     otherDetail.addInclude(Assertion("archetype_id/value matches {/.*/}"))
     rootItems.putChild(otherDetail)
 
-    val terminology = archetype.terminology
+    val terminology = archetyped.terminology
     terminology.replaceTermDefinitionItem("en", "id1", "text", "Laboratory test panel")
     terminology.replaceTermDefinitionItem("en", "id1", "description", "Laboratory test results as a single value or in a panel/battery format.")
     terminology.putNewDefinition(ArchetypeTerm.makeAll("id2", "Result Value", "Actual value of the result."))
@@ -85,7 +85,7 @@ private fun buildLabTestPanelArchetype(): Archetype {
     terminology.putNewDefinition(ArchetypeTerm.makeAll("ac1", "Result Value Status (synthesised)", "The status of the result value (synthesised)."))
     terminology.putValueSet(ValueSet("ac1", listOf("at8", "at9", "at10")))
 
-    return archetype
+    return archetyped
 }
 
 class ArchetypeTest {

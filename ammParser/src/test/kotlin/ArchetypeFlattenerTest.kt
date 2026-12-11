@@ -1,7 +1,7 @@
 import org.splashform.adl2Common.ArchetypeEnv
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.constraint.CComplexObjectProxy
 import org.splashform.aom2.model.constraint.CIterator
 import org.splashform.aom2.model.constraint.CObject
@@ -35,7 +35,7 @@ class ArchetypeFlattenerTest {
     fun flatOfNonSpecialisedArchetypeIsIndependentCopy() {
         val ara = compile(PARENT_ID)
         assertEquals(CompilationState.VALIDATED, ara.compilationState, ara.errors.statuses.toString())
-        val diff = ara.safeDifferentialArchetype
+        val diff = ara.safeDifferentialArchetyped
         val flat = ara.safeFlatArchetype
 
         assertTrue(flat.isFlat && flat.isGenerated && flat.isValid)
@@ -102,7 +102,7 @@ class ArchetypeFlattenerTest {
         assertTrue(specialised.size >= MIN_VALIDATED_SPECIALISED, "only ${specialised.size} specialised archetypes validated")
 
         val problems = specialised.flatMap { ara ->
-            val diff = ara.safeDifferentialArchetype
+            val diff = ara.safeDifferentialArchetyped
             val flat = ara.safeFlatArchetype
             objectPaths(diff).filter { it -> !flat.hasPath(it) }.map { it -> "${ara.id.physicalId}: path $it not in flat" } +
                 diff.terminology.termCodes.filter { it -> !flat.terminology.hasCode(it) }.map { it -> "${ara.id.physicalId}: code $it not in flat" }
@@ -118,10 +118,10 @@ class ArchetypeFlattenerTest {
         return ArchetypeEnv.libraries.currentLibrary.archetypeWithId(archetypeId)
     }
 
-    /** Paths of the object nodes of [archetype], other than primitive, prohibited and proxy nodes (and those under them). */
-    private fun objectPaths(archetype: Archetype): List<String> {
+    /** Paths of the object nodes of [archetyped], other than primitive, prohibited and proxy nodes (and those under them). */
+    private fun objectPaths(archetyped: Archetyped): List<String> {
         val result = mutableListOf<String>()
-        CIterator(archetype.definition).doUntilSurface(
+        CIterator(archetyped.definition).doUntilSurface(
             { node, _ -> if (node is CObject) result.add(node.path) },
             { node -> !(node is CPrimitiveObject || node is CComplexObjectProxy || node.isProhibited) }
         )

@@ -1,7 +1,7 @@
 package org.splashform.archetypeGraph
 
 import org.splashform.adl14Coding.Adl14CodeRestorer
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.archetypeLibrary.ArchLibAuthoredArchetype
 import org.splashform.archetypeLibrary.ArchetypeLibrary
 import org.splashform.archetypeLibrary.ArchetypeLibraryDefinition
@@ -128,9 +128,9 @@ class KgLibraryView(library: ArchetypeLibrary, form: KgSourceForm, uriScheme: Kg
     fun nativePath(ala: ArchLibAuthoredArchetype, path: String): String = codeRestorer?.restorePath(path, ala) ?: path
 
     /** The form of [ala] the graph is generated from. */
-    fun archetype(ala: ArchLibAuthoredArchetype): Archetype =
+    fun archetype(ala: ArchLibAuthoredArchetype): Archetyped =
         when (form) {
-            KgSourceForm.DIFFERENTIAL -> ala.safeDifferentialArchetype
+            KgSourceForm.DIFFERENTIAL -> ala.safeDifferentialArchetyped
             KgSourceForm.FLAT -> ala.safeFlatArchetype
         }
 }

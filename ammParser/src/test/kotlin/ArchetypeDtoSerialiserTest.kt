@@ -1,6 +1,6 @@
 import org.junit.jupiter.api.Test
 import org.splashform.adl2Common.ArchetypeEnv
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.persistence.AomArchive
 import org.splashform.aom2.persistence.AomForm
@@ -56,7 +56,7 @@ class ArchetypeDtoSerialiserTest {
         }
         listOf(false, true).forEach { includeRm ->
             val archive = assertRoundTrips(template, AomForm.OPT, includeRm)
-            assertIs<OperationalTemplate>(archive.archetype)
+            assertIs<OperationalTemplate>(archive.archetyped)
             assertEquals(includeRm, archive.rmIncluded)
             assertTrue(archive.overlays.isEmpty())
         }
@@ -149,7 +149,7 @@ class ArchetypeDtoSerialiserTest {
 
             val optFile = optFiles.single { it -> it.name == "$CLINICAL_INFO_ID$optExtension" }
             val archive = assertNotNull(materialise(optFile.readBytes()))
-            assertIs<OperationalTemplate>(archive.archetype)
+            assertIs<OperationalTemplate>(archive.archetyped)
             assertEquals(includeRm, archive.rmIncluded)
         }
     }
@@ -170,23 +170,23 @@ class ArchetypeDtoSerialiserTest {
     private fun assertMatches(ara: ArchLibArchetype, form: AomForm, includeRm: Boolean, archive: AomArchive) {
         val what = "${ara.id.physicalId} ($form${if (includeRm) " with RM" else ""})"
         assertEquals(form, archive.form)
-        assertTrue(archive.archetype.isValid)
-        assertEquals(form == AomForm.SRC, archive.archetype.isDifferential, what)
+        assertTrue(archive.archetyped.isValid)
+        assertEquals(form == AomForm.SRC, archive.archetyped.isDifferential, what)
 
-        val original: Archetype = when (form) {
-            AomForm.SRC -> ara.safeDifferentialArchetype
+        val original: Archetyped = when (form) {
+            AomForm.SRC -> ara.safeDifferentialArchetyped
             AomForm.FLAT -> ara.safeFlatArchetype
             AomForm.OPT -> (ara as ArchLibTemplate).let { it -> if (includeRm) it.optWithRm else it.opt }
         }
-        assertSameArchetype(original, archive.archetype, form, what)
+        assertSameArchetype(original, archive.archetyped, form, what)
 
-        val originalOverlays: List<Archetype> = (ara as? ArchLibTemplate)?.takeIf { form != AomForm.OPT }?.overlays
-            ?.map { it -> if (form == AomForm.SRC) it.safeDifferentialArchetype else it.safeFlatArchetype } ?: emptyList()
+        val originalOverlays: List<Archetyped> = (ara as? ArchLibTemplate)?.takeIf { form != AomForm.OPT }?.overlays
+            ?.map { it -> if (form == AomForm.SRC) it.safeDifferentialArchetyped else it.safeFlatArchetype } ?: emptyList()
         assertEquals(originalOverlays.size, archive.overlays.size, what)
         originalOverlays.zip(archive.overlays).forEach { (orig, mat) -> assertSameArchetype(orig, mat, form, "$what overlay ${orig.archetypeId}") }
     }
 
-    private fun assertSameArchetype(original: Archetype, materialised: Archetype, form: AomForm, what: String) {
+    private fun assertSameArchetype(original: Archetyped, materialised: Archetyped, form: AomForm, what: String) {
         assertEquals(original::class, materialised::class, what)
 
         // the DTOs, i.e. all of the primary state, are the same
@@ -194,7 +194,7 @@ class ArchetypeDtoSerialiserTest {
 
         // ADL2 serialisation as oracle
         val serialiser = ArchetypeAdl2Serialiser()
-        val lang = original.originalLanguage
+        val lang = original.defaultLanguage
         assertEquals(serialiser.serialise(original, lang), serialiser.serialise(materialised, lang), "$what: ADL2 differs")
 
         // derived structures

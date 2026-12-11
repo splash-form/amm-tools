@@ -73,7 +73,7 @@ open class Template protected constructor(
         Template(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(),
             terminology.deepCopy(), adlVersion, rmRelease).also { it -> copyStateTo(it) }
 
-    override fun copyStateTo(target: Archetype) {
+    override fun copyStateTo(target: Archetyped) {
         super.copyStateTo(target)
         if (target is Template)
             target.setOverlays(overlays)

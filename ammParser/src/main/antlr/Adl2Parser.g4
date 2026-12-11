@@ -65,11 +65,12 @@ templateOverlay:
 //
 // ------------- Operational Templates --------------
 //
+// an OPT has no description (nor translations): it is a generated, read-only artefact
 operationalTemplate:
     SYM_OPERATIONAL_TEMPLATE header
     specializeSection
     languageSection
-    descriptionSection
+    descriptionSection?
     definitionSection
     rulesSection?
     rmOverlaySection?

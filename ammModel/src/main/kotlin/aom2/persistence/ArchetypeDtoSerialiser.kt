@@ -2,7 +2,7 @@ package org.splashform.aom2.persistence
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.archetype.Template
@@ -57,14 +57,14 @@ object ArchetypeDtoSerialiser {
         archetypeId.asFilename() + form.fileSuffix + format.fileExtension
 
     /**
-     * The archive DTO of [archetype] in [form], with [overlays] for a template in source or flat
-     * form. [rmIncluded] records that [archetype] (an OPT) has the RM multiplicities applied;
+     * The archive DTO of [archetyped] in [form], with [overlays] for a template in source or flat
+     * form. [rmIncluded] records that [archetyped] (an OPT) has the RM multiplicities applied;
      * the RM overlaying itself is done by the caller.
      */
     fun archive(
-        archetype: Archetype,
+        archetyped: Archetyped,
         form: AomForm,
-        overlays: List<Archetype> = emptyList(),
+        overlays: List<Archetyped> = emptyList(),
         rmIncluded: Boolean = false,
         rmId: String? = null,
         compilerVersion: String? = null,
@@ -72,9 +72,9 @@ object ArchetypeDtoSerialiser {
         created: Instant? = Instant.now()
     ): AomArchiveDto {
         require(!rmIncluded || form == AomForm.OPT) { "RM multiplicities can only be included in the OPT form" }
-        require((form == AomForm.OPT) == (archetype is OperationalTemplate)) { "form $form is not valid for ${archetype::class.simpleName}" }
-        require(overlays.isEmpty() || (archetype is Template && form != AomForm.OPT)) { "overlays only allowed with a template in source or flat form" }
-        require(form == AomForm.SRC || archetype.isFlat) { "archetype ${archetype.archetypeId.physicalId} is not in flat form" }
+        require((form == AomForm.OPT) == (archetyped is OperationalTemplate)) { "form $form is not valid for ${archetyped::class.simpleName}" }
+        require(overlays.isEmpty() || (archetyped is Template && form != AomForm.OPT)) { "overlays only allowed with a template in source or flat form" }
+        require(form == AomForm.SRC || archetyped.isFlat) { "archetype ${archetyped.archetypeId.physicalId} is not in flat form" }
         return AomArchiveDto(
             format = FORMAT_NAME,
             formatVersion = FORMAT_VERSION,
@@ -84,23 +84,23 @@ object ArchetypeDtoSerialiser {
             source = source,
             rmId = rmId,
             rmIncluded = rmIncluded,
-            archetype = AomToDto.archetype(archetype),
+            archetype = AomToDto.archetype(archetyped),
             overlays = overlays.map { it -> AomToDto.archetype(it) }
         )
     }
 
-    /** [archetype] etc. (as for [archive]) serialised in [format]. */
+    /** [archetyped] etc. (as for [archive]) serialised in [format]. */
     fun serialise(
-        archetype: Archetype,
+        archetyped: Archetyped,
         form: AomForm,
         format: AomFormat,
-        overlays: List<Archetype> = emptyList(),
+        overlays: List<Archetyped> = emptyList(),
         rmIncluded: Boolean = false,
         rmId: String? = null,
         compilerVersion: String? = null,
         source: SourceInfoDto? = null,
         created: Instant? = Instant.now()
-    ): ByteArray = format.encode(archive(archetype, form, overlays, rmIncluded, rmId, compilerVersion, source, created))
+    ): ByteArray = format.encode(archive(archetyped, form, overlays, rmIncluded, rmId, compilerVersion, source, created))
 }
 
 /**
@@ -114,12 +114,12 @@ class AomArchive(
     compilerVersion: String?,
     created: String?,
     source: SourceInfoDto?,
-    archetype: Archetype,
-    overlays: List<Archetype>
+    archetyped: Archetyped,
+    overlays: List<Archetyped>
 ) {
     val form: AomForm = form
 
-    /** True if RM multiplicities are included in [archetype] (an OPT), which must then not be RM-overlaid again. */
+    /** True if RM multiplicities are included in [archetyped] (an OPT), which must then not be RM-overlaid again. */
     val rmIncluded: Boolean = rmIncluded
 
     val rmId: String? = rmId
@@ -130,9 +130,9 @@ class AomArchive(
 
     val source: SourceInfoDto? = source
 
-    val archetype: Archetype = archetype
+    val archetyped: Archetyped = archetyped
 
-    val overlays: List<Archetype> = overlays
+    val overlays: List<Archetyped> = overlays
 }
 
 /**

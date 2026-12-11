@@ -1,6 +1,6 @@
 package org.splashform.aom2.visitor
 
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
 import org.splashform.aom2.model.constraint.CAttribute
@@ -25,33 +25,33 @@ import org.splashform.aom2.model.terminology.ArchetypeTerminology
  * doing nothing.
  *
  * Visitors that need the archetype being visited (e.g. serialisers) call [initialise] before the
- * walk, which sets [archetype], [differentialView], [archetypeSpecialisationLevel] and the
+ * walk, which sets [archetyped], [differentialView], [archetypeSpecialisationLevel] and the
  * [terminologies] stack; visitors that don't (e.g. [CRollupBuilder]) need not call it.
  */
 abstract class CVisitor {
 
     // ---------------- Initialisation ----------------
 
-    /** Set up the visitor for a walk of the definition of [archetype]. */
-    open fun initialise(archetype: Archetype) {
-        archetypeBacking = archetype
-        differentialView = archetype.isDifferential
-        archetypeSpecialisationLevel = archetype.specialisationDepth
+    /** Set up the visitor for a walk of the definition of [archetyped]. */
+    open fun initialise(archetyped: Archetyped) {
+        archetypedBacking = archetyped
+        differentialView = archetyped.isDifferential
+        archetypeSpecialisationLevel = archetyped.specialisationDepth
         terminologies.clear()
-        terminologies.addLast(archetype.terminology)
+        terminologies.addLast(archetyped.terminology)
     }
 
     // ---------------- Access ----------------
 
     /** The archetype whose definition is being visited. Requires [initialise] to have been called. */
-    val archetype: Archetype
-        get() = checkNotNull(archetypeBacking) { "visitor not initialised" }
+    val archetyped: Archetyped
+        get() = checkNotNull(archetypedBacking) { "visitor not initialised" }
 
-    /** True if [archetype] is in differential form. */
+    /** True if [archetyped] is in differential form. */
     var differentialView: Boolean = false
         private set
 
-    /** Specialisation depth of [archetype]. */
+    /** Specialisation depth of [archetyped]. */
     var archetypeSpecialisationLevel: Int = 0
         private set
 
@@ -66,7 +66,7 @@ abstract class CVisitor {
     val terminology: ArchetypeTerminology
         get() = terminologies.last()
 
-    private var archetypeBacking: Archetype? = null
+    private var archetypedBacking: Archetyped? = null
 
     // ---------------- Visitor ----------------
 

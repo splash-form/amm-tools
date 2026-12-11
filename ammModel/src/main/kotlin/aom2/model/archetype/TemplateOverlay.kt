@@ -12,7 +12,7 @@ class TemplateOverlay private constructor(
     archetypeId: ArchetypeHrid,
     definition: CComplexObject,
     terminology: ArchetypeTerminology
-) : Archetype(archetypeId, definition, terminology) {
+) : Archetyped(archetypeId, definition, terminology) {
 
     companion object {
         /** Make from all possible items, typically obtained by parsing. */
@@ -30,6 +30,10 @@ class TemplateOverlay private constructor(
             }
         }
     }
+
+    /** The original language of the overlay: that of its terminology, which is that of its owning template. */
+    val originalLanguage: String
+        get() = terminology.originalLanguage
 
     // ---------------- Duplication ----------------
 

@@ -68,9 +68,11 @@ ARCHETYPE_REF_2  : ARCHETYPE_REF -> type (ARCHETYPE_REF) ;
 EOL_S            : EOL -> channel(HIDDEN) ;
 
 // ------------------- MODE: language section --------------------
-// look for 'description' section, otherwise grab complete lines
+// look for 'description' section (or 'definition', in an operational template, which has no
+// description), otherwise grab complete lines
 mode LANGUAGE;
 DESCRIPTION_HEADER       : SYM_DESCRIPTION WS? EOL -> mode (DESCRIPTION) ;
+DEFINITION_HEADER3       : SYM_DEFINITION WS? EOL -> mode (DEFINITION), type(DEFINITION_HEADER) ;
 ODIN_LINE                : NON_EOL* EOL ;
 fragment SYM_DESCRIPTION : 'description' ;
 fragment NON_EOL         : ~'\n' ;

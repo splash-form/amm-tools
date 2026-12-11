@@ -18,7 +18,7 @@ import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_OCCURRENCES
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_START_CBLOCK
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_USE_ARCHETYPE
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_USE_NODE
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.ArchetypeSlot
@@ -63,7 +63,7 @@ import org.splashform.aom2.visitor.CVisitor
  *    escape sequences of the source text in the string values;
  *  - `odin_engine` (only used for ADL 1.4 C_DV_QUANTITY) is not converted.
  */
-class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), AnySerialiser {
+class Cadl2SyntaxSerialiser(archetyped: Archetyped, lang: String) : CVisitor(), AnySerialiser {
 
     private companion object {
         /** The keyword of the default value of an object, after its block. */
@@ -72,10 +72,10 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
 
     // ---------------- Initialisation ----------------
 
-    fun initialise(archetype: Archetype, lang: String) {
-        require(archetype.languagesAvailable.contains(lang)) { "Language_valid: $lang" }
+    fun initialise(archetyped: Archetyped, lang: String) {
+        require(archetyped.languagesAvailable.contains(lang)) { "Language_valid: $lang" }
         language = lang
-        initialise(archetype)
+        initialise(archetyped)
         result.setLength(0)
         lastObjectInline = false
     }
@@ -97,7 +97,7 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
     private var lastObjectInline: Boolean = false
 
     init {
-        initialise(archetype, lang)
+        initialise(archetyped, lang)
     }
 
     // ---------------- Visitor ----------------
@@ -276,9 +276,9 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
     override fun startCArchetypeRoot(node: CArchetypeRoot, depth: Int) {
         result.append(createIndent(depth))
 
-        val expandedInOpt = archetype is OperationalTemplate && node.hasAttributes
+        val expandedInOpt = archetyped is OperationalTemplate && node.hasAttributes
         if (expandedInOpt)
-            terminologies.addLast((archetype as OperationalTemplate).componentTerminology(node.archetypeRef))
+            terminologies.addLast((archetyped as OperationalTemplate).componentTerminology(node.archetypeRef))
 
         // output '%Tuse_archetype TYPE[node_id, archetype_id] '
         result.append(applyStyle(symbol(SYM_USE_ARCHETYPE), STYLE_KEYWORD) + formatItem(FMT_SPACE))
@@ -296,7 +296,7 @@ class Cadl2SyntaxSerialiser(archetype: Archetype, lang: String) : CVisitor(), An
     }
 
     override fun endCArchetypeRoot(node: CArchetypeRoot, depth: Int) {
-        if (archetype is OperationalTemplate && node.hasAttributes) {
+        if (archetyped is OperationalTemplate && node.hasAttributes) {
             // output '%T}%N'
             result.append(createIndent(depth))
             result.append(symbol(SYM_END_CBLOCK))

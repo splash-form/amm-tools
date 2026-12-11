@@ -3,7 +3,6 @@ package org.splashform.adl14Converter
 import org.splashform.adl14Coding.Adl14CodeRestorer
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.amm2Comparator.ArchetypeComparator
-import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.MultiplicityInterval

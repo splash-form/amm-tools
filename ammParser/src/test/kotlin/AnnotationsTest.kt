@@ -27,7 +27,7 @@ class AnnotationsTest {
     fun rmPathAnnotationsValidate() {
         val ara = compile(RM_PATH_ID)
         assertEquals(CompilationState.VALIDATED, ara.compilationState, ara.errors.statuses.toString())
-        val annotations = (ara.safeDifferentialArchetype as AuthoredArchetype).annotations
+        val annotations = (ara.safeDifferentialArchetyped as AuthoredArchetype).annotations
         assertEquals(listOf("/context/start_time", "/context/location", "/context/health_care_facility/name"), annotations?.paths?.toList())
     }
 

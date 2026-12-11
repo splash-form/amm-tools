@@ -88,17 +88,21 @@ sealed class ArchetypeDto {
     abstract val terminology: TerminologyDto
 }
 
-/** The authoring parts of an authored archetype. */
-sealed interface AuthoredArchetypeParts {
+/** The parts of an archetype artefact (authored archetypes, templates, operational templates). */
+sealed interface ArtefactParts {
     val adlVersion: String
     val rmRelease: String
     val uid: String?
     val buildUid: String?
+    val annotations: Map<String, Map<String, Map<String, String>>>?
+}
+
+/** The authoring parts of an authored archetype (not of an operational template). */
+sealed interface AuthoredArchetypeParts : ArtefactParts {
     val isControlled: Boolean
     val otherMetadata: Map<String, String>
     val description: ResourceDescriptionDto
     val translations: Map<String, TranslationDetailsDto>
-    val annotations: Map<String, Map<String, Map<String, String>>>?
 }
 
 @Serializable
@@ -167,17 +171,13 @@ data class OperationalTemplateDto(
     @SerialName("rm_release") override val rmRelease: String,
     override val uid: String? = null,
     @SerialName("build_uid") override val buildUid: String? = null,
-    @SerialName("is_controlled") override val isControlled: Boolean = false,
-    @SerialName("other_metadata") override val otherMetadata: Map<String, String> = emptyMap(),
-    override val description: ResourceDescriptionDto,
-    override val translations: Map<String, TranslationDetailsDto> = emptyMap(),
     override val definition: CComplexObjectDto,
     override val rules: List<AssertionDto>? = null,
     @SerialName("rm_overlay") override val rmOverlay: RmOverlayDto? = null,
     override val terminology: TerminologyDto,
     override val annotations: Map<String, Map<String, Map<String, String>>>? = null,
     @SerialName("component_terminologies") val componentTerminologies: Map<String, TerminologyDto> = emptyMap()
-) : ArchetypeDto(), AuthoredArchetypeParts
+) : ArchetypeDto(), ArtefactParts
 
 /** An assertion, held as source text (as in the model). */
 /** The `rm_overlay` section: the visibility settings, by path. */
@@ -244,7 +244,8 @@ data class TranslationDetailsDto(
 
 @Serializable
 data class TerminologyDto(
-    @SerialName("original_language") val originalLanguage: String,
+    /** Null for the terminologies of an operational template, which has no original language. */
+    @SerialName("original_language") val originalLanguage: String? = null,
     @SerialName("concept_code") val conceptCode: String,
     /** Keyed by language, then by code. */
     @SerialName("term_definitions") val termDefinitions: Map<String, Map<String, ArchetypeTermDto>> = emptyMap(),

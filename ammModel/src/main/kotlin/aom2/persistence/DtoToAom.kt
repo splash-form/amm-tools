@@ -3,7 +3,8 @@ package org.splashform.aom2.persistence
 import org.splashform.aom2.model.archetype.RmOverlay
 import org.splashform.aom2.model.archetype.RmVisibility
 import org.splashform.aom2.model.archetype.VisibilityType
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.ArchetypedArtefact
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.Assertion
 import org.splashform.aom2.model.archetype.AuthoredArchetype
@@ -57,12 +58,12 @@ object DtoToAom {
      * The archetype of [dto], in differential form if [isDifferential], else in flat form; it
      * is marked as valid, since only valid archetypes are serialised.
      */
-    fun archetype(dto: ArchetypeDto, isDifferential: Boolean): Archetype {
+    fun archetype(dto: ArchetypeDto, isDifferential: Boolean): Archetyped {
         val archetypeId = ArchetypeHrid.makeFromString(dto.archetypeId)
         val definition = complexObject(dto.definition)
         val terminology = terminology(dto.terminology)
         val rules = dto.rules?.map { it -> assertion(it) }
-        val result: Archetype = when (dto) {
+        val result: Archetyped = when (dto) {
             is AuthoredArchetypeDto ->
                 AuthoredArchetype.make(dto.adlVersion, dto.rmRelease, archetypeId,
                     dto.uid, dto.buildUid, description(dto.description),
@@ -79,9 +80,9 @@ object DtoToAom {
 
             is OperationalTemplateDto ->
                 OperationalTemplate.make(dto.adlVersion, dto.rmRelease, archetypeId,
-                    dto.uid, dto.buildUid, description(dto.description), definition, terminology
+                    dto.uid, dto.buildUid, definition, terminology
                 ).also { opt ->
-                        setAuthoredParts(opt, dto)
+                        setArtefactParts(opt, dto)
                         dto.componentTerminologies.forEach { (archId, termDto) ->
                             opt.componentTerminologies[archId] = terminology(termDto).also { it -> it.isDifferential = false }
                         }
@@ -109,11 +110,17 @@ object DtoToAom {
         return result
     }
 
+    /** Set the parts of [artefact] other than those given to its `make` function, from [dto]: its annotations. */
+    private fun setArtefactParts(artefact: ArchetypedArtefact, dto: ArtefactParts) {
+        artefact.annotations = dto.annotations?.let { it -> annotations(it) }
+    }
+
+    /** As for [setArtefactParts], and the authoring parts of [archetype]. */
     private fun setAuthoredParts(archetype: AuthoredArchetype, dto: AuthoredArchetypeParts) {
+        setArtefactParts(archetype, dto)
         archetype.isControlled = dto.isControlled
         archetype.setOtherMetadata(dto.otherMetadata)
         dto.translations.forEach { (lang, trans) -> archetype.translations[lang] = translationDetails(trans) }
-        archetype.annotations = dto.annotations?.let { it -> annotations(it) }
     }
 
     private fun assertion(dto: AssertionDto): Assertion = Assertion(dto.sourceText, dto.tag)
@@ -164,8 +171,15 @@ object DtoToAom {
     // ---------------- Terminology ----------------
 
     /** The terminology of [dto], in differential form; flat-form setting is done by the owning archetype. */
+    /**
+     * The terminology of [dto]; one with no original language (of an operational template) is
+     * given the OPT's default language of its languages, as the language its terms default to.
+     */
     fun terminology(dto: TerminologyDto): ArchetypeTerminology =
-        ArchetypeTerminology.makeDifferential(dto.originalLanguage, dto.conceptCode).also { terminology ->
+        ArchetypeTerminology.makeDifferential(
+            dto.originalLanguage ?: OperationalTemplate.defaultLanguageOf(dto.termDefinitions.keys) ?: Archetyped.DEFAULT_LANGUAGE,
+            dto.conceptCode
+        ).also { terminology ->
             dto.termDefinitions.forEach { (lang, terms) ->
                 terminology.termDefinitions[lang] = terms.mapValuesTo(linkedMapOf()) { (code, term) -> ArchetypeTerm.makeAll(code, term.text, term.description, term.otherItems) }
             }

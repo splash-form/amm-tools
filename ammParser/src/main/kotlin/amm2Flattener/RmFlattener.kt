@@ -1,7 +1,7 @@
 package org.splashform.amm2Flattener
 
 import org.splashform.amm2Validator.AmmValidationContext
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CAttribute
@@ -27,19 +27,19 @@ import org.splashform.bmmModel.metaModel.model.BmmModel
  * properties marked `is_computed`, with their own existence; here they are BMM functions, which
  * have no existence or multiplicity to copy.
  */
-class RmFlattener private constructor(archetype: Archetype, refModel: BmmModel) {
+class RmFlattener private constructor(archetyped: Archetyped, refModel: BmmModel) {
 
     companion object {
-        /** Overlay RM multiplicities on [archetype], a valid flat archetype whose reference model is [refModel]. */
-        fun flatten(archetype: Archetype, refModel: BmmModel) {
-            require(archetype.isValid && archetype.isFlat) { "Archetype_valid" }
-            RmFlattener(archetype, refModel).execute()
+        /** Overlay RM multiplicities on [archetyped], a valid flat archetype whose reference model is [refModel]. */
+        fun flatten(archetyped: Archetyped, refModel: BmmModel) {
+            require(archetyped.isValid && archetyped.isFlat) { "Archetype_valid" }
+            RmFlattener(archetyped, refModel).execute()
         }
     }
 
     // ---------------- Access ----------------
 
-    val archetype: Archetype = archetype
+    val archetyped: Archetyped = archetyped
 
     /** Reference model used for flattening. */
     private val refModel: BmmModel = refModel
@@ -47,7 +47,7 @@ class RmFlattener private constructor(archetype: Archetype, refModel: BmmModel) 
     // ---------------- Implementation ----------------
 
     private fun execute() {
-        CIterator(archetype.definition).doAllOnEntry { node, _ -> rmNodeFlattenEnter(node) }
+        CIterator(archetyped.definition).doAllOnEntry { node, _ -> rmNodeFlattenEnter(node) }
     }
 
     /** Copy existence and cardinality from the reference model to [node] if it doesn't have them set; infer occurrences. */

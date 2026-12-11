@@ -110,8 +110,6 @@ class SwtGenerator(opt: OperationalTemplate, refModel: BmmModel, language: Strin
         /** The suffix of the type of an object, where it differs from that of its attribute. */
         const val TYPE_SUFFIX: String = "_type"
 
-        const val DEFAULT_LANGUAGE: String = "en"
-
         /** The most segments a path may have (e.g. through templates included in templates); deeper elements are left out. */
         const val MAX_PATH_DEPTH: Int = 20
 
@@ -147,9 +145,9 @@ class SwtGenerator(opt: OperationalTemplate, refModel: BmmModel, language: Strin
     /** The most segments a path may have (by default [MAX_PATH_DEPTH]). */
     val maxPathDepth: Int = maxPathDepth
 
-    /** The language of the texts: [language] if the OPT has it, else `en`, else its original language. */
-    val language: String = listOfNotNull(language, DEFAULT_LANGUAGE).firstOrNull { it -> opt.terminology.termDefinitions.containsKey(it) }
-        ?: opt.originalLanguage
+    /** The language of the texts: [language] if the OPT has it, else its default language (`en`, else its first). */
+    val language: String = language?.takeIf { it -> opt.terminology.termDefinitions.containsKey(it) }
+        ?: opt.defaultLanguage
 
     /** Chooses the optional RM attributes generated if [rmAttributes] is [SwtRmAttributes.SOME_OPTIONAL]: the same each time. */
     private val random: Random = Random(opt.archetypeId.physicalId.hashCode())

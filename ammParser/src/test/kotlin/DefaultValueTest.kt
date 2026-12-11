@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.amm2Materializer.Adl2Cadl2Listener
 import org.splashform.amm2Materializer.Cadl2BuilderVisitor
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.primitive.CInteger
@@ -214,11 +214,11 @@ class DefaultValueTest {
 
     /** [root] serialised in cADL. */
     private fun serialise(root: CComplexObject): String {
-        val archetype = Archetype.make(ArchetypeHrid.makeFromString("openEHR-EHR-${root.rmTypeName}.test.v1.0.0"), root,
+        val archetyped = Archetyped.make(ArchetypeHrid.makeFromString("openEHR-EHR-${root.rmTypeName}.test.v1.0.0"), root,
             ArchetypeTerminology.makeDifferential("en", root.nodeId).also { it ->
                 it.putDefinitionAndTranslations(mapOf("en" to ArchetypeTerm.makeAll(root.nodeId, "Test", "Test.")), root.nodeId)
             })
-        val serialiser = Cadl2SyntaxSerialiser(archetype, "en")
+        val serialiser = Cadl2SyntaxSerialiser(archetyped, "en")
         CObjectVisitorIterator(root, serialiser).doAll()
         return serialiser.result.toString()
     }

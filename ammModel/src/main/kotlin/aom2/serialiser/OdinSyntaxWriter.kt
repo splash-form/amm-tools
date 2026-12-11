@@ -29,6 +29,13 @@ class OdinSyntaxWriter : AnySerialiser {
 
     // ---------------- Sections ----------------
 
+    /** The language section of an operational template: its [languages] (it has no original language or translations). */
+    fun optLanguageSection(languages: List<String>): String {
+        val out = OdinBuilder(1)
+        out.termCodeList("languages", LANGUAGE_TERMINOLOGY_ID, languages)
+        return out.toString()
+    }
+
     /** The language section, from the original language and [translations]. */
     fun languageSection(originalLanguage: String, translations: Map<String, TranslationDetails>): String {
         val out = OdinBuilder(1)
@@ -184,6 +191,14 @@ class OdinSyntaxWriter : AnySerialiser {
         fun stringList(name: String, values: List<String>) {
             if (values.isNotEmpty())
                 line("$name = <${stringListText(values)}>")
+        }
+
+        /** `name = <[terminologyId::c1], [terminologyId::c2], ...>`, or `<[terminologyId::c1], ...>` for one code; nothing if [codes] is empty. */
+        fun termCodeList(name: String, terminologyId: String, codes: List<String>) {
+            if (codes.isNotEmpty()) {
+                val items = codes.map { it -> "[$terminologyId::$it]" }
+                line("$name = <" + (if (items.size == 1) "${items.first()}, ..." else items.joinToString(formatItem(AnySerialiser.FMT_LIST_ITEM_SEPARATOR))) + ">")
+            }
         }
 
         /** `name = <[terminologyId::code]>` */

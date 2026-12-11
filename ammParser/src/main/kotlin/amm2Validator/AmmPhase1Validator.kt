@@ -340,7 +340,7 @@ object AmmPhase1Validator {
         }
     }
 
-    /** [org.splashform.aom2.model.archetype.Archetype.hasPath], treating a string that isn't a parseable path as absent. */
+    /** [org.splashform.aom2.model.archetype.Archetyped.hasPath], treating a string that isn't a parseable path as absent. */
     private fun hasPathSafely(ctx: AmmValidationContext, path: String): Boolean =
         runCatching { ctx.archDiffChild.hasPath(path) }.getOrDefault(false)
 

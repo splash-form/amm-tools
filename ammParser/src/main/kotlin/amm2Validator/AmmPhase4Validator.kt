@@ -1,7 +1,7 @@
 package org.splashform.amm2Validator
 
 import org.splashform.aom2.common.AmmDefinitions
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.archetype.Template
 
 /**
@@ -31,7 +31,7 @@ object AmmPhase4Validator {
      * Apply [action] to the flat form of each filler of [flatArch], and recursively to the
      * fillers of each of those, down to [AmmDefinitions.MAX_TEMPLATE_OVERLAY_DEPTH].
      */
-    private fun doAllTemplateFillers(ctx: AmmValidationContext, targetFlat: Template, flatArch: Archetype, depth: Int, action: (Archetype) -> Unit) {
+    private fun doAllTemplateFillers(ctx: AmmValidationContext, targetFlat: Template, flatArch: Archetyped, depth: Int, action: (Archetyped) -> Unit) {
         require(flatArch.isFlat)
 
         // limit depth in case of recursive inclusion
@@ -54,7 +54,7 @@ object AmmPhase4Validator {
      * Validate a template filler as being consistent for flattening: the original language of
      * the root template must be among the languages of [filler] (VTPL).
      */
-    private fun doValidateTemplateFiller(ctx: AmmValidationContext, targetFlat: Template, filler: Archetype) {
+    private fun doValidateTemplateFiller(ctx: AmmValidationContext, targetFlat: Template, filler: Archetyped) {
         if (!filler.languagesAvailable.contains(targetFlat.originalLanguage))
             ctx.addError("VTPL", targetFlat.archetypeId.physicalId, filler.archetypeId.physicalId, targetFlat.originalLanguage)
     }

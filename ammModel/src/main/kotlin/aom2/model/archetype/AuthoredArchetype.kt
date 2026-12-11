@@ -3,12 +3,11 @@ package org.splashform.aom2.model.archetype
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.resource.AuthoredResource
-import org.splashform.resource.ResourceAnnotations
 import org.splashform.resource.ResourceDescription
 import org.splashform.resource.TranslationDetails
 
 /**
- * Authored archetype abstraction: an [Archetype] plus authoring metadata (ADL/RM version,
+ * Authored archetype abstraction: an [Archetyped] plus authoring metadata (ADL/RM version,
  * description, unique/build ids, free-form other-metadata), and an [AuthoredResource] (language,
  * translations, description).
  *
@@ -22,7 +21,7 @@ import org.splashform.resource.TranslationDetails
  * in favour of `AUTHORED_RESOURCE`'s own versions, which are independently stored and kept in
  * sync by its `set_original_language` calling both precursors. Kotlin can't do that, and keeping
  * two independently-settable copies of the same value in sync is a trap, not a feature — so here
- * [originalLanguage] stays a single source of truth, delegating to [Archetype.terminology], and
+ * [originalLanguage] stays a single source of truth, delegating to [Archetyped.terminology], and
  * [languagesAvailable] is the union of what the terminology and the [translations] map each know
  * about.
  */
@@ -32,7 +31,7 @@ open class AuthoredArchetype protected constructor(
     terminology: ArchetypeTerminology,
     adlVersion: String,
     rmRelease: String
-) : Archetype(archetypeId, definition, terminology), AuthoredResource {
+) : ArchetypedArtefact(adlVersion, rmRelease, archetypeId, definition, terminology), AuthoredResource {
 
     companion object {
         /** A plausible-looking default; the Eiffel original derives this from `OPENEHR_VERSION`, not converted here. */
@@ -86,25 +85,9 @@ open class AuthoredArchetype protected constructor(
         fun default(): AuthoredArchetype = makeEmptyDifferential(ArchetypeHrid.makeDefault(), "1.0.0", DEFAULT_LANGUAGE)
     }
 
-    /** Unique identifier of this archetype artefact instance. Simplified to a plain string (see class doc). */
-    var uid: String? = null
-        private set
-
-    /** Identifier of the current revision/snapshot of this artefact. Simplified to a plain string. */
-    var buildUid: String? = null
-        private set
-
-    /** Semver-compatible version of ADL/AOM used in this archetype. */
-    var adlVersion: String = adlVersion
-
-    /** Semver-compatible release of the reference model this archetype was based on. */
-    var rmRelease: String = rmRelease
-
     override var description: ResourceDescription = ResourceDescription()
 
     override val translations: MutableMap<String, TranslationDetails> = mutableMapOf()
-
-    override var annotations: ResourceAnnotations? = null
 
     override val originalLanguage: String
         get() = terminology.originalLanguage
@@ -119,8 +102,7 @@ open class AuthoredArchetype protected constructor(
 
     /** Set the authoring items supplied to the `make` functions of this class and its descendants. */
     protected fun initialiseAuthored(uid: String?, buildUid: String?, description: ResourceDescription) {
-        this.uid = uid
-        this.buildUid = buildUid
+        initialiseArtefact(uid, buildUid)
         this.description = description
     }
 
@@ -130,14 +112,11 @@ open class AuthoredArchetype protected constructor(
         AuthoredArchetype(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(), terminology.deepCopy(), adlVersion, rmRelease)
             .also { it -> copyStateTo(it) }
 
-    override fun copyStateTo(target: Archetype) {
+    override fun copyStateTo(target: Archetyped) {
         super.copyStateTo(target)
         target as AuthoredArchetype
-        target.uid = uid
-        target.buildUid = buildUid
         target.description = description.deepCopy()
         translations.forEach { (lang, translation) -> target.translations[lang] = translation.deepCopy() }
-        target.annotations = annotations?.deepCopy()
         target.otherMetadata.putAll(otherMetadata)
         target.isControlled = isControlled
     }
@@ -145,17 +124,14 @@ open class AuthoredArchetype protected constructor(
     // ---------------- Flattening ----------------
 
     /**
-     * As for [Archetype.overlayDifferential]; in addition, if [diff] is an [AuthoredArchetype],
-     * the following items from it are used: [buildUid], [otherMetadata] (values from [diff]
+     * As for [ArchetypedArtefact.overlayDifferential]; in addition, if [diff] is an [AuthoredArchetype],
+     * the following items from it are used: [otherMetadata] (values from [diff]
      * overwrite any with the same key here; other keys are kept), and [description] (replaced).
      * As in the Eiffel original, [translations] are left as they are.
      */
-    override fun overlayDifferential(diff: Archetype) {
+    override fun overlayDifferential(diff: Archetyped) {
         super.overlayDifferential(diff)
         if (diff is AuthoredArchetype) {
-            // identifiers
-            diff.buildUid?.let { it -> buildUid = it }
-
             // flatten other_metadata so that child archetype values overwrite any parent values
             // with the same key; otherwise parent key/val pairs are preserved
             diff.otherMetadata.forEach { (key, value) -> putOtherMetadataValue(key, value) }

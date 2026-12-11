@@ -1,7 +1,7 @@
 package org.splashform.amm2Validator
 
 import org.splashform.aom2.common.AdlMessages
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.MultiplicityInterval
 import org.splashform.aom2.model.constraint.ArchetypeSlot
@@ -28,8 +28,8 @@ import org.splashform.grammarUtils.model.MultiplicityInterval as BmmMultiplicity
  * which is what each validator checks between its steps.
  */
 class AmmValidationContext(
-    archDiffChild: Archetype,
-    archFlatParent: Archetype?,
+    archDiffChild: Archetyped,
+    archFlatParent: Archetyped?,
     refModel: BmmModel,
     library: ArchetypeLibrary,
     reporter: CompileStatusReporter,
@@ -40,10 +40,10 @@ class AmmValidationContext(
     // ---------------- Access ----------------
 
     /** Differential archetype being validated. */
-    val archDiffChild: Archetype = archDiffChild
+    val archDiffChild: Archetyped = archDiffChild
 
     /** Flat version of the parent archetype, if [archDiffChild] is specialised. */
-    val archFlatParent: Archetype? = archFlatParent
+    val archFlatParent: Archetyped? = archFlatParent
 
     val refModel: BmmModel = refModel
 
@@ -59,7 +59,7 @@ class AmmValidationContext(
     val sourceContextPath: String = sourceContextPath
 
     /** Flat parent; requires [archDiffChild] to be specialised, and the flat parent to have been supplied. */
-    val flatParent: Archetype
+    val flatParent: Archetyped
         get() = requireNotNull(archFlatParent) { "flat parent required for specialised archetype ${archDiffChild.archetypeId}" }
 
     val isSpecialised: Boolean

@@ -1,6 +1,6 @@
 package org.splashform.amm2Validator
 
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.constraint.CAttribute
 import org.splashform.aom2.model.primitive.CBoolean
 import org.splashform.aom2.model.primitive.CInteger
@@ -23,7 +23,7 @@ object AmmPhase3Validator {
     // ---------------- Validation ----------------
 
     /** Validate [flat], the flat form of the context's differential archetype. */
-    fun validate(ctx: AmmValidationContext, flat: Archetype) {
+    fun validate(ctx: AmmValidationContext, flat: Archetyped) {
         validateOccurrences(ctx, flat)
         validateDefaultValues(ctx, flat)
     }
@@ -41,7 +41,7 @@ object AmmPhase3Validator {
      *  - an attribute may not have a default value both in its primitive constraint and in the
      *    `.default` block of its object (VDFCF).
      */
-    private fun validateDefaultValues(ctx: AmmValidationContext, flat: Archetype) {
+    private fun validateDefaultValues(ctx: AmmValidationContext, flat: Archetyped) {
         CIterator(flat.definition).doAllOnEntry { node, _ ->
             if (node is CPrimitiveObject && node.hasDefaultValue && !defaultValueAllowed(node))
                 ctx.addError("VDFV", node.defaultValueText, node.path, node.asString())
@@ -99,7 +99,7 @@ object AmmPhase3Validator {
      * cardinality is a warning (WACMCL); the minimum number of children that must occur
      * exceeding it is an error (VACMCO).
      */
-    private fun validateOccurrences(ctx: AmmValidationContext, flat: Archetype) {
+    private fun validateOccurrences(ctx: AmmValidationContext, flat: Archetyped) {
         CIterator(flat.definition).doAllOnEntry { node, _ ->
             val card = (node as? CAttribute)?.cardinality
             if (node is CAttribute && card != null && !card.interval.upperUnbounded) {

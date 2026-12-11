@@ -416,7 +416,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
         // RM stats
         if (ala.isValid) {
             incrementCompilationStatistic(ArchetypeStatisticalDefinitions.VALID_ARCHETYPE_COUNT)
-            ala.safeDifferentialArchetype.terminology.termBindings.keys.forEach { terminologyId ->
+            ala.safeDifferentialArchetyped.terminology.termBindings.keys.forEach { terminologyId ->
                 terminologyBindingsStatistics.getOrPut(terminologyId) { mutableListOf() }.add(ala.qualifiedName)
             }
 

@@ -1,6 +1,6 @@
 package org.splashform.archetypeGraph
 
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.archetype.InterfaceTags
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CObject
@@ -12,8 +12,8 @@ import org.splashform.archetypeReporting.TableReport
 /** Selector of the nodes of an archetype that are described in a knowledge graph. */
 fun interface KgNodeSelector {
 
-    /** The nodes of [archetype] to describe, keyed by path. */
-    fun nodes(archetype: Archetype): Map<String, CObject>
+    /** The nodes of [archetyped] to describe, keyed by path. */
+    fun nodes(archetyped: Archetyped): Map<String, CObject>
 }
 
 /**
@@ -23,9 +23,9 @@ fun interface KgNodeSelector {
  */
 object TerminalNodeSelector : KgNodeSelector {
 
-    override fun nodes(archetype: Archetype): Map<String, CObject> {
+    override fun nodes(archetyped: Archetyped): Map<String, CObject> {
         val result = linkedMapOf<String, CObject>()
-        archetype.pathMap.forEach { (path, node) ->
+        archetyped.pathMap.forEach { (path, node) ->
             if (node is CObject && node !is CPrimitiveObject && !node.isRoot && isTerminal(node))
                 result[path] = node
         }
@@ -103,14 +103,14 @@ class KgDescriptionTable(view: KgLibraryView, nodeSelector: KgNodeSelector = Ter
     private fun rmTypeTag(rmTypeName: String): String = rmTypeName.replace(GENERIC_DELIMITERS_REGEX, TAG_DELIMITER).trim(TAG_DELIMITER.single())
 
     /**
-     * Description of [node] in [archetype]: the description of the term of the nearest identified
+     * Description of [node] in [archetyped]: the description of the term of the nearest identified
      * node at or above [node] that has a term definition, or if empty, the text of the term; empty
      * if there is no such node.
      */
-    private fun description(archetype: Archetype, node: CObject): String {
+    private fun description(archetyped: Archetyped, node: CObject): String {
         var csr: CObject? = node
         while (csr != null) {
-            val terminology = archetype.terminology
+            val terminology = archetyped.terminology
             if (terminology.hasIdCode(csr.nodeId))
                 return termDescription(terminology, csr.nodeId).ifEmpty { termText(terminology, csr.nodeId) }
             csr = csr.parent?.parent

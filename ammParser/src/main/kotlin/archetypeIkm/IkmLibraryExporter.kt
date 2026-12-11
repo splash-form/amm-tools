@@ -11,7 +11,7 @@ import org.eclipse.rdf4j.model.vocabulary.XSD
 import org.eclipse.rdf4j.rio.RDFWriter
 import org.eclipse.rdf4j.rio.helpers.BasicWriterSettings
 import org.eclipse.rdf4j.rio.rdfxml.RDFXMLWriter
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
 import org.splashform.aom2.model.constraint.CArchetypeRoot
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CObject
@@ -84,8 +84,8 @@ class IkmLibraryExporter(
             file.isFile && file.name.startsWith(RmOntologyIris.ONTOLOGY_NAME_PREFIX) &&
                 file.name.endsWith("-${ArchetypeIkmIris.librarySegment(libraryName)}$FILE_EXTENSION")
 
-        /** All the `use_archetype` nodes of [archetype], at any depth (including those under others, as in an OPT). */
-        fun archetypeRoots(archetype: Archetype): List<CArchetypeRoot> {
+        /** All the `use_archetype` nodes of [archetyped], at any depth (including those under others, as in an OPT). */
+        fun archetypeRoots(archetyped: Archetyped): List<CArchetypeRoot> {
             val result = mutableListOf<CArchetypeRoot>()
             fun visit(obj: CObject) {
                 if (obj is CArchetypeRoot)
@@ -93,7 +93,7 @@ class IkmLibraryExporter(
                 if (obj is CComplexObject)
                     obj.attributes.forEach { attr -> attr.children.forEach { it -> visit(it) } }
             }
-            visit(archetype.definition)
+            visit(archetyped.definition)
             return result
         }
     }
@@ -242,7 +242,7 @@ class IkmLibraryExporter(
     /** An overlay of a template, with the archetype it specialises. */
     private fun overlayArtefact(overlay: ArchLibTemplateOverlay): IkmArtefact {
         val links = listOfNotNull(parentArchetypeIri(overlay)?.let { it -> vocab.overlaySpecializes to it })
-        val archetype = if (view.form == KgSourceForm.FLAT) overlay.safeFlatArchetype else overlay.safeDifferentialArchetype
+        val archetype = if (view.form == KgSourceForm.FLAT) overlay.safeFlatArchetype else overlay.safeDifferentialArchetyped
         return count(IkmArtefact(IkmArtefactKind.OVERLAY, overlay.id.physicalId, archetype, overlay.safeFlatArchetype, links, hasMetadata = false))
     }
 
@@ -258,7 +258,7 @@ class IkmLibraryExporter(
         sources.distinct().forEach { it -> links.add(vocab.sourceArchetypes to it) }
         // its descriptions and terminology are those of its template (and its component archetypes)
         return count(IkmArtefact(IkmArtefactKind.OPT, template.id.physicalId, opt, opt, links,
-            withDefinition = optDefinitions, withDescriptions = false, withTerminology = false))
+            withDefinition = optDefinitions, withDescriptions = false, withTerminology = false, authored = template.flatTemplate))
     }
 
     /** IRI of the archetype that the reference [ref] in an OPT stands for: the archetype, the one an overlay specialises, or a template's root archetype. */
@@ -281,7 +281,7 @@ class IkmLibraryExporter(
         val result = mutableListOf<Pair<IRI, String>>()
         parentArchetypeIri(template)?.let { it -> result.add(vocab.rootArchetype to it) }
         val self = iris.artefactIri(IkmArtefactKind.TEMPLATE, template.id.physicalId)
-        val targets = (listOf(template.safeDifferentialArchetype) + template.overlays.map { it -> it.safeDifferentialArchetype })
+        val targets = (listOf(template.safeDifferentialArchetyped) + template.overlays.map { it -> it.safeDifferentialArchetyped })
             .flatMap { it -> archetypeRoots(it) }
             .mapNotNull { it -> refTarget(it.archetypeRef) }
         targets.mapNotNull { it -> it.archetypeIri }.distinct().forEach { it -> result.add(vocab.usesArchetypes to it) }

@@ -10,7 +10,8 @@ import org.eclipse.rdf4j.model.vocabulary.OWL
 import org.eclipse.rdf4j.model.vocabulary.RDF
 import org.eclipse.rdf4j.model.vocabulary.RDFS
 import org.eclipse.rdf4j.model.vocabulary.XSD
-import org.splashform.aom2.model.archetype.Archetype
+import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.ArchetypedArtefact
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
@@ -24,13 +25,15 @@ import org.splashform.aom2.model.primitive.CPrimitiveObject
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
 import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.grammarUtils.Logger
+import org.splashform.resource.ResourceDescription
 import java.util.IdentityHashMap
 
 /**
  * An artefact of a library to map to the IKM ontology: the artefact of [kind] with [physicalId],
- * of which [archetype] is the form mapped (e.g. differential, or the OPT), and [flat] the flat
+ * of which [archetyped] is the form mapped (e.g. differential, or the OPT), and [flat] the flat
  * form (for the texts of its terms, the RM types of path-compressed attributes, and its metadata,
- * if [hasMetadata]); [links] are links of the artefact to others (property, IRI), e.g. to the
+ * if [hasMetadata]), [authored] the form with its authoring metadata (description, lifecycle
+ * state): [flat] if authored, else (an OPT) that of the template it is made from; [links] are links of the artefact to others (property, IRI), e.g. to the
  * archetype it specialises; [sourceFile] is its source file, if known. If not [withDefinition],
  * the elements of its definition are left out (e.g. those of an OPT, a whole flattened tree); if
  * not [withDescriptions], its descriptions (by language); if not [withTerminology], its
@@ -39,14 +42,15 @@ import java.util.IdentityHashMap
 data class IkmArtefact(
     val kind: IkmArtefactKind,
     val physicalId: String,
-    val archetype: Archetype,
-    val flat: AuthoredArchetype,
+    val archetyped: Archetyped,
+    val flat: ArchetypedArtefact,
     val links: List<Pair<IRI, String>> = emptyList(),
     val sourceFile: String? = null,
     val hasMetadata: Boolean = true,
     val withDefinition: Boolean = true,
     val withDescriptions: Boolean = hasMetadata,
-    val withTerminology: Boolean = true
+    val withTerminology: Boolean = true,
+    val authored: AuthoredArchetype? = flat as? AuthoredArchetype
 )
 
 /**
@@ -165,21 +169,24 @@ class ArchetypeIkmMapper(
 
         val physicalId: String = artefact.physicalId
 
-        val archetype: Archetype = artefact.archetype
+        val archetyped: Archetyped = artefact.archetyped
 
-        val flat: AuthoredArchetype = artefact.flat
+        val flat: ArchetypedArtefact = artefact.flat
+
+        /** The authoring metadata: its description (its lifecycle state, and by language), if any. */
+        val description: ResourceDescription? = artefact.authored?.description
 
         val statements: MutableList<Statement> = mutableListOf()
 
         val unresolvedRm: MutableList<String> = mutableListOf()
 
-        /** Languages of the terms and descriptions: [languages], else the original language of the artefact. */
-        val artefactLanguages: List<String> = languages.ifEmpty { listOf(flat.originalLanguage) }
+        /** Languages of the terms and descriptions: [languages], else the default language of the artefact (its original language, if authored). */
+        val artefactLanguages: List<String> = languages.ifEmpty { listOf(flat.defaultLanguage) }
 
-        /** Language of the labels: the first of [artefactLanguages] the artefact has, else its original language. */
+        /** Language of the labels: the first of [artefactLanguages] the artefact has, else its default language. */
         val language: String = artefactLanguages.firstNotNullOfOrNull { wanted ->
             flat.languagesAvailable.sorted().firstOrNull { it -> isLanguageIncluded(it, listOf(wanted)) }
-        } ?: flat.originalLanguage
+        } ?: flat.defaultLanguage
 
         val artefactIri: IRI = valueFactory.createIRI(iris.artefactIri(artefact.kind, physicalId))
 
@@ -215,20 +222,20 @@ class ArchetypeIkmMapper(
                     }
             }
             if (artefact.withDefinition)
-                visit(archetype.definition)
+                visit(archetyped.definition)
             nodes = result
         }
 
         /** Languages of the descriptions, with the IRI of each. */
         val descriptions: List<Pair<String, IRI>> =
             when {
-                artefact.withDescriptions -> flat.description.details.keys.filter { it -> isLanguageIncluded(it, artefactLanguages) }.sorted()
+                artefact.withDescriptions && description != null -> description.details.keys.filter { it -> isLanguageIncluded(it, artefactLanguages) }.sorted()
                     .map { it -> it to valueFactory.createIRI(iris.descriptionIri(physicalId, it)) }
                 else -> emptyList()
             }
 
         /** The terminology mapped: that of the form mapped. */
-        val terminology: ArchetypeTerminology = archetype.terminology
+        val terminology: ArchetypeTerminology = archetyped.terminology
 
         val terminologyIri: IRI? = if (artefact.withTerminology) valueFactory.createIRI(iris.terminologyIri(IkmElementKind.TERMINOLOGY, physicalId)) else null
 
@@ -270,17 +277,17 @@ class ArchetypeIkmMapper(
 
         fun writeArtefact() {
             val s = artefactIri
-            individual(s, vocab.artefactClass(artefact.kind), termText(archetype.definition) ?: physicalId)
+            individual(s, vocab.artefactClass(artefact.kind), termText(archetyped.definition) ?: physicalId)
             text(s, vocab.identifier, physicalId)
-            text(s, vocab.version, archetype.archetypeId.releaseVersion)
+            text(s, vocab.version, archetyped.archetypeId.releaseVersion)
             if (artefact.hasMetadata) {
                 text(s, vocab.adlVersion, flat.adlVersion)
                 text(s, vocab.uid, flat.uid)
                 text(s, vocab.buildUid, flat.buildUid)
                 text(s, vocab.serializationFormat, SERIALISATION_FORMAT)
-                text(s, vocab.sourceLifecycleState, flat.description.lifecycleState)
+                text(s, vocab.sourceLifecycleState, description?.lifecycleState)
             }
-            flat.description.lifecycleState.let { it -> lifecycleStateName(it) }?.let { it -> add(s, vocab.lifecycleState, vocab.lifecycleStateClass(it)) }
+            description?.lifecycleState?.let { it -> lifecycleStateName(it) }?.let { it -> add(s, vocab.lifecycleState, vocab.lifecycleStateClass(it)) }
             text(s, vocab.library, iris.library)
             text(s, vocab.sourceFile, artefact.sourceFile)
             link(s, vocab.referenceModel, rmLinks.rmIris.referenceModelIri)
@@ -295,7 +302,7 @@ class ArchetypeIkmMapper(
 
         fun writeDescriptions() {
             descriptions.forEach { (lang, s) ->
-                val item = flat.description.details.getValue(lang)
+                val item = checkNotNull(description).details.getValue(lang)
                 val concept = conceptTerm(lang)
                 individual(s, vocab.elementClass(IkmElementKind.DESCRIPTION), concept?.text ?: "${IkmElementKind.DESCRIPTION.className} ($lang)", lang)
                 add(s, vocab.owner, artefactIri)
@@ -311,7 +318,7 @@ class ArchetypeIkmMapper(
 
         /** The term of the concept (root node) of the artefact in [lang], if defined. */
         private fun conceptTerm(lang: String) =
-            archetype.definition.nodeId.let { code -> flat.terminology.takeIf { it -> it.hasTermDefinition(lang, code) }?.termDefinition(lang, code) }
+            archetyped.definition.nodeId.let { code -> flat.terminology.takeIf { it -> it.hasTermDefinition(lang, code) }?.termDefinition(lang, code) }
 
         // ---- Terminology ----
 
@@ -465,9 +472,9 @@ class ArchetypeIkmMapper(
          * id of a root is a code of the archetype using it), else the OPT's own.
          */
         private fun termText(obj: CObject): String? {
-            val terminology = when (archetype) {
+            val terminology = when (archetyped) {
                 is OperationalTemplate -> enclosingRoot(if (obj is CArchetypeRoot) obj.parent else obj)
-                    ?.let { it -> componentTerminology(archetype, it.archetypeRef) } ?: archetype.terminology
+                    ?.let { it -> componentTerminology(archetyped, it.archetypeRef) } ?: archetyped.terminology
                 else -> flat.terminology
             }
             val code = obj.nodeId
@@ -512,7 +519,7 @@ class ArchetypeIkmMapper(
          */
         private fun ownerRmTypeName(attr: CAttribute, path: String): String? =
             when {
-                archetype is OperationalTemplate || attr.differentialPath == null -> attr.parent?.rmTypeName
+                archetyped is OperationalTemplate || attr.differentialPath == null -> attr.parent?.rmTypeName
                 else -> runCatching { flat.attributeAtPath(path).parent?.rmTypeName }.getOrNull() ?: attr.parent?.rmTypeName
             }
     }

@@ -130,7 +130,7 @@ class MissingCodesVisitor(language: String) : CVisitor() {
 
     override fun startCComplexObject(node: CComplexObject, depth: Int) {
         if (node.isRoot)
-            archetypeReportStack.addLast(ArchetypeMissingCodes(archetype.definition, archetype.archetypeId.physicalId, archetype.archetypeId.physicalId, opt.optPath(node.path)))
+            archetypeReportStack.addLast(ArchetypeMissingCodes(archetyped.definition, archetyped.archetypeId.physicalId, archetyped.archetypeId.physicalId, opt.optPath(node.path)))
         startCObject(node)
     }
 
@@ -153,7 +153,7 @@ class MissingCodesVisitor(language: String) : CVisitor() {
 
         // now put its terminology on the stack
         terminologies.addLast(opt.componentTerminology(node.archetypeRef))
-        archetypeReportStack.addLast(ArchetypeMissingCodes(node, node.archetypeRef, archetype.archetypeId.physicalId, opt.optPath(node.path)))
+        archetypeReportStack.addLast(ArchetypeMissingCodes(node, node.archetypeRef, archetyped.archetypeId.physicalId, opt.optPath(node.path)))
     }
 
     override fun endCArchetypeRoot(node: CArchetypeRoot, depth: Int) {
@@ -171,7 +171,7 @@ class MissingCodesVisitor(language: String) : CVisitor() {
 
     override fun startCTerminologyCode(node: CTerminologyCode, depth: Int) {
         if (node.isConstraintValueSet && !terminology.hasAnyTermBinding(node.constraint)) {
-            val identifiedParent = runCatching { archetype.identifiedParentNode(node) }.getOrNull()
+            val identifiedParent = runCatching { archetyped.identifiedParentNode(node) }.getOrNull()
             if (identifiedParent != null)
                 currentArchetypeReport.addMissingValueSet(node, identifiedParent, terminology, language)
         }
@@ -180,7 +180,7 @@ class MissingCodesVisitor(language: String) : CVisitor() {
     // ---------------- Implementation ----------------
 
     private val opt: OperationalTemplate
-        get() = archetype as? OperationalTemplate ?: error("MissingCodesVisitor requires an operational template")
+        get() = archetyped as? OperationalTemplate ?: error("MissingCodesVisitor requires an operational template")
 
     private val archetypeReportStack: ArrayDeque<ArchetypeMissingCodes> = ArrayDeque()
 
