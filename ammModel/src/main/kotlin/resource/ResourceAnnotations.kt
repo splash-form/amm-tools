@@ -90,6 +90,21 @@ class ResourceAnnotations {
         documentation.remove(lang)
     }
 
+    /**
+     * Replace the languages of [documentation] by those of [sources], each made from the
+     * languages it lists that have annotations, in order: each value replaces that of the same
+     * path and key of the ones before (a regional variant over its language). Languages made
+     * from none with annotations are left out.
+     */
+    fun composeLanguages(sources: Map<String, List<String>>) {
+        val composed = ResourceAnnotations()
+        sources.forEach { (lang, languages) ->
+            languages.forEach { it -> documentation[it]?.forEach { (path, values) -> composed.mergeAnnotationItems(lang, path, values) } }
+        }
+        documentation.clear()
+        documentation.putAll(composed.documentation)
+    }
+
     // ---------------- Duplication ----------------
 
     fun deepCopy(): ResourceAnnotations = ResourceAnnotations().also { copy -> copy.merge(this) }

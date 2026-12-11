@@ -1,5 +1,6 @@
 package org.splashform.archetypeLibrary
 
+import org.splashform.aom2.model.archetype.OptFilter
 import org.splashform.amm2Flattener.OperationalTemplateBuilder
 import org.splashform.amm2Validator.AmmPhase4Validator
 import org.splashform.amm2Validator.AmmValidationContext
@@ -153,12 +154,30 @@ class ArchLibTemplate(
     }
 
     /**
-     * The operational template, serialised to ADL2, with RM multiplicities included if
-     * [includeRm]; [lang] as for [serialiseDifferentialAdl2].
+     * The operational template, with RM multiplicities included if [includeRm], reduced by
+     * [filter] if given (a copy: [opt] and [optWithRm] are not changed).
      */
-    fun serialiseOptAdl2(lang: String? = null, includeRm: Boolean = false): String {
+    fun optFiltered(includeRm: Boolean = false, filter: OptFilter? = null): OperationalTemplate {
         val optArch = if (includeRm) optWithRm else opt
-        return ArchetypeAdl2Serialiser().serialise(optArch, lang ?: optArch.defaultLanguage)
+        return filter?.let { it -> optArch.filtered(it) } ?: optArch
+    }
+
+    /**
+     * The operational template, serialised to ADL2, with RM multiplicities included if
+     * [includeRm], reduced by [filter] if given; [lang] is the language of any linguistic elements
+     * in the output, if the OPT has it, else its default language.
+     */
+    fun serialiseOptAdl2(lang: String? = null, includeRm: Boolean = false, filter: OptFilter? = null): String {
+        val optArch = optFiltered(includeRm, filter)
+        return ArchetypeAdl2Serialiser().serialise(optArch, lang?.takeIf { it -> it in optArch.languagesAvailable } ?: optArch.defaultLanguage)
+    }
+
+    /** The operational template serialised to [format], as for [serialiseDto], reduced by [filter] if given. */
+    fun serialiseOptDto(format: AomFormat, includeRm: Boolean = false, filter: OptFilter? = null): ByteArray {
+        val optArch = optFiltered(includeRm, filter)
+        return ArchetypeDtoSerialiser.serialise(
+            optArch, AomForm.OPT, format, rmIncluded = includeRm, rmId = refModel.modelId, source = dtoSourceInfo(optArch)
+        )
     }
 
     /**
@@ -167,12 +186,9 @@ class ArchLibTemplate(
      * users.
      */
     override fun serialiseDto(form: AomForm, format: AomFormat, includeRm: Boolean): ByteArray =
-        if (form == AomForm.OPT) {
-            val optArch = if (includeRm) optWithRm else opt
-            ArchetypeDtoSerialiser.serialise(
-                optArch, form, format, rmIncluded = includeRm, rmId = refModel.modelId, source = dtoSourceInfo(optArch)
-            )
-        } else
+        if (form == AomForm.OPT)
+            serialiseOptDto(format, includeRm)
+        else
             super.serialiseDto(form, format, includeRm)
 
     /** The overlays of this template, in [form] (differential or flat). */

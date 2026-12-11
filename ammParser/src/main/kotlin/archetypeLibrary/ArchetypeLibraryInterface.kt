@@ -1,5 +1,6 @@
 package org.splashform.archetypeLibrary
 
+import org.splashform.aom2.model.archetype.OptFilter
 import org.splashform.swt.SwtRmAttributes
 import org.splashform.grammarUtils.logger.CompilerOptions
 import org.splashform.grammarUtils.Logger
@@ -205,10 +206,11 @@ class ArchetypeLibraryInterface(rootPath: String) {
      * see [ExportOutput.isAlwaysAdl2Coded]); as [export] otherwise. The outputs are exported in
      * a pass over the library for each syntax and coding. If [tracker] is given, it follows each
      * pass, and can stop the export. [swtRmAttributes]: the RM attributes not constrained
-     * generated in the SPLASH web templates.
+     * generated in the SPLASH web templates. [optFilter], if given, reduces the OPT outputs (and
+     * the SPLASH web templates) to its languages and terminologies.
      */
     fun export(outputs: Collection<ExportOutput>, idCoding: IdCoding? = null, tracker: BuildTracker? = null,
-               swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY): ArchetypeExportSummary =
+               swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY, optFilter: OptFilter? = null): ArchetypeExportSummary =
         withCompiledLibrary { library ->
             val passes = outputs.sortedBy { it -> it.ordinal }
                 .groupBy { it -> Pair(it.syntax, if (it.isAlwaysAdl2Coded) IdCoding.ADL2 else idCoding) }
@@ -217,7 +219,7 @@ class ArchetypeLibraryInterface(rootPath: String) {
                 val passSummary = if (tracker?.isCancelled?.invoke() == true)
                     ArchetypeExportSummary()
                 else
-                    exportFileTypes(library, passOutputs.map { it -> it.fileType }, syntax, libraryGeneratedDir(rootPath, syntax), passCoding, tracker, swtRmAttributes)
+                    exportFileTypes(library, passOutputs.map { it -> it.fileType }, syntax, libraryGeneratedDir(rootPath, syntax), passCoding, tracker, swtRmAttributes, optFilter)
                 // the archetypes skipped as invalid are the same in each pass
                 (summary + passSummary).copy(invalidSkipped = maxOf(summary.invalidSkipped, passSummary.invalidSkipped))
             }
@@ -229,13 +231,13 @@ class ArchetypeLibraryInterface(rootPath: String) {
      */
     private fun exportFileTypes(library: ArchetypeLibrary, fileTypes: List<ExportFileType>, syntax: ExportSyntax,
                                 outputDir: File, idCoding: IdCoding?, tracker: BuildTracker?,
-                                swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY): ArchetypeExportSummary {
+                                swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY, optFilter: OptFilter? = null): ArchetypeExportSummary {
         fileTypes.forEach { it -> it.removeFiles(outputDir) }
         outputDir.mkdirs()
         val exporter = ArchetypeLibraryExporter()
         val outputIdCoding = idCoding ?: definition.idCoding
         exporter.setupBuild(ArchetypeExporterBuildArgs(library, outputDir.path, shreddedDir.path, syntax, ExportForm.FLAT,
-            fileTypes.any { it -> it.includeRm }, outputIdCoding == IdCoding.ADL14, fileTypes, swtRmAttributes))
+            fileTypes.any { it -> it.includeRm }, outputIdCoding == IdCoding.ADL14, fileTypes, swtRmAttributes, optFilter))
         tracker?.follow(exporter)
         check(exporter.executionState == BuildManager.ExecutionState.IS_SETUP) { "could not set up export to $outputDir" }
         exporter.buildAll()

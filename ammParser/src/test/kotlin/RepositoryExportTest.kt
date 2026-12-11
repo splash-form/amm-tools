@@ -1,4 +1,5 @@
 import org.junit.jupiter.api.Test
+import org.splashform.aom2.model.archetype.OptFilter
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.archetypeCompiler.ArchetypeExportSummary
@@ -131,6 +132,26 @@ class RepositoryExportTest {
         assertEquals(validTemplateCount(), files.getValue(ExportOutput.JSON_OPT_RM).size)
         assertTrue(files.getValue(ExportOutput.JSON_DIFF).size > validTemplateCount())
         assertEquals(listOf("gen/adl2/opt+rm", "gen/json/diff", "gen/json/opt+rm"), outputs.map { it -> it.dirName })
+    }
+
+    /** The OPT outputs are reduced by the OPT filter given (Task24): here, to no term bindings. */
+    @Test
+    fun optOutputsAreFiltered() {
+        TestRepositories.registerTemplates()
+        val libraryInterface = TestRepositories.libraryInterface(repoPath)
+        val outputs = listOf(ExportOutput.ADL2_OPT, ExportOutput.JSON_OPT)
+        fun optFiles(filter: OptFilter?): List<File> {
+            val summary = libraryInterface.export(outputs, optFilter = filter)
+            assertEquals(0, summary.failed, "export failures: $summary")
+            return outputs.flatMap { it -> File(repoPath, it.dirName).walkTopDown().filter { file -> file.isFile }.toList() }
+        }
+        fun hasBindings(file: File): Boolean = file.readText().let { it -> it.contains("term_bindings = <") || it.contains("\"openehr\":") }
+
+        val filtered = optFiles(OptFilter(setOf("en"), emptySet()))
+        assertEquals(2 * validTemplateCount(), filtered.size)
+        filtered.forEach { it -> assertFalse(hasBindings(it), it.path) }
+        // and unfiltered, last, so that the repository's generated OPTs are left whole
+        assertTrue(optFiles(null).any { it -> hasBindings(it) }, "no OPT with bindings")
     }
 
     @Test

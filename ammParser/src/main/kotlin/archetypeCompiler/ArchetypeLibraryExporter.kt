@@ -1,5 +1,7 @@
 package org.splashform.archetypeCompiler
 
+import org.splashform.aom2.model.archetype.OperationalTemplate
+import org.splashform.aom2.model.archetype.OptFilter
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.splashform.adl14Coding.Adl14CodeRestorer
@@ -189,6 +191,9 @@ enum class ExportOutput(val kind: ExportFileKind, val syntax: ExportSyntax, val 
  * those of [form] and [exportWithRm] (see [ExportFileType.ofExport]).
  *
  * [swtRmAttributes]: the RM attributes not constrained generated in the SPLASH web templates.
+ *
+ * [optFilter], if given, reduces every OPT output (ADL2, JSON, with or without the RM, and the
+ * SPLASH web templates) to its languages and terminologies (see [OperationalTemplate.filtered]).
  */
 data class ArchetypeExporterBuildArgs(
     val library: ArchetypeLibrary,
@@ -199,7 +204,8 @@ data class ArchetypeExporterBuildArgs(
     val exportWithRm: Boolean,
     val restoreAdl14Codes: Boolean = false,
     val fileTypes: List<ExportFileType>? = null,
-    val swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY
+    val swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY,
+    val optFilter: OptFilter? = null
 )
 
 /** Counts of the outcomes of an export run, and the ADL 1.4 code restoration done, if any. */
@@ -261,6 +267,8 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
     /** The RM attributes not constrained generated in the SPLASH web templates. */
     private var swtRmAttributes: SwtRmAttributes = SwtRmAttributes.MANDATORY
 
+    private var optFilter: OptFilter? = null
+
     /** Restorer of ADL 1.4 codes, if they are restored in this export (applied to the serialised output). */
     var adl14CodeRestorer: Adl14CodeRestorer? = null
         private set
@@ -287,6 +295,7 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
         exportWithRm = exportArgs.exportWithRm
         fileTypes = exportArgs.fileTypes ?: ExportFileType.ofExport(form, syntax, exportWithRm)
         swtRmAttributes = exportArgs.swtRmAttributes
+        optFilter = exportArgs.optFilter
         adl14CodeRestorer = if (exportArgs.restoreAdl14Codes) Adl14CodeRestorer(library) else null
         summary = ArchetypeExportSummary()
 
@@ -346,20 +355,23 @@ class ArchetypeLibraryExporter : BuildManager<ArchLibArchetype>() {
                 val text = when (type.kind) {
                     ExportFileKind.DIFF -> ara.serialiseDifferentialAdl2()
                     ExportFileKind.FLAT -> ara.serialiseFlatAdl2(includeRm = type.includeRm)
-                    ExportFileKind.OPT -> (ara as ArchLibTemplate).serialiseOptAdl2(includeRm = type.includeRm)
+                    ExportFileKind.OPT -> (ara as ArchLibTemplate).serialiseOptAdl2(includeRm = type.includeRm, filter = optFilter)
                 }
                 (adl14CodeRestorer?.restoreAdl(text, ara) ?: text).toByteArray(Charsets.UTF_8)
             }
 
             ExportSyntax.JSON -> {
-                val content = ara.serialiseDto(type.kind.aomForm, AomFormat.JSON, type.includeRm)
+                val content = if (type.kind == ExportFileKind.OPT)
+                    (ara as ArchLibTemplate).serialiseOptDto(AomFormat.JSON, type.includeRm, optFilter)
+                else
+                    ara.serialiseDto(type.kind.aomForm, AomFormat.JSON, type.includeRm)
                 adl14CodeRestorer?.restoreJson(content, ara) ?: content
             }
 
             ExportSyntax.SWT_FLAT, ExportSyntax.SWT_STRUCTURED -> {
                 val template = ara as ArchLibTemplate
                 val restorer = adl14CodeRestorer
-                val generator = SwtGenerator(template.opt, template.refModel, null, swtRmAttributes,
+                val generator = SwtGenerator(template.optFiltered(filter = optFilter), template.refModel, null, swtRmAttributes,
                     { code, archetypeRef -> restorer?.adl14Code(code, archetypeRef) ?: code })
                 val root = generator.generate()
                 if (generator.pathsTruncated > 0)

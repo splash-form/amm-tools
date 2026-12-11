@@ -1,5 +1,6 @@
 package org.splashform.archetypeLibrary
 
+import org.splashform.aom2.model.archetype.OptFilter
 import org.splashform.grammarUtils.LogLevel
 import org.splashform.aom2.common.AdlMessages
 import org.splashform.aom2.model.archetype.ArchetypeHrid
@@ -455,6 +456,29 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
      */
     fun doAllArchetypes(action: (ArchLibArchetype) -> Unit) {
         doArchetypes(semanticTree, action)
+    }
+
+    /**
+     * All the languages and term binding terminologies of the library's artefacts (archetypes,
+     * templates and their overlays), read from their shredded forms, without compiling them: the
+     * items offered by the OPT filters (Task24), as a filter keeping all of them.
+     */
+    fun optFilterItems(): OptFilter {
+        val languages = sortedSetOf<String>()
+        val terminologies = sortedSetOf<String>()
+        doAllArchetypes { ara ->
+            val materializers = when (ara) {
+                is ArchLibTemplate -> listOf(ara.materializer) + ara.overlays.map { it -> it.materializer }
+                is ArchLibAuthoredArchetype -> listOf(ara.materializer)
+                is ArchLibTemplateOverlay -> listOf(ara.materializer)
+                else -> emptyList()
+            }
+            materializers.forEach { it ->
+                languages.addAll(it.readLanguages())
+                terminologies.addAll(it.readBindingTerminologies())
+            }
+        }
+        return OptFilter(languages, terminologies)
     }
 
     /** Run [action] on every archetype found at or below [node]. */

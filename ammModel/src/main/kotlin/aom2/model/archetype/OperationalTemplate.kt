@@ -88,6 +88,18 @@ class OperationalTemplate private constructor(
      */
     val componentTerminologies: MutableMap<String, ArchetypeTerminology> = linkedMapOf()
 
+    /** The languages of its terminology and of its component terminologies. */
+    val allLanguages: Set<String>
+        get() = terminologies.flatMapTo(sortedSetOf()) { it -> it.languagesAvailable }
+
+    /** The terminologies of the term bindings (`term_bindings` keys) of its terminology and of its component terminologies. */
+    val bindingTerminologies: Set<String>
+        get() = terminologies.flatMapTo(sortedSetOf()) { it -> it.termBindings.keys }
+
+    /** Its terminology, then its component terminologies. */
+    private val terminologies: List<ArchetypeTerminology>
+        get() = listOf(terminology) + componentTerminologies.values
+
     /** [DEFAULT_LANGUAGE] if the OPT has it, else the first of its languages. */
     override val defaultLanguage: String
         get() = defaultLanguageOf(languagesAvailable) ?: terminology.originalLanguage
@@ -267,6 +279,44 @@ class OperationalTemplate private constructor(
     override fun rebuild() {
         super.rebuild()
         optPathMapCache = null
+    }
+
+    // ---------------- Filtering ----------------
+
+    /**
+     * A copy of this OPT reduced by [filter] (this OPT not changed): in each of its terminologies
+     * (its own and the component ones), the term definitions of the languages kept, or if it has
+     * none of them, of its default language; and the term bindings of the terminologies kept. Its
+     * annotations keep the languages kept, or if none, its default language. The definition, codes
+     * and value sets are not changed.
+     */
+    fun filtered(filter: OptFilter): OperationalTemplate = deepCopy().also { it -> it.applyFilter(filter) }
+
+    private fun applyFilter(filter: OptFilter) {
+        terminologies.forEach { it -> filterTerminology(it, filter) }
+        annotations?.let { ann ->
+            val sources = filter.sources(ann.documentation.keys)
+            if (sources.isNotEmpty())
+                ann.composeLanguages(sources)
+            else // none of the filter's languages: keep the default one
+                defaultLanguageOf(ann.documentation.keys)?.let { it -> ann.composeLanguages(mapOf(it to listOf(it))) }
+        }
+    }
+
+    /**
+     * Reduce [terminology] by [filter]: to the languages of the filter, regional variants made
+     * over their language ([OptFilter.sources]), else (none of them) to its default language; and
+     * the language its terms default to becomes one of those, if it is not.
+     */
+    private fun filterTerminology(terminology: ArchetypeTerminology, filter: OptFilter) {
+        val languages = terminology.languagesAvailable.toSet()
+        val sources = filter.sources(languages).ifEmpty {
+            defaultLanguageOf(languages)?.let { it -> mapOf(it to listOf(it)) } ?: emptyMap()
+        }
+        terminology.composeLanguages(sources)
+        if (terminology.originalLanguage !in sources.keys)
+            defaultLanguageOf(sources.keys)?.let { it -> terminology.setOriginalLanguage(it) }
+        terminology.termBindings.keys.retainAll { it -> filter.keepsTerminology(it) }
     }
 
     // ---------------- Duplication ----------------

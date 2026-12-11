@@ -91,6 +91,23 @@ class ArchetypeMaterializer(metatype: String, path: String) {
     fun readOriginalLanguage(statusReporter: CompileStatusReporter): String? =
         readSection(statusReporter, LANGUAGE_FILE) { it -> decode<LanguageDto>(it).originalLanguage }
 
+    /**
+     * The languages of the artefact: its original language and those of its translations, from
+     * its `language.json`; none if it has no such file (a template overlay) or it can't be read.
+     */
+    fun readLanguages(): Set<String> =
+        File(archetypeDir, LANGUAGE_FILE).takeIf { it -> it.isFile }
+            ?.let { it -> runCatching { decode<LanguageDto>(it) }.getOrNull() }
+            ?.let { it -> setOf(it.originalLanguage) + it.translations.keys }
+            ?: emptySet()
+
+    /** The terminologies of the artefact's term bindings: the names of the files of its `terminology/term_bindings` directory. */
+    fun readBindingTerminologies(): Set<String> =
+        File(archetypeDir, "$TERMINOLOGY_DIR/$TERM_BINDINGS_DIR").listFiles()
+            ?.filter { it -> it.isFile && it.extension == "json" }
+            ?.mapTo(linkedSetOf()) { it -> it.nameWithoutExtension }
+            ?: emptySet()
+
     /** Ids of the overlays of a template, from the `id` files under `overlays/`, in name order. */
     fun overlayIds(): List<String> =
         overlayDirs().map { it -> File(it, ID_FILE).readText().trim() }
@@ -150,7 +167,7 @@ class ArchetypeMaterializer(metatype: String, path: String) {
         val definition = parseDefinition(statusReporter, bmmModel)
 
         val termDefinitions = readSection(statusReporter, "$TERMINOLOGY_DIR/term_definitions") { it -> readTermDefinitions(it) }
-        val termBindings = readSection(statusReporter, "$TERMINOLOGY_DIR/term_bindings") { it -> readTermBindings(it) }
+        val termBindings = readSection(statusReporter, "$TERMINOLOGY_DIR/$TERM_BINDINGS_DIR") { it -> readTermBindings(it) }
         val valueSets = readSection(statusReporter, "$TERMINOLOGY_DIR/value_sets.json") { it -> readValueSets(it) }
 
         val originalLanguage = overlayOriginalLanguage ?: languageDto?.originalLanguage
@@ -274,6 +291,7 @@ class ArchetypeMaterializer(metatype: String, path: String) {
         const val ANNOTATIONS_DOCUMENTATION_DIR: String = "annotations/documentation"
         const val DESCRIPTION_DIR: String = "description"
         const val TERMINOLOGY_DIR: String = "terminology"
+        const val TERM_BINDINGS_DIR: String = "term_bindings"
         const val DEFINITION_FILE: String = "model/definition.cdl"
         const val RM_OVERLAY_FILE: String = "rm_overlay.json"
         const val ID_FILE: String = "id"

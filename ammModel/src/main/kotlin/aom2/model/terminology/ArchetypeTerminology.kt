@@ -62,6 +62,22 @@ class ArchetypeTerminology private constructor(
         termDefinitions.keys.retainAll(languages)
     }
 
+    /**
+     * Replace the languages of the term definitions by those of [sources], each made from the
+     * languages it lists, in order: the terms of each replace those of the same code of the
+     * ones before (a regional variant over its language). The languages listed must be available.
+     */
+    fun composeLanguages(sources: Map<String, List<String>>) {
+        require(sources.values.flatten().all { it -> hasLanguage(it) }) { "Languages_available" }
+        val composed = sources.mapValues { (_, languages) ->
+            linkedMapOf<String, ArchetypeTerm>().also { terms ->
+                languages.forEach { it -> termDefinitions.getValue(it).forEach { (code, term) -> terms[code] = term.deepCopy() } }
+            }
+        }
+        termDefinitions.clear()
+        termDefinitions.putAll(composed)
+    }
+
     /** Term code of the concept of the terminology as a whole. */
     var conceptCode: String = conceptCode
         private set
