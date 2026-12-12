@@ -10,7 +10,7 @@ import org.eclipse.rdf4j.model.vocabulary.OWL
 import org.eclipse.rdf4j.model.vocabulary.RDF
 import org.eclipse.rdf4j.model.vocabulary.RDFS
 import org.eclipse.rdf4j.model.vocabulary.XSD
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.ArchetypedArtefact
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.OperationalTemplate
@@ -42,7 +42,7 @@ import java.util.IdentityHashMap
 data class IkmArtefact(
     val kind: IkmArtefactKind,
     val physicalId: String,
-    val archetyped: Archetyped,
+    val archetyped: Archetype,
     val flat: ArchetypedArtefact,
     val links: List<Pair<IRI, String>> = emptyList(),
     val sourceFile: String? = null,
@@ -169,7 +169,7 @@ class ArchetypeIkmMapper(
 
         val physicalId: String = artefact.physicalId
 
-        val archetyped: Archetyped = artefact.archetyped
+        val archetyped: Archetype = artefact.archetyped
 
         val flat: ArchetypedArtefact = artefact.flat
 

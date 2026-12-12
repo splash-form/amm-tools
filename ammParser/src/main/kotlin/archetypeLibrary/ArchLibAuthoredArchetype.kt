@@ -46,7 +46,7 @@ open class ArchLibAuthoredArchetype(
     override val hasSource: Boolean = true
 
     /**
-     * Materialise the archetype from its shredded form into [differentialArchetyped], then
+     * Materialise the archetype from its shredded form into [differentialArchetype], then
      * perform post-parse processing on it. All errors go to [errors].
      */
     override fun parse() {
@@ -55,7 +55,7 @@ open class ArchLibAuthoredArchetype(
         clearCache()
         val diffArch = materializer.materialize(errors)
         if (diffArch != null) {
-            differentialArchetyped = diffArch
+            differentialArchetype = diffArch
             compilationState = CompilationState.PARSED
 
             // perform post-parse object structure finalisation

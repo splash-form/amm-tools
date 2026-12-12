@@ -1,6 +1,6 @@
 import org.junit.jupiter.api.Test
 import org.splashform.adl2Common.ArchetypeEnv
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.persistence.AomArchive
 import org.splashform.aom2.persistence.AomForm
@@ -173,20 +173,20 @@ class ArchetypeDtoSerialiserTest {
         assertTrue(archive.archetyped.isValid)
         assertEquals(form == AomForm.SRC, archive.archetyped.isDifferential, what)
 
-        val original: Archetyped = when (form) {
-            AomForm.SRC -> ara.safeDifferentialArchetyped
+        val original: Archetype = when (form) {
+            AomForm.SRC -> ara.safeDifferentialArchetype
             AomForm.FLAT -> ara.safeFlatArchetype
             AomForm.OPT -> (ara as ArchLibTemplate).let { it -> if (includeRm) it.optWithRm else it.opt }
         }
         assertSameArchetype(original, archive.archetyped, form, what)
 
-        val originalOverlays: List<Archetyped> = (ara as? ArchLibTemplate)?.takeIf { form != AomForm.OPT }?.overlays
-            ?.map { it -> if (form == AomForm.SRC) it.safeDifferentialArchetyped else it.safeFlatArchetype } ?: emptyList()
+        val originalOverlays: List<Archetype> = (ara as? ArchLibTemplate)?.takeIf { form != AomForm.OPT }?.overlays
+            ?.map { it -> if (form == AomForm.SRC) it.safeDifferentialArchetype else it.safeFlatArchetype } ?: emptyList()
         assertEquals(originalOverlays.size, archive.overlays.size, what)
         originalOverlays.zip(archive.overlays).forEach { (orig, mat) -> assertSameArchetype(orig, mat, form, "$what overlay ${orig.archetypeId}") }
     }
 
-    private fun assertSameArchetype(original: Archetyped, materialised: Archetyped, form: AomForm, what: String) {
+    private fun assertSameArchetype(original: Archetype, materialised: Archetype, form: AomForm, what: String) {
         assertEquals(original::class, materialised::class, what)
 
         // the DTOs, i.e. all of the primary state, are the same

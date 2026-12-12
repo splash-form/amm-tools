@@ -1,7 +1,7 @@
 package org.splashform.amm2Flattener
 
 import org.splashform.amm2Validator.AmmValidationContext
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CAttribute
@@ -27,11 +27,11 @@ import org.splashform.bmmModel.metaModel.model.BmmModel
  * properties marked `is_computed`, with their own existence; here they are BMM functions, which
  * have no existence or multiplicity to copy.
  */
-class RmFlattener private constructor(archetyped: Archetyped, refModel: BmmModel) {
+class RmFlattener private constructor(archetyped: Archetype, refModel: BmmModel) {
 
     companion object {
         /** Overlay RM multiplicities on [archetyped], a valid flat archetype whose reference model is [refModel]. */
-        fun flatten(archetyped: Archetyped, refModel: BmmModel) {
+        fun flatten(archetyped: Archetype, refModel: BmmModel) {
             require(archetyped.isValid && archetyped.isFlat) { "Archetype_valid" }
             RmFlattener(archetyped, refModel).execute()
         }
@@ -39,7 +39,7 @@ class RmFlattener private constructor(archetyped: Archetyped, refModel: BmmModel
 
     // ---------------- Access ----------------
 
-    val archetyped: Archetyped = archetyped
+    val archetyped: Archetype = archetyped
 
     /** Reference model used for flattening. */
     private val refModel: BmmModel = refModel

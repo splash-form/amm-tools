@@ -6,7 +6,7 @@ import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.primitive.CTerminologyCode
 import org.splashform.aom2.model.terminology.ArchetypeTerm
 import org.splashform.aom2.model.terminology.ValueSet
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.Assertion
 import org.splashform.aom2.model.archetype.MultiplicityInterval
@@ -37,9 +37,9 @@ import kotlin.test.assertTrue
  * from the constraint-model constructors — demonstrating that the converted model can represent
  * a real, non-trivial archetype's structure, occurrences, terminology and value set in memory.
  */
-private fun buildLabTestPanelArchetype(): Archetyped {
+private fun buildLabTestPanelArchetype(): Archetype {
     val archetypeId = ArchetypeHrid.makeFromString("openEHR-EHR-CLUSTER.lab_test_panel.v1.0.0")
-    val archetyped = Archetyped.makeEmptyDifferential(archetypeId, "en")
+    val archetyped = Archetype.makeEmptyDifferential(archetypeId, "en")
 
     val root = archetyped.definition
     root.rmTypeName = "CLUSTER"

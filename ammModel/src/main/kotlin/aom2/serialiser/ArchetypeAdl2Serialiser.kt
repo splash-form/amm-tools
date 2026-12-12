@@ -19,7 +19,7 @@ import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_TEMPLATE_OVERLAY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_TERMINOLOGY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_RM_OVERLAY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_UID
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.ArchetypedArtefact
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.OperationalTemplate
@@ -52,7 +52,7 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
     override val formatItems: Map<Int, String> = NATIVE_FORMAT_ITEMS
 
     /** Serialise [archetyped] to ADL2 text; [lang] is the language of any linguistic elements in the definition. */
-    fun serialise(archetyped: Archetyped, lang: String = archetyped.defaultLanguage): String =
+    fun serialise(archetyped: Archetype, lang: String = archetyped.defaultLanguage): String =
         serialiseArchetype(archetyped, lang, false)
 
     /**
@@ -62,13 +62,13 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
      * which are flat copies of their parents, and therefore authored archetypes; [lang] as for
      * [serialise].
      */
-    fun serialiseAsOverlay(archetyped: Archetyped, lang: String = archetyped.defaultLanguage): String =
+    fun serialiseAsOverlay(archetyped: Archetype, lang: String = archetyped.defaultLanguage): String =
         serialiseArchetype(archetyped, lang, true)
 
     // ---------------- Implementation ----------------
 
     /** Serialise [archetyped] to ADL2 text, as a template overlay if [asOverlay]. */
-    private fun serialiseArchetype(archetyped: Archetyped, lang: String, asOverlay: Boolean): String {
+    private fun serialiseArchetype(archetyped: Archetype, lang: String, asOverlay: Boolean): String {
         val odinWriter = OdinSyntaxWriter()
 
         // serialise the languages and description
@@ -108,7 +108,7 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
     }
 
     private fun serialiseFromParts(
-        archetyped: Archetyped,
+        archetyped: Archetype,
         asOverlay: Boolean,
         langSerialised: String,
         descSerialised: String,
@@ -181,7 +181,7 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
     }
 
     /** Artefact type, top-level meta-data and archetype id, followed by a blank line. */
-    private fun archetypeIdSerialised(archetyped: Archetyped, asOverlay: Boolean): String = buildString {
+    private fun archetypeIdSerialised(archetyped: Archetype, asOverlay: Boolean): String = buildString {
         val archKwStr = StringBuilder(symbol(if (asOverlay) SYM_TEMPLATE_OVERLAY else artefactTypeSymbol(archetyped)))
 
         if (archetyped is ArchetypedArtefact && !asOverlay) {
@@ -225,7 +225,7 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
     }
 
     /** Symbol for the artefact type keyword of [archetyped]. */
-    private fun artefactTypeSymbol(archetyped: Archetyped): Int =
+    private fun artefactTypeSymbol(archetyped: Archetype): Int =
         when (archetyped) {
             is OperationalTemplate -> SYM_OPERATIONAL_TEMPLATE
             is Template -> SYM_TEMPLATE

@@ -11,7 +11,7 @@ import org.eclipse.rdf4j.model.vocabulary.XSD
 import org.eclipse.rdf4j.rio.RDFWriter
 import org.eclipse.rdf4j.rio.helpers.BasicWriterSettings
 import org.eclipse.rdf4j.rio.rdfxml.RDFXMLWriter
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.constraint.CArchetypeRoot
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CObject
@@ -85,7 +85,7 @@ class IkmLibraryExporter(
                 file.name.endsWith("-${ArchetypeIkmIris.librarySegment(libraryName)}$FILE_EXTENSION")
 
         /** All the `use_archetype` nodes of [archetyped], at any depth (including those under others, as in an OPT). */
-        fun archetypeRoots(archetyped: Archetyped): List<CArchetypeRoot> {
+        fun archetypeRoots(archetyped: Archetype): List<CArchetypeRoot> {
             val result = mutableListOf<CArchetypeRoot>()
             fun visit(obj: CObject) {
                 if (obj is CArchetypeRoot)
@@ -242,7 +242,7 @@ class IkmLibraryExporter(
     /** An overlay of a template, with the archetype it specialises. */
     private fun overlayArtefact(overlay: ArchLibTemplateOverlay): IkmArtefact {
         val links = listOfNotNull(parentArchetypeIri(overlay)?.let { it -> vocab.overlaySpecializes to it })
-        val archetype = if (view.form == KgSourceForm.FLAT) overlay.safeFlatArchetype else overlay.safeDifferentialArchetyped
+        val archetype = if (view.form == KgSourceForm.FLAT) overlay.safeFlatArchetype else overlay.safeDifferentialArchetype
         return count(IkmArtefact(IkmArtefactKind.OVERLAY, overlay.id.physicalId, archetype, overlay.safeFlatArchetype, links, hasMetadata = false))
     }
 
@@ -281,7 +281,7 @@ class IkmLibraryExporter(
         val result = mutableListOf<Pair<IRI, String>>()
         parentArchetypeIri(template)?.let { it -> result.add(vocab.rootArchetype to it) }
         val self = iris.artefactIri(IkmArtefactKind.TEMPLATE, template.id.physicalId)
-        val targets = (listOf(template.safeDifferentialArchetyped) + template.overlays.map { it -> it.safeDifferentialArchetyped })
+        val targets = (listOf(template.safeDifferentialArchetype) + template.overlays.map { it -> it.safeDifferentialArchetype })
             .flatMap { it -> archetypeRoots(it) }
             .mapNotNull { it -> refTarget(it.archetypeRef) }
         targets.mapNotNull { it -> it.archetypeIri }.distinct().forEach { it -> result.add(vocab.usesArchetypes to it) }

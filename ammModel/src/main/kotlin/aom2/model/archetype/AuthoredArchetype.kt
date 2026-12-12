@@ -7,7 +7,7 @@ import org.splashform.resource.ResourceDescription
 import org.splashform.resource.TranslationDetails
 
 /**
- * Authored archetype abstraction: an [Archetyped] plus authoring metadata (ADL/RM version,
+ * Authored archetype abstraction: an [Archetype] plus authoring metadata (ADL/RM version,
  * description, unique/build ids, free-form other-metadata), and an [AuthoredResource] (language,
  * translations, description).
  *
@@ -21,7 +21,7 @@ import org.splashform.resource.TranslationDetails
  * in favour of `AUTHORED_RESOURCE`'s own versions, which are independently stored and kept in
  * sync by its `set_original_language` calling both precursors. Kotlin can't do that, and keeping
  * two independently-settable copies of the same value in sync is a trap, not a feature — so here
- * [originalLanguage] stays a single source of truth, delegating to [Archetyped.terminology], and
+ * [originalLanguage] stays a single source of truth, delegating to [Archetype.terminology], and
  * [languagesAvailable] is the union of what the terminology and the [translations] map each know
  * about.
  */
@@ -112,7 +112,7 @@ open class AuthoredArchetype protected constructor(
         AuthoredArchetype(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(), terminology.deepCopy(), adlVersion, rmRelease)
             .also { it -> copyStateTo(it) }
 
-    override fun copyStateTo(target: Archetyped) {
+    override fun copyStateTo(target: Archetype) {
         super.copyStateTo(target)
         target as AuthoredArchetype
         target.description = description.deepCopy()
@@ -129,7 +129,7 @@ open class AuthoredArchetype protected constructor(
      * overwrite any with the same key here; other keys are kept), and [description] (replaced).
      * As in the Eiffel original, [translations] are left as they are.
      */
-    override fun overlayDifferential(diff: Archetyped) {
+    override fun overlayDifferential(diff: Archetype) {
         super.overlayDifferential(diff)
         if (diff is AuthoredArchetype) {
             // flatten other_metadata so that child archetype values overwrite any parent values

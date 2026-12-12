@@ -88,13 +88,13 @@ class TemplateTest {
     fun templateAndOverlaysCompile() {
         val template = compileTemplate(CLINICAL_INFO_ID)
         assertEquals(CompilationState.VALIDATED, template.compilationState, template.errors.statuses.toString())
-        assertIs<Template>(template.safeDifferentialArchetyped)
-        assertEquals(CLINICAL_INFO_OVERLAY_IDS, (template.safeDifferentialArchetyped as Template).overlays)
+        assertIs<Template>(template.safeDifferentialArchetype)
+        assertEquals(CLINICAL_INFO_OVERLAY_IDS, (template.safeDifferentialArchetype as Template).overlays)
         assertIs<Template>(template.flatTemplate)
 
         template.overlays.forEach { overlay ->
             assertEquals(CompilationState.VALIDATED, overlay.compilationState, "${overlay.id.physicalId}: ${overlay.errors.statuses}")
-            assertIs<TemplateOverlay>(overlay.safeDifferentialArchetyped)
+            assertIs<TemplateOverlay>(overlay.safeDifferentialArchetype)
         }
     }
 

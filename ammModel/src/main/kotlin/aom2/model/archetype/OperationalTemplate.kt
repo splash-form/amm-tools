@@ -21,7 +21,7 @@ import org.splashform.aom2.model.terminology.ArchetypeTerminology
  * terms default to.)
  *
  * In the Eiffel original, [annotatedPath] and [semanticPath] redefine features of `ARCHETYPE`;
- * those aren't converted in [Archetyped], so here they are defined only in this class.
+ * those aren't converted in [Archetype], so here they are defined only in this class.
  */
 class OperationalTemplate private constructor(
     archetypeId: ArchetypeHrid,
@@ -60,7 +60,7 @@ class OperationalTemplate private constructor(
                 ArchetypeHrid.makeFromString(other.archetypeId.physicalId), other.definition.deepCopy(),
                 other.terminology.deepCopy(), other.adlVersion, other.rmRelease
             ).also { it ->
-                other.copyArchetypedStateTo(it)
+                other.copyArchetypeStateTo(it)
                 other.copyArtefactStateTo(it)
             }
 
@@ -325,7 +325,7 @@ class OperationalTemplate private constructor(
         OperationalTemplate(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(), terminology.deepCopy(), adlVersion, rmRelease)
             .also { it -> copyStateTo(it) }
 
-    override fun copyStateTo(target: Archetyped) {
+    override fun copyStateTo(target: Archetype) {
         super.copyStateTo(target)
         if (target is OperationalTemplate)
             componentTerminologies.forEach { (archId, compTerminology) -> target.componentTerminologies[archId] = compTerminology.deepCopy() }

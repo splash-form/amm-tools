@@ -1,7 +1,7 @@
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.splashform.adl2Common.ArchetypeEnv
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.primitive.CInteger
 import org.splashform.aom2.model.primitive.CString
@@ -51,7 +51,7 @@ class DefaultValueTemplateTest {
         assertEquals("at1", assertIs<CTerminologyCode>(child(element(flat, CODED_PATH), "defining_code")).defaultValue)
 
         // the differential form of the template has only its own
-        val diff = template.safeDifferentialArchetyped
+        val diff = template.safeDifferentialArchetype
         assertTrue(diff.hasPath(ORDINAL_PATH))
         assertTrue(!diff.hasPath(CODED_PATH))
 
@@ -70,7 +70,7 @@ class DefaultValueTemplateTest {
 
     @Test
     fun defaultValuesRoundTrip() {
-        val archetype = compiledTemplate(TEMPLATE_ID, CompilationState.VALIDATED).specialisationParent!!.safeDifferentialArchetyped
+        val archetype = compiledTemplate(TEMPLATE_ID, CompilationState.VALIDATED).specialisationParent!!.safeDifferentialArchetype
 
         // ADL
         val adl = ArchetypeAdl2Serialiser().serialise(archetype)
@@ -100,7 +100,7 @@ class DefaultValueTemplateTest {
         return template
     }
 
-    private fun element(archetyped: Archetyped, path: String): CComplexObject = assertIs<CComplexObject>(archetyped.objectAtPath(path))
+    private fun element(archetyped: Archetype, path: String): CComplexObject = assertIs<CComplexObject>(archetyped.objectAtPath(path))
 
     private fun child(obj: CComplexObject, attrName: String) = obj.attributeWithName(attrName).children.single()
 

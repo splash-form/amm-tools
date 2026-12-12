@@ -95,7 +95,7 @@ class ArchetypeLibraryCompileTest {
 
         val bodyTemperature = library.archetypeWithId(BODY_TEMPERATURE_ID)
         assertEquals(CompilationState.VALIDATED, bodyTemperature.compilationState, bodyTemperature.errors.statuses.toString())
-        val archetype = assertNotNull(bodyTemperature.differentialArchetyped)
+        val archetype = assertNotNull(bodyTemperature.differentialArchetype)
 
         // [magnitude, units, precision] matches {[{|0.0..<100.0|}, {"Cel"}, {1}], [{|30.0..<200.0|}, {"[degF]"}, {1}]}
         val tupleParent = archetype.tupleParentIndex.first()

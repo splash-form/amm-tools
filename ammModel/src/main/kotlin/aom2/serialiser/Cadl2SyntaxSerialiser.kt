@@ -18,7 +18,7 @@ import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_OCCURRENCES
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_START_CBLOCK
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_USE_ARCHETYPE
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_USE_NODE
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.ArchetypeSlot
@@ -63,7 +63,7 @@ import org.splashform.aom2.visitor.CVisitor
  *    escape sequences of the source text in the string values;
  *  - `odin_engine` (only used for ADL 1.4 C_DV_QUANTITY) is not converted.
  */
-class Cadl2SyntaxSerialiser(archetyped: Archetyped, lang: String) : CVisitor(), AnySerialiser {
+class Cadl2SyntaxSerialiser(archetyped: Archetype, lang: String) : CVisitor(), AnySerialiser {
 
     private companion object {
         /** The keyword of the default value of an object, after its block. */
@@ -72,7 +72,7 @@ class Cadl2SyntaxSerialiser(archetyped: Archetyped, lang: String) : CVisitor(), 
 
     // ---------------- Initialisation ----------------
 
-    fun initialise(archetyped: Archetyped, lang: String) {
+    fun initialise(archetyped: Archetype, lang: String) {
         require(archetyped.languagesAvailable.contains(lang)) { "Language_valid: $lang" }
         language = lang
         initialise(archetyped)

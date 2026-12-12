@@ -3,7 +3,7 @@ package org.splashform.amm2Flattener
 import org.splashform.aom2.model.archetype.RmOverlay
 import org.splashform.amm2Validator.ArchetypePathAnalyser
 import org.splashform.ammUtils.objectGraph.OgPath
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.MultiplicityInterval
 import org.splashform.aom2.model.archetype.Template
@@ -59,7 +59,7 @@ import org.splashform.bmmModel.metaModel.model.BmmModel
  */
 class ArchetypeFlattener private constructor(
     archFlatParent: AuthoredArchetype,
-    archDiffChild: Archetyped,
+    archDiffChild: Archetype,
     refModel: BmmModel
 ) {
 
@@ -69,7 +69,7 @@ class ArchetypeFlattener private constructor(
          * archetype whose valid flat form is [flatParent]; [refModel] is the reference model of
          * both.
          */
-        fun flatten(flatParent: AuthoredArchetype, diffChild: Archetyped, refModel: BmmModel): AuthoredArchetype {
+        fun flatten(flatParent: AuthoredArchetype, diffChild: Archetype, refModel: BmmModel): AuthoredArchetype {
             require(flatParent.isValid && flatParent.isFlat) { "Parent_valid" }
             require(diffChild.isValid && diffChild.isDifferential) { "Child_valid" }
             require(diffChild.specialisationDepth == flatParent.specialisationDepth + 1) { "Specialisation_relationship" }
@@ -81,7 +81,7 @@ class ArchetypeFlattener private constructor(
          * with objects that are not use_nodes (nor archetype roots); [child] may be differential
          * or flat.
          */
-        fun redefinedProxyPaths(flatParent: Archetyped, child: Archetyped): List<String> {
+        fun redefinedProxyPaths(flatParent: Archetype, child: Archetype): List<String> {
             val result = mutableListOf<String>()
             CIterator(child.definition).doAllOnEntry { node, _ ->
                 if (node is CComplexObject && node !is CComplexObjectProxy && node !is CArchetypeRoot && !node.isRoot) {
@@ -101,7 +101,7 @@ class ArchetypeFlattener private constructor(
          * copy of it with each of them replaced by a copy of its target, with the use_node's node
          * id, and occurrences if set (as use_nodes are expanded in the flat forms of a library).
          */
-        fun expandRedefinedProxies(flatParent: AuthoredArchetype, child: Archetyped): AuthoredArchetype {
+        fun expandRedefinedProxies(flatParent: AuthoredArchetype, child: Archetype): AuthoredArchetype {
             val paths = redefinedProxyPaths(flatParent, child)
             if (paths.isEmpty())
                 return flatParent
@@ -124,7 +124,7 @@ class ArchetypeFlattener private constructor(
     val archFlatParent: AuthoredArchetype = archFlatParent
 
     /** Archetype for which the flat form is being generated. */
-    val archDiffChild: Archetyped = archDiffChild
+    val archDiffChild: Archetype = archDiffChild
 
     /**
      * Generated flat archetype: logically an overlay of [archDiffChild] on [archFlatParent]; a

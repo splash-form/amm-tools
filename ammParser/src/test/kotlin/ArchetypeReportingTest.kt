@@ -102,7 +102,7 @@ class ArchetypeReportingTest {
         val valueSets = readJson(File(libDir, "Value_sets_report.json"))
         assertEquals("Value_sets_report", valueSets.getValue("id").jsonPrimitive.content)
         val problemValueSets = assertNotNull(valueSets.getValue("items").jsonObject[PROBLEM_DIAGNOSIS_ID]).jsonObject
-        val problemTerminology = library.archetypeWithId(PROBLEM_DIAGNOSIS_ID).safeDifferentialArchetyped.terminology
+        val problemTerminology = library.archetypeWithId(PROBLEM_DIAGNOSIS_ID).safeDifferentialArchetype.terminology
         assertEquals(problemTerminology.valueSetCodes, problemValueSets.getValue("items").jsonObject.keys)
 
         assertTrue(summary.archetypesProcessed > 0)

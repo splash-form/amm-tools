@@ -2,7 +2,7 @@ package org.splashform.aom2.persistence
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.archetype.Template
@@ -62,9 +62,9 @@ object ArchetypeDtoSerialiser {
      * the RM overlaying itself is done by the caller.
      */
     fun archive(
-        archetyped: Archetyped,
+        archetyped: Archetype,
         form: AomForm,
-        overlays: List<Archetyped> = emptyList(),
+        overlays: List<Archetype> = emptyList(),
         rmIncluded: Boolean = false,
         rmId: String? = null,
         compilerVersion: String? = null,
@@ -91,10 +91,10 @@ object ArchetypeDtoSerialiser {
 
     /** [archetyped] etc. (as for [archive]) serialised in [format]. */
     fun serialise(
-        archetyped: Archetyped,
+        archetyped: Archetype,
         form: AomForm,
         format: AomFormat,
-        overlays: List<Archetyped> = emptyList(),
+        overlays: List<Archetype> = emptyList(),
         rmIncluded: Boolean = false,
         rmId: String? = null,
         compilerVersion: String? = null,
@@ -114,8 +114,8 @@ class AomArchive(
     compilerVersion: String?,
     created: String?,
     source: SourceInfoDto?,
-    archetyped: Archetyped,
-    overlays: List<Archetyped>
+    archetyped: Archetype,
+    overlays: List<Archetype>
 ) {
     val form: AomForm = form
 
@@ -130,9 +130,9 @@ class AomArchive(
 
     val source: SourceInfoDto? = source
 
-    val archetyped: Archetyped = archetyped
+    val archetyped: Archetype = archetyped
 
-    val overlays: List<Archetyped> = overlays
+    val overlays: List<Archetype> = overlays
 }
 
 /**

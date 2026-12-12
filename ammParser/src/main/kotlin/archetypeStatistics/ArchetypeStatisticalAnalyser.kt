@@ -1,7 +1,7 @@
 package org.splashform.archetypeStatistics
 
 import org.splashform.amm2Validator.ArchetypePathAnalyser
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CIterator
@@ -18,7 +18,7 @@ import org.splashform.bmmModel.metaModel.model.BmmModel
  * Not converted: the `C_DOMAIN_TYPE` case of node analysis (`constrained_rm_attributes`), since
  * the AOM here has no domain types.
  */
-class ArchetypeStatisticalAnalyser(target: Archetyped, flatParent: Archetyped?, refModel: BmmModel) {
+class ArchetypeStatisticalAnalyser(target: Archetype, flatParent: Archetype?, refModel: BmmModel) {
 
     init {
         require(flatParent == null || flatParent.isFlat) { "a_flat_parent.is_flat" }
@@ -27,10 +27,10 @@ class ArchetypeStatisticalAnalyser(target: Archetyped, flatParent: Archetyped?, 
     // ---------------- Access ----------------
 
     /** The archetype analysed, normally in differential form. */
-    val target: Archetyped = target
+    val target: Archetype = target
 
     /** The flat parent of [target], if it is specialised. */
-    val flatParent: Archetyped? = flatParent
+    val flatParent: Archetype? = flatParent
 
     /** Reference model of [target]. */
     val refModel: BmmModel = refModel
@@ -118,7 +118,7 @@ class ArchetypeStatisticalAnalyser(target: Archetyped, flatParent: Archetyped?, 
      * [flatParent], and whether it is a root, or null if it can't be determined. The Eiffel
      * original assumes the path is valid at the parent's level, and in the RM.
      */
-    private fun attributeOwnerInFlatParent(flatParent: Archetyped, attributePath: String): Pair<String, Boolean>? {
+    private fun attributeOwnerInFlatParent(flatParent: Archetype, attributePath: String): Pair<String, Boolean>? {
         val apa = ArchetypePathAnalyser.makeFromString(attributePath)
         val parentLevel = flatParent.specialisationDepth
         val pathInFlat = if (apa.isPhantomPathAtLevel(parentLevel)) attributePath else apa.pathAtLevel(parentLevel)

@@ -4,7 +4,7 @@ import org.splashform.aom2.model.constraint.CAttribute
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.archetype.RmOverlay
 import org.splashform.aom2.common.AmmDefinitions
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.archetype.Template
 import org.splashform.aom2.model.terminology.Adl2TermCodeTools
@@ -84,7 +84,7 @@ class OperationalTemplateBuilder private constructor(template: Template, include
     private val fillersOnCurrentPath: ArrayDeque<String> = ArrayDeque()
 
     /** Process the suppliers index of [flatArch] to overlay the definitions of its fillers. */
-    private fun overlayFillerDefinitions(flatArch: Archetyped, depth: Int) {
+    private fun overlayFillerDefinitions(flatArch: Archetype, depth: Int) {
         require(flatArch.isFlat)
         fillersOnCurrentPath.addLast(flatArch.archetypeId.physicalId)
 

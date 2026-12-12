@@ -9,7 +9,7 @@ import org.splashform.aom2.common.AmmDefinitions
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.archetype.Template
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.persistence.AomForm
 import org.splashform.aom2.persistence.AomFormat
 import org.splashform.aom2.persistence.ArchetypeDtoSerialiser
@@ -76,7 +76,7 @@ class ArchLibTemplate(
      * terminologies of the overlays, which have no language of their own.
      */
     val originalLanguage: String?
-        get() = differentialArchetyped?.terminology?.originalLanguage ?: materializer.readOriginalLanguage(CompileStatusReporter(id.physicalId))
+        get() = differentialArchetype?.terminology?.originalLanguage ?: materializer.readOriginalLanguage(CompileStatusReporter(id.physicalId))
 
     fun addOverlay(overlayDescriptor: ArchLibTemplateOverlay) {
         overlays.add(overlayDescriptor)
@@ -94,7 +94,7 @@ class ArchLibTemplate(
         require(compilationState == CompilationState.VALIDATED_CLOSURE) { "compilation_state = Cs_validated_closure" }
         val flatParent = specialisationParent?.safeFlatArchetype
         val phase4Ctx = AmmValidationContext(
-            safeDifferentialArchetyped, flatParent, refModel, library,
+            safeDifferentialArchetype, flatParent, refModel, library,
             errors, artefactType, PHASE_4_CONTEXT
         )
         AmmPhase4Validator.validate(phase4Ctx, flatTemplate)
@@ -119,8 +119,8 @@ class ArchLibTemplate(
     // -------------------------------- Paths --------------------------------
 
     /** The differential template if [differentialView], else the operational template. */
-    override fun selectArchetype(differentialView: Boolean): Archetyped =
-        if (differentialView) safeDifferentialArchetyped else opt
+    override fun selectArchetype(differentialView: Boolean): Archetype =
+        if (differentialView) safeDifferentialArchetype else opt
 
     // -------------------------------- Serialisation --------------------------------
 
@@ -192,7 +192,7 @@ class ArchLibTemplate(
             super.serialiseDto(form, format, includeRm)
 
     /** The overlays of this template, in [form] (differential or flat). */
-    override fun overlayArchetypes(form: AomForm): List<Archetyped> =
-        overlays.map { it -> if (form == AomForm.SRC) it.safeDifferentialArchetyped else it.safeFlatArchetype }
+    override fun overlayArchetypes(form: AomForm): List<Archetype> =
+        overlays.map { it -> if (form == AomForm.SRC) it.safeDifferentialArchetype else it.safeFlatArchetype }
 
 }

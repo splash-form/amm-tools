@@ -1,6 +1,6 @@
 package org.splashform.aom2.visitor
 
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.constraint.ArchetypeSlot
 import org.splashform.aom2.model.constraint.CArchetypeRoot
 import org.splashform.aom2.model.constraint.CAttribute
@@ -33,7 +33,7 @@ abstract class CVisitor {
     // ---------------- Initialisation ----------------
 
     /** Set up the visitor for a walk of the definition of [archetyped]. */
-    open fun initialise(archetyped: Archetyped) {
+    open fun initialise(archetyped: Archetype) {
         archetypedBacking = archetyped
         differentialView = archetyped.isDifferential
         archetypeSpecialisationLevel = archetyped.specialisationDepth
@@ -44,7 +44,7 @@ abstract class CVisitor {
     // ---------------- Access ----------------
 
     /** The archetype whose definition is being visited. Requires [initialise] to have been called. */
-    val archetyped: Archetyped
+    val archetyped: Archetype
         get() = checkNotNull(archetypedBacking) { "visitor not initialised" }
 
     /** True if [archetyped] is in differential form. */
@@ -66,7 +66,7 @@ abstract class CVisitor {
     val terminology: ArchetypeTerminology
         get() = terminologies.last()
 
-    private var archetypedBacking: Archetyped? = null
+    private var archetypedBacking: Archetype? = null
 
     // ---------------- Visitor ----------------
 

@@ -57,7 +57,7 @@ abstract class LocatablePathsReport : TableReport() {
 
     /** The locatable paths of the differential form of [ala]. */
     private fun locatablePaths(ala: ArchLibArchetype): List<LocatablePathInfo> {
-        val terminology = ala.safeDifferentialArchetyped.terminology
+        val terminology = ala.safeDifferentialArchetype.terminology
         val conceptDesc = termText(terminology, terminology.conceptCode)
         val locatableDescriptions = ala.locatableDescriptions(true, reportLanguage(terminology), TEXT_FIELD_DELIMITER)
 

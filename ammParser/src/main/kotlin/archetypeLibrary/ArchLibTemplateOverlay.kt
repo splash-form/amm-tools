@@ -48,7 +48,7 @@ class ArchLibTemplateOverlay(
     override val hasSource: Boolean = true
 
     /**
-     * Materialise the overlay from its shredded form into [differentialArchetyped], then perform
+     * Materialise the overlay from its shredded form into [differentialArchetype], then perform
      * post-parse processing on it. All errors go to [errors].
      */
     override fun parse() {
@@ -64,7 +64,7 @@ class ArchLibTemplateOverlay(
         }
 
         if (diffArch != null) {
-            differentialArchetyped = diffArch
+            differentialArchetype = diffArch
             compilationState = CompilationState.PARSED
 
             // perform post-parse object structure finalisation

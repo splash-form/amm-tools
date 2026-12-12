@@ -3,7 +3,7 @@ package org.splashform.aom2.persistence
 import org.splashform.aom2.model.archetype.RmOverlay
 import org.splashform.aom2.model.archetype.RmVisibility
 import org.splashform.aom2.model.archetype.VisibilityType
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.ArchetypedArtefact
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.Assertion
@@ -58,12 +58,12 @@ object DtoToAom {
      * The archetype of [dto], in differential form if [isDifferential], else in flat form; it
      * is marked as valid, since only valid archetypes are serialised.
      */
-    fun archetype(dto: ArchetypeDto, isDifferential: Boolean): Archetyped {
+    fun archetype(dto: ArchetypeDto, isDifferential: Boolean): Archetype {
         val archetypeId = ArchetypeHrid.makeFromString(dto.archetypeId)
         val definition = complexObject(dto.definition)
         val terminology = terminology(dto.terminology)
         val rules = dto.rules?.map { it -> assertion(it) }
-        val result: Archetyped = when (dto) {
+        val result: Archetype = when (dto) {
             is AuthoredArchetypeDto ->
                 AuthoredArchetype.make(dto.adlVersion, dto.rmRelease, archetypeId,
                     dto.uid, dto.buildUid, description(dto.description),
@@ -177,7 +177,7 @@ object DtoToAom {
      */
     fun terminology(dto: TerminologyDto): ArchetypeTerminology =
         ArchetypeTerminology.makeDifferential(
-            dto.originalLanguage ?: OperationalTemplate.defaultLanguageOf(dto.termDefinitions.keys) ?: Archetyped.DEFAULT_LANGUAGE,
+            dto.originalLanguage ?: OperationalTemplate.defaultLanguageOf(dto.termDefinitions.keys) ?: Archetype.DEFAULT_LANGUAGE,
             dto.conceptCode
         ).also { terminology ->
             dto.termDefinitions.forEach { (lang, terms) ->

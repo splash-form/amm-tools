@@ -84,7 +84,7 @@ class ValueSetsReport : JsonReport() {
 
     override fun processArchetype(ala: ArchLibArchetype) {
         if (ala !is ArchLibTemplate) {
-            val terminology = ala.safeDifferentialArchetyped.terminology
+            val terminology = ala.safeDifferentialArchetype.terminology
             val archReport = ReportDataGroup(ala.id.physicalId)
 
             // add each ac-code

@@ -5,7 +5,7 @@ import org.splashform.aom2.model.terminology.ArchetypeTerminology
 import org.splashform.resource.ResourceAnnotations
 
 /**
- * An artefact of archetype form ([Archetyped]) in its own right: with its identifiers ([uid],
+ * An artefact of archetype form ([Archetype]) in its own right: with its identifiers ([uid],
  * [buildUid]), the versions of ADL and of the reference model it is based on ([adlVersion],
  * [rmRelease]), and its [annotations]. The parent of [AuthoredArchetype] (which adds the
  * authoring metadata: description, translations, other metadata) and of [OperationalTemplate]
@@ -17,7 +17,7 @@ abstract class ArchetypedArtefact protected constructor(
     archetypeId: ArchetypeHrid,
     definition: CComplexObject,
     terminology: ArchetypeTerminology
-) : Archetyped(archetypeId, definition, terminology) {
+) : Archetype(archetypeId, definition, terminology) {
 
     /** Unique identifier of this archetype artefact instance. Simplified to a plain string (see [AuthoredArchetype]). */
     var uid: String? = null
@@ -47,7 +47,7 @@ abstract class ArchetypedArtefact protected constructor(
 
     // ---------------- Duplication ----------------
 
-    override fun copyStateTo(target: Archetyped) {
+    override fun copyStateTo(target: Archetype) {
         super.copyStateTo(target)
         copyArtefactStateTo(target as ArchetypedArtefact)
     }
@@ -55,7 +55,7 @@ abstract class ArchetypedArtefact protected constructor(
     /**
      * Copy the state of this class (not of a descendant) to [target]: [uid], [buildUid] and
      * [annotations] ([adlVersion] and [rmRelease] are given to its constructor). With
-     * [copyArchetypedStateTo], what [OperationalTemplate.makeFromOther] copies from a template.
+     * [copyArchetypeStateTo], what [OperationalTemplate.makeFromOther] copies from a template.
      */
     internal fun copyArtefactStateTo(target: ArchetypedArtefact) {
         target.uid = uid
@@ -66,10 +66,10 @@ abstract class ArchetypedArtefact protected constructor(
     // ---------------- Flattening ----------------
 
     /**
-     * As for [Archetyped.overlayDifferential]; in addition, if [diff] is an [ArchetypedArtefact],
+     * As for [Archetype.overlayDifferential]; in addition, if [diff] is an [ArchetypedArtefact],
      * its [buildUid], if it has one.
      */
-    override fun overlayDifferential(diff: Archetyped) {
+    override fun overlayDifferential(diff: Archetype) {
         super.overlayDifferential(diff)
         if (diff is ArchetypedArtefact)
             diff.buildUid?.let { it -> buildUid = it }

@@ -1,6 +1,6 @@
 package org.splashform.archetypeGraph
 
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.InterfaceTags
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.aom2.model.constraint.CObject
@@ -13,7 +13,7 @@ import org.splashform.archetypeReporting.TableReport
 fun interface KgNodeSelector {
 
     /** The nodes of [archetyped] to describe, keyed by path. */
-    fun nodes(archetyped: Archetyped): Map<String, CObject>
+    fun nodes(archetyped: Archetype): Map<String, CObject>
 }
 
 /**
@@ -23,7 +23,7 @@ fun interface KgNodeSelector {
  */
 object TerminalNodeSelector : KgNodeSelector {
 
-    override fun nodes(archetyped: Archetyped): Map<String, CObject> {
+    override fun nodes(archetyped: Archetype): Map<String, CObject> {
         val result = linkedMapOf<String, CObject>()
         archetyped.pathMap.forEach { (path, node) ->
             if (node is CObject && node !is CPrimitiveObject && !node.isRoot && isTerminal(node))
@@ -107,7 +107,7 @@ class KgDescriptionTable(view: KgLibraryView, nodeSelector: KgNodeSelector = Ter
      * node at or above [node] that has a term definition, or if empty, the text of the term; empty
      * if there is no such node.
      */
-    private fun description(archetyped: Archetyped, node: CObject): String {
+    private fun description(archetyped: Archetype, node: CObject): String {
         var csr: CObject? = node
         while (csr != null) {
             val terminology = archetyped.terminology

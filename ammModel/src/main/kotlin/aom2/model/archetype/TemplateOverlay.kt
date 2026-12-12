@@ -12,7 +12,7 @@ class TemplateOverlay private constructor(
     archetypeId: ArchetypeHrid,
     definition: CComplexObject,
     terminology: ArchetypeTerminology
-) : Archetyped(archetypeId, definition, terminology) {
+) : Archetype(archetypeId, definition, terminology) {
 
     companion object {
         /** Make from all possible items, typically obtained by parsing. */

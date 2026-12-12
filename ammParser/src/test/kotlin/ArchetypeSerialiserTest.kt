@@ -10,7 +10,7 @@ import org.splashform.adl2Shredder.ArchetypeShredder
 import org.splashform.amm2Materializer.ArchetypeMaterializer
 import org.splashform.amm2Materializer.MATERIALIZER_JSON
 import org.splashform.aom2.common.AmmDefinitions
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.serialiser.Cadl2SyntaxSerialiser
 import org.splashform.aom2.serialiser.ArchetypeAdl2Serialiser
 import org.splashform.aom2.model.archetype.RmVisibility
@@ -227,7 +227,7 @@ class ArchetypeSerialiserTest {
         return ara
     }
 
-    private fun definitionText(archetyped: Archetyped): String {
+    private fun definitionText(archetyped: Archetype): String {
         val serialiser = Cadl2SyntaxSerialiser(archetyped, archetyped.defaultLanguage)
         CObjectVisitorIterator(archetyped.definition, serialiser).doAll()
         return serialiser.result.toString()
@@ -236,7 +236,7 @@ class ArchetypeSerialiserTest {
     private fun assertDefinitionMatchesOriginal(ara: ArchLibArchetype, repoPath: File) {
         val id = ara.id.physicalId
         val original = File(originalShreddedDir(repoPath, id), DEFINITION_FILE).readText()
-        assertNormalisedCadlEquals(original, definitionText(ara.safeDifferentialArchetyped), id)
+        assertNormalisedCadlEquals(original, definitionText(ara.safeDifferentialArchetype), id)
     }
 
     /** Shred [adl] (the text of the archetype [archetypeId]) under [subDir] of [tempDir]; the shredded archetype's directory. */

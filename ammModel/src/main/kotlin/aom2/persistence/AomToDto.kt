@@ -1,7 +1,7 @@
 package org.splashform.aom2.persistence
 
 import org.splashform.aom2.model.archetype.RmOverlay
-import org.splashform.aom2.model.archetype.Archetyped
+import org.splashform.aom2.model.archetype.Archetype
 import org.splashform.aom2.model.archetype.Assertion
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.MultiplicityInterval
@@ -40,8 +40,8 @@ object AomToDto {
 
     // ---------------- Archetypes ----------------
 
-    /** The DTO of [archetyped]; plain [Archetyped]s (neither authored nor overlays) aren't supported. */
-    fun archetype(archetyped: Archetyped): ArchetypeDto = when (archetyped) {
+    /** The DTO of [archetyped]; plain [Archetype]s (neither authored nor overlays) aren't supported. */
+    fun archetype(archetyped: Archetype): ArchetypeDto = when (archetyped) {
         is OperationalTemplate -> OperationalTemplateDto(
             archetypeId = archetyped.archetypeId.physicalId,
             parentArchetypeId = archetyped.parentArchetypeId,

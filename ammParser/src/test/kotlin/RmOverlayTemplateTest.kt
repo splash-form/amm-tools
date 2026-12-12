@@ -43,7 +43,7 @@ class RmOverlayTemplateTest {
             "/data[id3]" to RmVisibility(VisibilityType.HIDE, null),
             "/protocol" to RmVisibility(null, "local::at0.1")
         )
-        assertEquals(expected, assertNotNull(template.safeDifferentialArchetyped.rmOverlay).rmVisibility)
+        assertEquals(expected, assertNotNull(template.safeDifferentialArchetype.rmOverlay).rmVisibility)
         assertEquals(expected, assertNotNull(template.opt.rmOverlay).rmVisibility)
         assertEquals("method", template.opt.terminology.termDefinitions["en"]?.get("at0.1")?.text)
         assertTrue(template.opt.hasPath("/data[id3]"))

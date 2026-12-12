@@ -35,7 +35,7 @@ import kotlin.collections.iterator
  *
  * [rulesIndex] exists but is always empty, since parsed rule expressions are not converted yet.
  */
-open class Archetyped protected constructor(
+open class Archetype protected constructor(
     archetypeId: ArchetypeHrid,
     definition: CComplexObject,
     terminology: ArchetypeTerminology
@@ -47,8 +47,8 @@ open class Archetyped protected constructor(
         const val DEFAULT_LANGUAGE: String = "en"
 
         /** Make from pieces, typically obtained by parsing. */
-        fun make(archetypeId: ArchetypeHrid, definition: CComplexObject, terminology: ArchetypeTerminology): Archetyped =
-            Archetyped(archetypeId, definition, terminology)
+        fun make(archetypeId: ArchetypeHrid, definition: CComplexObject, terminology: ArchetypeTerminology): Archetype =
+            Archetype(archetypeId, definition, terminology)
 
         /** Make from all possible items. */
         fun makeAll(
@@ -57,20 +57,20 @@ open class Archetyped protected constructor(
             definition: CComplexObject,
             rules: List<Assertion>?,
             terminology: ArchetypeTerminology
-        ): Archetyped {
+        ): Archetype {
             require(rules == null || rules.isNotEmpty()) { "Invariants_valid" }
-            return Archetyped(archetypeId, definition, terminology).also {
+            return Archetype(archetypeId, definition, terminology).also {
                 it.parentArchetypeId = parentArchetypeId
                 it.rules = rules?.toMutableList()
             }
         }
 
         /** Make a new differential-form archetype. */
-        fun makeEmptyDifferential(archetypeId: ArchetypeHrid, originalLanguage: String): Archetyped {
+        fun makeEmptyDifferential(archetypeId: ArchetypeHrid, originalLanguage: String): Archetype {
             require(originalLanguage.isNotEmpty()) { "Language_valid" }
             val terminology = ArchetypeTerminology.makeDifferentialEmpty(originalLanguage, 0)
             val definition = CComplexObject(archetypeId.rmClass, terminology.conceptCode)
-            return Archetyped(archetypeId, definition, terminology).also {
+            return Archetype(archetypeId, definition, terminology).also {
                 it.isValid = true
                 it.isDifferential = true
             }
@@ -82,11 +82,11 @@ open class Archetyped protected constructor(
             archetypeId: ArchetypeHrid,
             parentId: String,
             originalLanguage: String
-        ): Archetyped {
+        ): Archetype {
             require(originalLanguage.isNotEmpty()) { "Language_valid" }
             val terminology = ArchetypeTerminology.makeDifferentialEmpty(originalLanguage, specDepth)
             val definition = CComplexObject(archetypeId.rmClass, terminology.conceptCode)
-            return Archetyped(archetypeId, definition, terminology).also {
+            return Archetype(archetypeId, definition, terminology).also {
                 it.isValid = true
                 it.isDifferential = true
                 it.parentArchetypeId = parentId
@@ -94,7 +94,7 @@ open class Archetyped protected constructor(
         }
 
         /** A default, empty differential archetype of RM type ENTRY. */
-        fun default(): Archetyped = makeEmptyDifferential(ArchetypeHrid.makeDefault(), DEFAULT_LANGUAGE)
+        fun default(): Archetype = makeEmptyDifferential(ArchetypeHrid.makeDefault(), DEFAULT_LANGUAGE)
     }
 
     // -------- Access (Stored) --------
@@ -587,8 +587,8 @@ open class Archetyped protected constructor(
     // -------- Duplication --------
 
     /** A deep copy of this archetype. Equivalent of the Eiffel `deep_twin`. */
-    open fun deepCopy(): Archetyped =
-        Archetyped(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(), terminology.deepCopy())
+    open fun deepCopy(): Archetype =
+        Archetype(ArchetypeHrid.makeFromString(archetypeId.physicalId), definition.deepCopy(), terminology.deepCopy())
             .also { it -> copyStateTo(it) }
 
     /**
@@ -596,15 +596,15 @@ open class Archetyped protected constructor(
      * a new archetype made by [deepCopy], or by one of the `makeFromOther` functions of
      * [Template]/[OperationalTemplate] (the Eiffel `make_from_other`).
      */
-    internal open fun copyStateTo(target: Archetyped) {
-        copyArchetypedStateTo(target)
+    internal open fun copyStateTo(target: Archetype) {
+        copyArchetypeStateTo(target)
     }
 
     /**
      * Copy the state of this class (not of a descendant) to [target], as [copyStateTo] does: e.g.
      * of a [Template] to the [OperationalTemplate] made from it, of another class.
      */
-    internal fun copyArchetypedStateTo(target: Archetyped) {
+    internal fun copyArchetypeStateTo(target: Archetype) {
         target.parentArchetypeId = parentArchetypeId
         // assertions are immutable, so can be shared with the copy
         target.rules = rules?.toMutableList()
@@ -624,7 +624,7 @@ open class Archetyped protected constructor(
      * terminology is reduced to [diff]'s languages, and its original language set from it), and
      * the definition root node id.
      */
-    open fun overlayDifferential(diff: Archetyped) {
+    open fun overlayDifferential(diff: Archetype) {
         require(isFlat) { "Is_flat" }
         require(diff.isDifferential) { "Differential_valid" }
         require(diff.specialisationDepth == specialisationDepth + 1) { "Valid_specialisation_relationship" }
