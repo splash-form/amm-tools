@@ -11,7 +11,7 @@ import org.splashform.resource.ResourceAnnotations
  * authoring metadata: description, translations, other metadata) and of [OperationalTemplate]
  * (a generated, read-only artefact, which has none).
  */
-abstract class ArchetypedArtefact protected constructor(
+abstract class ArchetypeArtefact protected constructor(
     adlVersion: String,
     rmRelease: String,
     archetypeId: ArchetypeHrid,
@@ -49,7 +49,7 @@ abstract class ArchetypedArtefact protected constructor(
 
     override fun copyStateTo(target: Archetype) {
         super.copyStateTo(target)
-        copyArtefactStateTo(target as ArchetypedArtefact)
+        copyArtefactStateTo(target as ArchetypeArtefact)
     }
 
     /**
@@ -57,7 +57,7 @@ abstract class ArchetypedArtefact protected constructor(
      * [annotations] ([adlVersion] and [rmRelease] are given to its constructor). With
      * [copyArchetypeStateTo], what [OperationalTemplate.makeFromOther] copies from a template.
      */
-    internal fun copyArtefactStateTo(target: ArchetypedArtefact) {
+    internal fun copyArtefactStateTo(target: ArchetypeArtefact) {
         target.uid = uid
         target.buildUid = buildUid
         target.annotations = annotations?.deepCopy()
@@ -66,12 +66,12 @@ abstract class ArchetypedArtefact protected constructor(
     // ---------------- Flattening ----------------
 
     /**
-     * As for [Archetype.overlayDifferential]; in addition, if [diff] is an [ArchetypedArtefact],
+     * As for [Archetype.overlayDifferential]; in addition, if [diff] is an [ArchetypeArtefact],
      * its [buildUid], if it has one.
      */
     override fun overlayDifferential(diff: Archetype) {
         super.overlayDifferential(diff)
-        if (diff is ArchetypedArtefact)
+        if (diff is ArchetypeArtefact)
             diff.buildUid?.let { it -> buildUid = it }
     }
 }

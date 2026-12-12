@@ -11,7 +11,7 @@ import org.eclipse.rdf4j.model.vocabulary.RDF
 import org.eclipse.rdf4j.model.vocabulary.RDFS
 import org.eclipse.rdf4j.model.vocabulary.XSD
 import org.splashform.aom2.model.archetype.Archetype
-import org.splashform.aom2.model.archetype.ArchetypedArtefact
+import org.splashform.aom2.model.archetype.ArchetypeArtefact
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.constraint.ArchetypeConstraint
@@ -43,7 +43,7 @@ data class IkmArtefact(
     val kind: IkmArtefactKind,
     val physicalId: String,
     val archetyped: Archetype,
-    val flat: ArchetypedArtefact,
+    val flat: ArchetypeArtefact,
     val links: List<Pair<IRI, String>> = emptyList(),
     val sourceFile: String? = null,
     val hasMetadata: Boolean = true,
@@ -171,7 +171,7 @@ class ArchetypeIkmMapper(
 
         val archetyped: Archetype = artefact.archetyped
 
-        val flat: ArchetypedArtefact = artefact.flat
+        val flat: ArchetypeArtefact = artefact.flat
 
         /** The authoring metadata: its description (its lifecycle state, and by language), if any. */
         val description: ResourceDescription? = artefact.authored?.description

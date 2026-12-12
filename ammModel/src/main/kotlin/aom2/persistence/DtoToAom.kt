@@ -4,7 +4,7 @@ import org.splashform.aom2.model.archetype.RmOverlay
 import org.splashform.aom2.model.archetype.RmVisibility
 import org.splashform.aom2.model.archetype.VisibilityType
 import org.splashform.aom2.model.archetype.Archetype
-import org.splashform.aom2.model.archetype.ArchetypedArtefact
+import org.splashform.aom2.model.archetype.ArchetypeArtefact
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.Assertion
 import org.splashform.aom2.model.archetype.AuthoredArchetype
@@ -111,7 +111,7 @@ object DtoToAom {
     }
 
     /** Set the parts of [artefact] other than those given to its `make` function, from [dto]: its annotations. */
-    private fun setArtefactParts(artefact: ArchetypedArtefact, dto: ArtefactParts) {
+    private fun setArtefactParts(artefact: ArchetypeArtefact, dto: ArtefactParts) {
         artefact.annotations = dto.annotations?.let { it -> annotations(it) }
     }
 

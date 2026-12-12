@@ -31,7 +31,7 @@ open class AuthoredArchetype protected constructor(
     terminology: ArchetypeTerminology,
     adlVersion: String,
     rmRelease: String
-) : ArchetypedArtefact(adlVersion, rmRelease, archetypeId, definition, terminology), AuthoredResource {
+) : ArchetypeArtefact(adlVersion, rmRelease, archetypeId, definition, terminology), AuthoredResource {
 
     companion object {
         /** A plausible-looking default; the Eiffel original derives this from `OPENEHR_VERSION`, not converted here. */
@@ -124,7 +124,7 @@ open class AuthoredArchetype protected constructor(
     // ---------------- Flattening ----------------
 
     /**
-     * As for [ArchetypedArtefact.overlayDifferential]; in addition, if [diff] is an [AuthoredArchetype],
+     * As for [ArchetypeArtefact.overlayDifferential]; in addition, if [diff] is an [AuthoredArchetype],
      * the following items from it are used: [otherMetadata] (values from [diff]
      * overwrite any with the same key here; other keys are kept), and [description] (replaced).
      * As in the Eiffel original, [translations] are left as they are.

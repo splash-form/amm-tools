@@ -2,7 +2,7 @@ package org.splashform.archetypeLibrary
 
 import org.splashform.adl2Common.ArchetypeEnv
 import org.splashform.aom2.model.archetype.Archetype
-import org.splashform.aom2.model.archetype.ArchetypedArtefact
+import org.splashform.aom2.model.archetype.ArchetypeArtefact
 import org.splashform.aom2.model.archetype.ArchetypeHrid
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.constraint.CIterator
@@ -737,7 +737,7 @@ abstract class ArchLibArchetype(library: ArchetypeLibrary) : ArchLibItem(library
 
     /** Source information for the serialised form of [archetyped]. */
     protected fun dtoSourceInfo(archetyped: Archetype): SourceInfoDto? =
-        (archetyped as? ArchetypedArtefact)?.buildUid?.let { it -> SourceInfoDto(buildUid = it) }
+        (archetyped as? ArchetypeArtefact)?.buildUid?.let { it -> SourceInfoDto(buildUid = it) }
 
     // -------------------------------- Implementation --------------------------------
 

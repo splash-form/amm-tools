@@ -20,7 +20,7 @@ import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_TERMINOLOGY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_RM_OVERLAY
 import org.splashform.aom2.common.Adl2SyntaxDefinitions.SYM_UID
 import org.splashform.aom2.model.archetype.Archetype
-import org.splashform.aom2.model.archetype.ArchetypedArtefact
+import org.splashform.aom2.model.archetype.ArchetypeArtefact
 import org.splashform.aom2.model.archetype.AuthoredArchetype
 import org.splashform.aom2.model.archetype.OperationalTemplate
 import org.splashform.aom2.model.archetype.Template
@@ -94,7 +94,7 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
         val termSerialised = odinWriter.terminologySection(archetyped.terminology)
 
         // annotations
-        val annotations = if (asOverlay) null else (archetyped as? ArchetypedArtefact)?.annotations
+        val annotations = if (asOverlay) null else (archetyped as? ArchetypeArtefact)?.annotations
         val annSerialised = if (annotations != null && !annotations.isEmpty()) odinWriter.annotationsSection(annotations) else ""
 
         // OPT only: component_terminologies section
@@ -184,7 +184,7 @@ class ArchetypeAdl2Serialiser : AnySerialiser {
     private fun archetypeIdSerialised(archetyped: Archetype, asOverlay: Boolean): String = buildString {
         val archKwStr = StringBuilder(symbol(if (asOverlay) SYM_TEMPLATE_OVERLAY else artefactTypeSymbol(archetyped)))
 
-        if (archetyped is ArchetypedArtefact && !asOverlay) {
+        if (archetyped is ArchetypeArtefact && !asOverlay) {
             // the authoring metadata, of an authored archetype (not of an OPT)
             val authored = archetyped as? AuthoredArchetype
             val otherMetadata = authored?.otherMetadata ?: emptyMap()

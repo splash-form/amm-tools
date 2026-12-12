@@ -29,7 +29,7 @@ class OperationalTemplate private constructor(
     terminology: ArchetypeTerminology,
     adlVersion: String,
     rmRelease: String
-) : ArchetypedArtefact(adlVersion, rmRelease, archetypeId, definition, terminology) {
+) : ArchetypeArtefact(adlVersion, rmRelease, archetypeId, definition, terminology) {
 
     companion object {
         /** The language of [languages] used when none is asked for: [DEFAULT_LANGUAGE] if there, else the first, else null. */
@@ -55,7 +55,7 @@ class OperationalTemplate private constructor(
          * archetype and artefact state, not its authoring metadata (description, translations,
          * other metadata), which an operational template has not got.
          */
-        fun makeFromOther(other: ArchetypedArtefact): OperationalTemplate =
+        fun makeFromOther(other: ArchetypeArtefact): OperationalTemplate =
             OperationalTemplate(
                 ArchetypeHrid.makeFromString(other.archetypeId.physicalId), other.definition.deepCopy(),
                 other.terminology.deepCopy(), other.adlVersion, other.rmRelease
