@@ -329,6 +329,7 @@ class IkmLibraryExporter(
     private fun namespaces(writer: RDFWriter) {
         writer.handleNamespace(IkmVocab.CATALOGUE_PREFIX, vocab.scheme.catalogueNamespace)
         writer.handleNamespace(IkmVocab.IKM_PREFIX, vocab.scheme.ikmNamespace)
+        writer.handleNamespace(IkmVocab.TIRS_PREFIX, vocab.scheme.tirsNamespace)
         writer.handleNamespace(OWL.PREFIX, OWL.NAMESPACE)
         writer.handleNamespace(RDF.PREFIX, RDF.NAMESPACE)
         writer.handleNamespace(RDFS.PREFIX, RDFS.NAMESPACE)

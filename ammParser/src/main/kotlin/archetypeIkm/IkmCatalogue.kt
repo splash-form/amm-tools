@@ -23,9 +23,6 @@ class IkmCatalogue(scheme: IkmIriScheme = IkmIriScheme.default) {
         const val CATALOGUE_FILE: String = "ikmopenehr.owl"
         const val TIRS_FILE: String = "tirs.owl"
         const val IKM_FILE: String = "ikm.owl"
-
-        /** IRI of the TIRS ontology (imported by the catalogue ontology). */
-        const val TIRS_ONTOLOGY: String = "http://bki.skane.se/tirs/ont/"
     }
 
     val scheme: IkmIriScheme = scheme
@@ -43,14 +40,14 @@ class IkmCatalogue(scheme: IkmIriScheme = IkmIriScheme.default) {
 
     /** The catalogue, with the entries of the ontologies imported by those of the RMs. */
     fun text(): String {
-        val version = IkmIriScheme.CATALOGUE_VERSION
+        val version = IkmIriScheme.IKM_TIRS_VERSION
         val all = linkedMapOf<String, String>()
         all.putAll(entries)
         all[scheme.ikmNamespace] = IKM_FILE
-        all["${scheme.uriRoot}/${IkmIriScheme.HISTORY_SEGMENT}/$version"] = IKM_FILE
-        all[TIRS_ONTOLOGY] = TIRS_FILE
-        all["$TIRS_ONTOLOGY${IkmIriScheme.HISTORY_SEGMENT}/$version"] = TIRS_FILE
-        all[scheme.ontology(IkmIriScheme.CATALOGUE_NAME)] = CATALOGUE_FILE
+        all[scheme.ikmOntologyVersion(version)] = IKM_FILE
+        all[scheme.tirsNamespace] = TIRS_FILE
+        all[scheme.tirsOntologyVersion(version)] = TIRS_FILE
+        all[scheme.catalogueOntology] = CATALOGUE_FILE
         all[scheme.catalogueOntologyVersion] = CATALOGUE_FILE
         return buildString {
             appendLine("""<?xml version="1.0" encoding="utf-8"?>""")

@@ -23,6 +23,7 @@ dependencies {
 
     implementation("org.splashform:bmmModel:$bmmToolsVersion")
     implementation("org.splashform:bmmParser:$bmmToolsVersion")
+    implementation("org.splashform:bmmOntology:$bmmToolsVersion")
     testImplementation("org.splashform:bmmParser:$bmmToolsVersion")
 
     implementation("org.splashform:grammarUtils:$grammarToolsVersion")

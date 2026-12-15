@@ -33,6 +33,7 @@ import org.splashform.archetypeReporting.ReportOutput
 import org.splashform.archetypeStatistics.ArchetypeLibraryStatsReporter
 import org.splashform.bmmModel.metaModel.model.BmmModel
 import org.splashform.grammarUtils.compilerUtils.BuildManager
+import org.splashform.bmmOntology.IkmIriScheme
 import java.io.File
 
 /**
@@ -313,21 +314,22 @@ class ArchetypeLibraryInterface(rootPath: String) {
      * templates, overlays and OPTs (the definitions of OPTs only if [optDefinitions]), their terms
      * and descriptions in [languages] (e.g. `en`, `sv`, each with its variants, e.g. `en-gb`), or
      * if none (the default), in the original language of each; with a catalogue for Protégé
-     * ([IkmCatalogue.FILE_NAME]). Only the IKM ontology files of the library and the catalogue in
-     * [outputDir] are replaced.
+     * ([IkmCatalogue.FILE_NAME]); their IRIs those of [scheme] (its organisation and TIRS/IKM roots). Only
+     * the IKM ontology files of the library and the catalogue in [outputDir] are replaced.
      */
     fun exportIkm(
         form: KgSourceForm = KgSourceForm.DIFFERENTIAL,
         outputDir: File = libraryKgDir(rootPath),
         optDefinitions: Boolean = false,
-        languages: List<String> = emptyList()
+        languages: List<String> = emptyList(),
+        scheme: IkmIriScheme = IkmIriScheme.default
     ): ArchetypeReportSummary =
         withCompiledLibrary { library ->
             val view = KgLibraryView(library, form, PublisherKgUriScheme.forLibrary(definition))
             val root = File(rootPath)
             IkmLibraryExporter(view, ikmLibraryName, outputDir, sourceFile = { ala ->
                 legacySourceFile(File(ala.sourcePath), ala.id)?.relativeTo(root)?.path
-            }, optDefinitions, languages).export()
+            }, optDefinitions, languages, scheme).export()
         }
 
     /**

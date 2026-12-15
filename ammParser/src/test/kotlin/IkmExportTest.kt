@@ -25,6 +25,7 @@ import org.splashform.archetypeReporting.ArchetypeReportSummary
 import org.splashform.aom2.model.constraint.CAttribute
 import org.splashform.aom2.model.constraint.CComplexObject
 import org.splashform.bmmModel.metaModel.model.BmmModel
+import org.splashform.bmmOntology.IkmIriScheme
 import org.splashform.bmmOntology.RmOntologyIris
 import java.io.File
 import java.nio.file.Files
@@ -314,10 +315,45 @@ class IkmExportTest {
         assertEquals("ikm-org.openehr_domain-healthcare.owl", entries[rmIris.ontologyIri])
         assertEquals("ikm-org.openehr_domain-healthcare.owl", entries[rmIris.ontologyVersionIri])
         // as in the catalogue of the IKM openEHR package
-        assertEquals("ikmopenehr.owl", entries["http://bki.skane.se/ikm/id/ontology/ikmopenehr/_history/20261110-openehr1"])
+        assertEquals("ikmopenehr.owl", entries["http://kg.uid.regionstockholm.se/kg/ont/ontology/ikmopenehr/_history/20261215-sandbox1"])
+        assertEquals("ikmopenehr.owl", entries["http://kg.uid.regionstockholm.se/kg/ont/ontology/ikmopenehr"])
         assertEquals("tirs.owl", entries["http://bki.skane.se/tirs/ont/_history/20261110-openehr1"])
+        assertEquals("tirs.owl", entries["http://bki.skane.se/tirs/ont/"])
         assertEquals("ikm.owl", entries["http://bki.skane.se/ikm/_history/20261110-openehr1"])
         assertEquals("ikm.owl", entries["http://bki.skane.se/ikm/ont/"])
+    }
+
+    /**
+     * With other roots, all the IRIs of the ontology and catalogue are under them: those of the
+     * catalogue (its classes and properties in its `#` namespace, prefix `ehr`, and its ontology)
+     * under the organisation root; the others (IKM and TIRS, prefixes `ikm` and `tirs`, the
+     * ontologies made with the catalogue, the individuals) under the TIRS/IKM root.
+     */
+    @Test
+    fun theRootsAreThoseGiven() {
+        val outputDir = Files.createTempDirectory("ikm-export-root").toFile()
+        try {
+            val scheme = IkmIriScheme("http://example.org/", "http://tools.example.org")
+            val summary = templateLibrary().exportIkm(outputDir = outputDir, scheme = scheme)
+            assertEquals(0, summary.failed, "export failures: $summary")
+            val text = outputDir.listFiles().orEmpty().single { it -> it.name.endsWith(IkmLibraryExporter.FILE_EXTENSION) }.readText()
+            assertTrue(text.contains("""xmlns:ehr="http://example.org/kg/ont/ikmopenehr#""""), "the catalogue namespace")
+            assertTrue(text.contains("""xmlns:ikm="http://tools.example.org/ikm/ont/""""), "the IKM namespace")
+            assertTrue(text.contains("""xmlns:tirs="http://tools.example.org/tirs/ont/""""), "the TIRS namespace")
+            assertTrue(text.contains("<ikm:thing.dp.kguri"), "IKM properties by their prefix")
+            assertTrue(text.contains("""rdf:about="http://tools.example.org/ikm/id/ikmopenehr:archetype/"""), "the archetypes")
+            assertTrue(text.contains("""<rdf:type rdf:resource="http://example.org/kg/ont/ikmopenehr#archetype"/>"""), "the archetype class")
+            assertTrue(text.contains("""<owl:imports rdf:resource="http://tools.example.org/ikm/id/ontology/ikm-org.openehr_domain-healthcare"/>"""), "the RM import")
+            assertTrue(Regex("""http://(?!example\.org|tools\.example\.org|www\.w3\.org)[^"<\s]*""").findAll(text)
+                .map { it -> it.value }.filterNot { it -> it.startsWith("http://openehr.org/") || it.startsWith("http://snomed.info/") }.none(),
+                "IRIs not under the root")
+            val catalogue = File(outputDir, IkmCatalogue.FILE_NAME).readText()
+            val names = Regex("""<uri name="([^"]+)"""").findAll(catalogue).map { it -> it.groupValues[1] }.toList()
+            assertTrue(names.all { it -> it.startsWith("http://example.org/kg/ont/ontology/ikmopenehr") || it.startsWith("http://tools.example.org/") }, catalogue)
+            assertTrue("http://tools.example.org/ikm/ont/" in names && "http://tools.example.org/tirs/ont/" in names, catalogue)
+        } finally {
+            outputDir.deleteRecursively()
+        }
     }
 
     @Test

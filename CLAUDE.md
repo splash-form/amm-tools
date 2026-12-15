@@ -75,7 +75,13 @@ versions of a library, in `kg/ikm-<safe model id>-<library>.owl`, one per BMM mo
 RM ontologies of the BMM tools' IKM publisher (`ikm-<safe model id>.owl`), with a `kg/catalog-v001.xml`
 for Protégé that assumes all the ontologies are in one directory. awb writes them only if its
 config has `/kg/ikm` = true (they are large: 305 MB for 1559 archetypes); also `/kg/ikm_languages`
-(default: the original language of each archetype), `/kg/ikm_opt_definitions`.
+(default: the original language of each archetype), `/kg/ikm_opt_definitions`. Their IRIs are
+those of bmm-tools' `IkmIriScheme` (`exportIkm(scheme = ...)`), under two roots: the
+organisation's (the catalogue: `ehr`, `ikmopenehr.owl`) of `awb --org-root-uri`, else the
+config's top-level `kg_org_root_uri`, else `http://kg.uid.regionstockholm.se`; and that of the
+tool and base ontologies (`ikm`, `tirs`) and of the ontologies and individuals made with them,
+of `awb --tirs-ikm-root-iri`, else the config's `tirs_ikm_root_iri`, else `http://bki.skane.se`. The catalogue maps the IRIs of `ikmopenehr.owl`
+(under the first), `ikm.owl` and `tirs.owl` (under the second).
 
 The comparator (`ammParser`, package `org.splashform.amm2Comparator`) is the inverse of the
 flattener: `ArchetypeComparator.differential(flatParent, flatChild, refModel)` makes the

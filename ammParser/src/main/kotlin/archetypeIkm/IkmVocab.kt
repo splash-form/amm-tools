@@ -19,6 +19,9 @@ class IkmVocab(scheme: IkmIriScheme = IkmIriScheme.default) {
 
         /** Prefix of the IKM namespace. */
         const val IKM_PREFIX: String = "ikm"
+
+        /** Prefix of the TIRS namespace. */
+        const val TIRS_PREFIX: String = "tirs"
     }
 
     val scheme: IkmIriScheme = scheme

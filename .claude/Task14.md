@@ -60,7 +60,7 @@ I will initially test manually with the Protege tool.
 * A BMM repository has a `_repo.json` (`BmmRepositoryDefinition`: name, description, issuer, issuer_uri, release). A repository without one has an error logged, and defaults used (name = directory name, no issuer, no release); `BmmRepository.isDefinitionMissing`. The openEHR and SPLASH BMM repositories both have one.
 * A `BmmModel` has an `issuer` (was `publisher`), a `release` (from `_repo.json`), and a `safeModelId`, e.g. `org.openehr_healthcare` (`_` for `:`).
 * The IKM publisher writes one real ontology per BMM model, `ikm-<safe model id>.owl`:
-  * `rdf:RDF` wrapper, and `owl:Ontology` `http://bki.skane.se/ikm/id/ontology/ikm-<safe model id>`, importing `ikmopenehr` (`…/ikmopenehr/_history/20261110-openehr1`);
+  * `rdf:RDF` wrapper, and `owl:Ontology` `<tirs ikm root>/ikm/id/ontology/ikm-<safe model id>`, importing `ikmopenehr` (`<org root>/kg/ont/ontology/ikmopenehr/_history/20261215-sandbox1`);
   * the `ehr:referencemodel` individual `…/id/ikmopenehr:referencemodel/<safe model id>/<release>`, with `referencemodel.op.types` to each type;
   * `ehr:rmtype` individuals `…:rmtype/<safe model id>/<release>/<class>`, and `ehr:rmattribute` individuals `…:rmattribute/<safe model id>/<release>/<declaring class>/<attribute>`;
   * inheritance to the classes of the parent types (`EVENT`, not `EVENT<T>`); the value type of an attribute typed by a generic parameter is the type the parameter conforms to (e.g. `EVENT.data` → `ITEM_STRUCTURE`; `Any` if unconstrained).
@@ -70,7 +70,7 @@ I will initially test manually with the Protege tool.
 ## Done: phase 1 (prerequisites)
 
 * New bmm-tools module `bmmOntology` (package `org.splashform.bmmOntology`, coordinate `org.splashform:bmmOntology`, depends on `bmmModel`):
-  * `IkmIriScheme`: the URI root (default `http://bki.skane.se/ikm`), the namespaces of the IKM terms (`…/ont/`) and of the catalogue (`…/ont/ikmopenehr:`), the IRIs of individuals (`…/id/ikmopenehr:<type>/<segment>/…`, each segment percent-encoded: `/content[id2.1]` → `%2Fcontent%5Bid2.1%5D`), ontologies and their versions, and modules; the catalogue version imported (`20261110-openehr1`);
+  * `IkmIriScheme`: two roots, settable in the config file and on the command line: the organisation root URI (default `http://kg.uid.regionstockholm.se`, `kg_org_root_uri`, `--org-root-uri`), of the catalogue namespace (`…/kg/ont/ikmopenehr#`) and ontology (`…/kg/ont/ontology/ikmopenehr`, version `20261215-sandbox1`); and the root of the tool and base ontologies (default `http://bki.skane.se`, `tirs_ikm_root_iri`, `--tirs-ikm-root-iri`), of the IKM (`…/ikm/ont/`) and TIRS (`…/tirs/ont/`) namespaces, and of the ontologies (`…/ikm/id/ontology/…`) and individuals made with them (until December 2026, one root, `http://bki.skane.se/ikm`, with the catalogue namespace `…/ont/ikmopenehr:`); the IRIs of individuals (`…/ikm/id/ikmopenehr:<type>/<segment>/…`, each segment percent-encoded: `/content[id2.1]` → `%2Fcontent%5Bid2.1%5D`), ontologies and their versions, and modules; the catalogue version imported (`20261110-openehr1`);
   * `RmOntologyIris`: the IRIs of the ontology of a BMM model (from a `BmmModel`, or a safe model id and release): ontology and its version, reference model, RM types, RM attributes (under their declaring class). A model without a release has none (`IllegalArgumentException`).
 * The bmm-tools IKM publisher uses them (`IkmBmmOntologyMetadata` is gone); its output is unchanged, except for the header below.
 * A BMM repository without a `_repo.json`, or whose `_repo.json` gives no release, cannot be published (`BmmRepository.publishingProblem`): the bmmPublish CLI stops with that error, a workbench publishing job fails with it.
@@ -168,7 +168,7 @@ Every individual gets `rdfs:label`, `ikm:thing.dp.kgdisplay`, `ikm:thing.dp.kgur
 * **Shared IKM IRI scheme (bmm-tools):** base URIs, namespaces, and the RM IRIs of a BMM model, in a library module (see problem 1); the bmm-tools IKM publisher uses it, and can later move to the same RDF writer.
 * **New package `org.splashform.archetypeIkm` in ammParser:**
   * `IkmVocab`: namespaces, classes and properties of `ehr:` and `ikm:`, in one place;
-  * `IkmIriScheme`: the archetype and element IRIs, from the shared base URIs (configurable, default `http://bki.skane.se/ikm`);
+  * `IkmIriScheme`: the archetype and element IRIs, from the shared base URIs (configurable, default `http://kg.uid.regionstockholm.se`);
   * `ArchetypeIkmMapper`: one archetype to its statements, by walking the definition;
   * `IkmLibraryExporter`: the ontology header and the import of the RM ontology, the library module, then each archetype; reuses `KgLibraryView` to choose the archetypes (valid, latest version per major version); writes the catalogue.
 * **Output:** `kg/ikm-<safe model id>-<library>.owl`, one file per BMM model used by the library (normally one); `<library>` is the library name in lower case, spaces as `-`. Plus `kg/catalog-v001.xml`.

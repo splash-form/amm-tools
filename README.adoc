@@ -106,6 +106,8 @@ In IntelliJ IDEA, the same can be run as a Kotlin run configuration of the main 
 | `-k`, `--compile` | Compile the libraries (`all`, or a regular expression matching archetype ids), then write their outputs.
 | `-a`, `--adl2-coding` | Write the outputs with ADL 2 codes, even from ADL 1.4-coded libraries.
 | `--convert-adl14` | Convert the ADL 1.4 archetypes (`adl14/`) of the repository at this directory to legacy ADL 2 (`adl2/`), before any compile.
+| `--org-root-uri` | The root URI of the organisation of the IKM ontologies (default: the config file's `kg_org_root_uri`, else `http://kg.uid.regionstockholm.se`; the IRIs under it as in bmm-tools' README).
+| `--tirs-ikm-root-iri` | The root IRI of the tool and base ontologies, IKM and TIRS (default: the config file's `tirs_ikm_root_iri`, else `http://bki.skane.se`).
 | `-r`, `--compiler-reporting-level` | The compiler's reporting level: `warn` (default) or `error`.
 | `-l`, `--logging-level` | The logging level: `debug`, `trace`, `info`, `warn` (default) or `error`.
 |===

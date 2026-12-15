@@ -24,6 +24,7 @@ import org.splashform.grammarUtils.Logger
 import org.splashform.grammarUtils.logger.CompilerOptions
 import org.splashform.terminology.TerminologyEnv
 import org.splashform.grammarUtils.config.SplashConfig
+import org.splashform.bmmOntology.IkmIriScheme
 import java.io.File
 
 object AwbAppSettings {
@@ -37,6 +38,14 @@ object AwbAppSettings {
     // if set, generate outputs with ADL 2 coding even from ADL 1.4-coded libraries; also set by
     // AppConfig.EXPORT_ADL2_CODING
     var adl2Coding: Boolean = false
+
+    // if set, the root URI of the organisation of the IKM ontologies; else AppConfig.KG_ORG_ROOT_URI,
+    // else the default (IkmIriScheme.DEFAULT_ORG_ROOT)
+    var orgRootUri: String? = null
+
+    // if set, the root IRI of the tool and base ontologies (IKM, TIRS); else AppConfig.TIRS_IKM_ROOT_IRI,
+    // else the default (IkmIriScheme.DEFAULT_TIRS_IKM_ROOT)
+    var tirsIkmRootIri: String? = null
 
     // if set, the repository directory whose ADL 1.4 archetypes (adl14/) are converted to legacy ADL 2 (adl2/)
     var convertAdl14: String? = null
@@ -93,6 +102,18 @@ fun parseArgs(args: Array<String>) {
         fullName = "convert-adl14",
         description = "convert the ADL 1.4 archetypes (adl14/) of the repository at this directory to legacy ADL 2 (adl2/), before any compile"
     )
+
+    val orgRootUri by parser.option(
+        type = ArgType.String,
+        fullName = "org-root-uri",
+        description = "root URI of the organisation of the IKM ontologies (default: the config file's ${SplashConfig.KG_ORG_ROOT_URI}, else ${IkmIriScheme.DEFAULT_ORG_ROOT})"
+    )
+
+    val tirsIkmRootIri by parser.option(
+        type = ArgType.String,
+        fullName = "tirs-ikm-root-iri",
+        description = "root IRI of the tool and base ontologies, IKM and TIRS (default: the config file's ${SplashConfig.TIRS_IKM_ROOT_IRI}, else ${IkmIriScheme.DEFAULT_TIRS_IKM_ROOT})"
+    )
     parser.parse(args)
 
     // set the global config
@@ -101,6 +122,8 @@ fun parseArgs(args: Array<String>) {
     AwbAppSettings.compile = compile
     AwbAppSettings.adl2Coding = adl2Coding
     AwbAppSettings.convertAdl14 = convertAdl14
+    AwbAppSettings.orgRootUri = orgRootUri
+    AwbAppSettings.tirsIkmRootIri = tirsIkmRootIri
 
     CompilerOptions.reportingLevel = LogLevel.entries.firstOrNull { it ->
         it.name.equals(compilerReporting, ignoreCase = true)
@@ -112,7 +135,8 @@ fun parseOrFail(args: Array<String>) {
         parseArgs(args)
     } catch (e: Exception) {
         val usage = "Usage:\n  $PROGRAM_NAME [-c|--cfg <config file>] [--logging <debug | trace | info | warn | error>] " +
-            "[-k|--compile <${AwbAppSettings.COMPILE_ALL} | archetype id regex>] [-a|--adl2-coding] [--convert-adl14 <repository directory>]"
+            "[-k|--compile <${AwbAppSettings.COMPILE_ALL} | archetype id regex>] [-a|--adl2-coding] [--convert-adl14 <repository directory>] " +
+            "[--org-root-uri <uri>] [--tirs-ikm-root-iri <iri>]"
         System.err.println("Error: ${e.message}")
         System.err.println()
         System.err.println(usage)
@@ -192,7 +216,9 @@ private val LIBRARY_EXPORTS: List<LibraryExport> = listOf(
  * For each library, after the compile: run the [LIBRARY_EXPORTS], then generate all the
  * reports and statistics into `reports/`, then the knowledge graph into `kg/`, from the form set
  * by [AppConfig.KG_FORM], and if [AppConfig.KG_IKM] (not by default), the IKM ontologies (with
- * their catalogue) into `kg/`, from the same form, in the languages of [AppConfig.KG_IKM_LANGUAGES], with the definitions of OPTs if
+ * their catalogue) into `kg/`, from the same form, under the organisation root URI of
+ * [AwbAppSettings.orgRootUri], else [AppConfig.KG_ORG_ROOT_URI], else the default, and the TIRS/IKM
+ * root IRI of [AwbAppSettings.tirsIkmRootIri], else [AppConfig.TIRS_IKM_ROOT_IRI], else the default, in the languages of [AppConfig.KG_IKM_LANGUAGES], with the definitions of OPTs if
  * [AppConfig.KG_IKM_OPT_DEFINITIONS]. Each export and report step only compiles archetypes not
  * already compiled.
  */
@@ -202,6 +228,9 @@ private fun generateLibraryOutputs() {
     val isIkm = AppConfig.getBooleanOrDefault(AppConfig.KG_IKM, false)
     val ikmLanguages = AppConfig.getStringListOrDefault(AppConfig.KG_IKM_LANGUAGES, emptyList())
     val ikmOptDefinitions = AppConfig.getBooleanOrDefault(AppConfig.KG_IKM_OPT_DEFINITIONS, false)
+    val ikmScheme = IkmIriScheme.forRoots(
+        AwbAppSettings.orgRootUri ?: AppConfig.getStringOrDefault(AppConfig.KG_ORG_ROOT_URI, ""),
+        AwbAppSettings.tirsIkmRootIri ?: AppConfig.getStringOrDefault(AppConfig.TIRS_IKM_ROOT_IRI, ""))
     ArchetypeEnv.libraries.forEach { library ->
         println("\n\n================== library ${library.key} (${library.rootPath}) =================\n")
         LIBRARY_EXPORTS.forEach { (form, syntax, adl2CodingOnly) ->
@@ -217,7 +246,7 @@ private fun generateLibraryOutputs() {
         println("  knowledge graph (%-12s) -> %-21s files: %5d  archetypes: %5d  failed: %5d".format(
             kgForm, ArchetypeLibraryInterface.KG_DIR, kgSummary.filesWritten, kgSummary.archetypesProcessed, kgSummary.failed))
         if (isIkm) {
-            val ikmSummary = library.exportIkm(kgForm, optDefinitions = ikmOptDefinitions, languages = ikmLanguages)
+            val ikmSummary = library.exportIkm(kgForm, optDefinitions = ikmOptDefinitions, languages = ikmLanguages, scheme = ikmScheme)
             println("  IKM ontologies   (%-12s) -> %-21s files: %5d  archetypes: %5d  failed: %5d".format(
                 ikmLanguages.ifEmpty { listOf("original") }.joinToString(","), ArchetypeLibraryInterface.KG_DIR, ikmSummary.filesWritten, ikmSummary.archetypesProcessed, ikmSummary.failed))
         }

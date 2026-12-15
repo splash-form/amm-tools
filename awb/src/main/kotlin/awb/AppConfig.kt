@@ -135,6 +135,10 @@ object AppConfig {
     const val KG_IKM = SplashConfig.ArchetypeTools.KG_IKM
     const val KG_IKM_LANGUAGES = SplashConfig.ArchetypeTools.KG_IKM_LANGUAGES
     const val KG_IKM_OPT_DEFINITIONS = SplashConfig.ArchetypeTools.KG_IKM_OPT_DEFINITIONS
+    /** The organisation root URI of the IKM ontologies (shared with the other SPLASH tools, at the top level). */
+    const val KG_ORG_ROOT_URI = "/${SplashConfig.KG_ORG_ROOT_URI}"
+    /** The root IRI of the tool and base ontologies, IKM and TIRS (shared with the other SPLASH tools, at the top level). */
+    const val TIRS_IKM_ROOT_IRI = "/${SplashConfig.TIRS_IKM_ROOT_IRI}"
 
     const val FILE_SYSTEM_AOM_PROFILE_USER_DIRECTORY    = SplashConfig.ArchetypeTools.FILE_SYSTEM_AOM_PROFILE_USER_DIRECTORY
     const val FILE_SYSTEM_TERMINOLOGY_DIRECTORY         = SplashConfig.ArchetypeTools.FILE_SYSTEM_TERMINOLOGY_DIRECTORY
