@@ -75,7 +75,11 @@ versions of a library, in `kg/ikm-<safe model id>-<library>.owl`, one per BMM mo
 RM ontologies of the BMM tools' IKM publisher (`ikm-<safe model id>.owl`), with a `kg/catalog-v001.xml`
 for Protégé that assumes all the ontologies are in one directory. awb writes them only if its
 config has `/kg/ikm` = true (they are large: 305 MB for 1559 archetypes); also `/kg/ikm_languages`
-(default: the original language of each archetype), `/kg/ikm_opt_definitions`. Their IRIs are
+(default: the original language of each archetype), `/kg/ikm_opt_definitions`,
+`/kg/ikm_primitive_objects` (default false). Only the nodes of the definitions whose final code
+(an object's node id, an attribute's object's) is in the terminology are written, the others
+transparent (`ArchetypeIkmMapper`: parent and children over them); the primitive objects, which
+have none, only if `primitiveObjects` (`exportIkm`). Their IRIs are
 those of bmm-tools' `IkmIriScheme` (`exportIkm(scheme = ...)`), under two roots: the
 organisation's (the catalogue: `ehr`, `ikmopenehr.owl`) of `awb --org-root-uri`, else the
 config's top-level `kg_org_root_uri`, else `http://kg.uid.regionstockholm.se`; and that of the

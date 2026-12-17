@@ -219,7 +219,8 @@ private val LIBRARY_EXPORTS: List<LibraryExport> = listOf(
  * their catalogue) into `kg/`, from the same form, under the organisation root URI of
  * [AwbAppSettings.orgRootUri], else [AppConfig.KG_ORG_ROOT_URI], else the default, and the TIRS/IKM
  * root IRI of [AwbAppSettings.tirsIkmRootIri], else [AppConfig.TIRS_IKM_ROOT_IRI], else the default, in the languages of [AppConfig.KG_IKM_LANGUAGES], with the definitions of OPTs if
- * [AppConfig.KG_IKM_OPT_DEFINITIONS]. Each export and report step only compiles archetypes not
+ * [AppConfig.KG_IKM_OPT_DEFINITIONS], with the primitive object constraints if
+ * [AppConfig.KG_IKM_PRIMITIVE_OBJECTS]. Each export and report step only compiles archetypes not
  * already compiled.
  */
 private fun generateLibraryOutputs() {
@@ -228,6 +229,7 @@ private fun generateLibraryOutputs() {
     val isIkm = AppConfig.getBooleanOrDefault(AppConfig.KG_IKM, false)
     val ikmLanguages = AppConfig.getStringListOrDefault(AppConfig.KG_IKM_LANGUAGES, emptyList())
     val ikmOptDefinitions = AppConfig.getBooleanOrDefault(AppConfig.KG_IKM_OPT_DEFINITIONS, false)
+    val ikmPrimitiveObjects = AppConfig.getBooleanOrDefault(AppConfig.KG_IKM_PRIMITIVE_OBJECTS, false)
     val ikmScheme = IkmIriScheme.forRoots(
         AwbAppSettings.orgRootUri ?: AppConfig.getStringOrDefault(AppConfig.KG_ORG_ROOT_URI, ""),
         AwbAppSettings.tirsIkmRootIri ?: AppConfig.getStringOrDefault(AppConfig.TIRS_IKM_ROOT_IRI, ""))
@@ -246,7 +248,8 @@ private fun generateLibraryOutputs() {
         println("  knowledge graph (%-12s) -> %-21s files: %5d  archetypes: %5d  failed: %5d".format(
             kgForm, ArchetypeLibraryInterface.KG_DIR, kgSummary.filesWritten, kgSummary.archetypesProcessed, kgSummary.failed))
         if (isIkm) {
-            val ikmSummary = library.exportIkm(kgForm, optDefinitions = ikmOptDefinitions, languages = ikmLanguages, scheme = ikmScheme)
+            val ikmSummary = library.exportIkm(kgForm, optDefinitions = ikmOptDefinitions, languages = ikmLanguages, scheme = ikmScheme,
+                primitiveObjects = ikmPrimitiveObjects)
             println("  IKM ontologies   (%-12s) -> %-21s files: %5d  archetypes: %5d  failed: %5d".format(
                 ikmLanguages.ifEmpty { listOf("original") }.joinToString(","), ArchetypeLibraryInterface.KG_DIR, ikmSummary.filesWritten, ikmSummary.archetypesProcessed, ikmSummary.failed))
         }

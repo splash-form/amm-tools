@@ -80,6 +80,12 @@ data class ArchetypeIkmResult(val statements: List<Statement>, val elements: Int
  * [languages] are written (see [isLanguageIncluded]), or if none, in the original language of the
  * artefact.
  *
+ * Only the constraints of the definition whose final code is in the terminology are written (see
+ * [isCoded]): an object by its node id, an attribute by its object's (or for a path-compressed
+ * attribute, the last code of its path); primitive objects, which have no code of their own, only
+ * if [primitiveObjects]. A constraint not written is transparent: those written under it are
+ * linked to the nearest written above them, as their parent and its children.
+ *
  * The individuals of an artefact are made in order, each with all its statements, so that a
  * writer can stream them; the IRIs are those of [iris]; each individual is in the module [moduleIri].
  */
@@ -89,7 +95,8 @@ class ArchetypeIkmMapper(
     rmLinks: RmLinks,
     moduleIri: String,
     resolveRef: (String) -> IkmRefTarget? = { _ -> null },
-    languages: List<String> = emptyList()
+    languages: List<String> = emptyList(),
+    primitiveObjects: Boolean = false
 ) {
 
     companion object {
@@ -121,6 +128,14 @@ class ArchetypeIkmMapper(
         fun isLanguageIncluded(language: String, languages: List<String>): Boolean =
             languages.any { it -> language.equals(it, true) || language.lowercase().startsWith(it.lowercase() + "-") }
 
+        /** The last code in [path], e.g. `id3` in `/data[id2]/events[id3]/data`; null if it has none. */
+        fun lastCode(path: String): String? =
+            Regex("""\[([^\]\[,]+)""").findAll(path).lastOrNull()?.groupValues?.get(1)?.trim()
+
+        /** True if [code] has a term in [terminology], in any of its languages. */
+        fun isCoded(code: String, terminology: ArchetypeTerminology): Boolean =
+            terminology.termDefinitions.values.any { it -> it.containsKey(code) }
+
         /** Name of the AOM class of [constraint], e.g. `C_COMPLEX_OBJECT`, `ARCHETYPE_SLOT`, `C_DATE_TIME`. */
         fun aomTypeName(constraint: ArchetypeConstraint): String =
             (constraint::class.simpleName ?: "")
@@ -141,6 +156,9 @@ class ArchetypeIkmMapper(
 
     /** Languages of the terms and descriptions written (and their variants); if none, the original language of each artefact. */
     val languages: List<String> = languages
+
+    /** True if primitive object constraints are written (they have no code in the terminology). */
+    val primitiveObjects: Boolean = primitiveObjects
 
     /** Archetype references of `use_archetype` nodes not found by the mappings so far. */
     val unresolvedRefs: MutableSet<String> = sortedSetOf()
@@ -214,10 +232,21 @@ class ArchetypeIkmMapper(
                 nodesByConstraint[constraint] = node
             }
             fun visit(obj: CObject) {
-                add(obj, kindOf(obj), obj.path)
+                val isObjectWritten = when (obj) {
+                    is CPrimitiveObject -> primitiveObjects
+                    else -> isCoded(obj.nodeId, terminologyOf(obj))
+                }
+                if (isObjectWritten)
+                    add(obj, kindOf(obj), obj.path)
                 if (obj is CComplexObject)
                     obj.attributes.forEach { attr ->
-                        add(attr, IkmElementKind.ATTRIBUTE, fullPath(attr))
+                        // the final code of an attribute: the last of its differential path, else its object's
+                        val isAttributeWritten = when (val code = attr.differentialPath?.let { it -> lastCode(it) }) {
+                            null -> isObjectWritten
+                            else -> isCoded(code, flat.terminology)
+                        }
+                        if (isAttributeWritten)
+                            add(attr, IkmElementKind.ATTRIBUTE, fullPath(attr))
                         attr.children.forEach { it -> visit(it) }
                     }
             }
@@ -292,7 +321,7 @@ class ArchetypeIkmMapper(
             text(s, vocab.sourceFile, artefact.sourceFile)
             link(s, vocab.referenceModel, rmLinks.rmIris.referenceModelIri)
             artefact.links.forEach { (p, o) -> link(s, p, o) }
-            nodes.firstOrNull()?.let { it -> add(s, vocab.definition, it.iri) }
+            nodesByConstraint[archetyped.definition]?.let { it -> add(s, vocab.definition, it.iri) }
             descriptions.forEach { it -> add(s, vocab.descriptions, it.second) }
             terminologyIri?.let { it -> add(s, vocab.terminologies, it) }
             elementIris.forEach { it -> add(s, vocab.elements, it) }
@@ -377,7 +406,7 @@ class ArchetypeIkmMapper(
             val constraint = node.constraint
             individual(s, vocab.elementClass(node.kind), nodeLabel(constraint))
             add(s, vocab.owner, artefactIri)
-            constraint.parent?.let { it -> nodesByConstraint[it] }?.let { it -> add(s, vocab.parent, it.iri) }
+            writtenParent(constraint)?.let { it -> add(s, vocab.parent, it.iri) }
             text(s, vocab.sourcePath, node.path)
             text(s, vocab.aomType, aomTypeName(constraint))
             when (constraint) {
@@ -398,8 +427,25 @@ class ArchetypeIkmMapper(
                 is ArchetypeSlot -> writeSlot(s, obj)
                 else -> {}
             }
-            if (obj is CComplexObject)
-                obj.attributes.forEach { it -> nodesByConstraint[it]?.let { child -> add(s, vocab.children, child.iri) } }
+            writtenChildren(obj).forEach { it -> add(s, vocab.children, it.iri) }
+        }
+
+        /** The nearest constraint above [constraint] that is written, if any. */
+        private fun writtenParent(constraint: ArchetypeConstraint): Node? {
+            var csr = constraint.parent
+            while (csr != null && csr !in nodesByConstraint)
+                csr = csr.parent
+            return csr?.let { it -> nodesByConstraint[it] }
+        }
+
+        /** The nearest constraints under [constraint] that are written, in order. */
+        private fun writtenChildren(constraint: ArchetypeConstraint): List<Node> {
+            val children: List<ArchetypeConstraint> = when (constraint) {
+                is CComplexObject -> constraint.attributes
+                is CAttribute -> constraint.children
+                else -> emptyList()
+            }
+            return children.flatMap { it -> nodesByConstraint[it]?.let { node -> listOf(node) } ?: writtenChildren(it) }
         }
 
         /** The archetype, template or overlay a `use_archetype` node uses, and its root as source node; if found. */
@@ -427,7 +473,7 @@ class ArchetypeIkmMapper(
             rmLink(s, vocab.rmAttribute, ownerType?.let { it -> rmLinks.rmAttributeIri(it, attr.rmAttributeName) }, "${ownerType ?: "?"}.${attr.rmAttributeName}")
             text(s, vocab.existence, attr.existence?.asString())
             text(s, vocab.cardinality, attr.cardinality?.asString())
-            attr.children.forEach { it -> nodesByConstraint[it]?.let { child -> add(s, vocab.children, child.iri) } }
+            writtenChildren(attr).forEach { it -> add(s, vocab.children, it.iri) }
         }
 
         // ---- Statements ----
@@ -472,14 +518,18 @@ class ArchetypeIkmMapper(
          * id of a root is a code of the archetype using it), else the OPT's own.
          */
         private fun termText(obj: CObject): String? {
-            val terminology = when (archetyped) {
+            val terminology = terminologyOf(obj)
+            val code = obj.nodeId
+            return terminology.takeIf { it -> it.hasTermDefinition(language, code) }?.termDefinition(language, code)?.text
+        }
+
+        /** The terminology of the codes of [obj]: see [termText]. */
+        private fun terminologyOf(obj: CObject): ArchetypeTerminology =
+            when (archetyped) {
                 is OperationalTemplate -> enclosingRoot(if (obj is CArchetypeRoot) obj.parent else obj)
                     ?.let { it -> componentTerminology(archetyped, it.archetypeRef) } ?: archetyped.terminology
                 else -> flat.terminology
             }
-            val code = obj.nodeId
-            return terminology.takeIf { it -> it.hasTermDefinition(language, code) }?.termDefinition(language, code)?.text
-        }
 
         private fun componentTerminology(opt: OperationalTemplate, archetypeRef: String): ArchetypeTerminology? =
             runCatching { opt.componentTerminology(archetypeRef) }.getOrNull()

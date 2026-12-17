@@ -314,22 +314,24 @@ class ArchetypeLibraryInterface(rootPath: String) {
      * templates, overlays and OPTs (the definitions of OPTs only if [optDefinitions]), their terms
      * and descriptions in [languages] (e.g. `en`, `sv`, each with its variants, e.g. `en-gb`), or
      * if none (the default), in the original language of each; with a catalogue for Protégé
-     * ([IkmCatalogue.FILE_NAME]); their IRIs those of [scheme] (its organisation and TIRS/IKM roots). Only
-     * the IKM ontology files of the library and the catalogue in [outputDir] are replaced.
+     * ([IkmCatalogue.FILE_NAME]); their IRIs those of [scheme] (its organisation and TIRS/IKM roots).
+     * Only the constraints whose final code is in the terminology are written, and the primitive
+     * object constraints only if [primitiveObjects]. Only the IKM ontology files of the library and the catalogue in [outputDir] are replaced.
      */
     fun exportIkm(
         form: KgSourceForm = KgSourceForm.DIFFERENTIAL,
         outputDir: File = libraryKgDir(rootPath),
         optDefinitions: Boolean = false,
         languages: List<String> = emptyList(),
-        scheme: IkmIriScheme = IkmIriScheme.default
+        scheme: IkmIriScheme = IkmIriScheme.default,
+        primitiveObjects: Boolean = false
     ): ArchetypeReportSummary =
         withCompiledLibrary { library ->
             val view = KgLibraryView(library, form, PublisherKgUriScheme.forLibrary(definition))
             val root = File(rootPath)
             IkmLibraryExporter(view, ikmLibraryName, outputDir, sourceFile = { ala ->
                 legacySourceFile(File(ala.sourcePath), ala.id)?.relativeTo(root)?.path
-            }, optDefinitions, languages, scheme).export()
+            }, optDefinitions, languages, scheme, primitiveObjects).export()
         }
 
     /**

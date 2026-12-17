@@ -166,6 +166,43 @@ class IkmExportTest {
         }
     }
 
+    @Test
+    fun onlyNodesWithCodesInTheTerminologyAreWritten() {
+        withExport(templateLibrary(), optDefinitions = false) { model, _ ->
+            val elements = model.filter(iri(iris.artefactIri(IkmArtefactKind.ARCHETYPE, PROBLEM_ID)), vocab.elements, null).objects()
+            val data = problemElement(IkmElementKind.ATTRIBUTE, "/data")
+            val problem = problemElement(IkmElementKind.OBJECT, "/data[id2]/items[id3]")
+            assertTrue(data in elements && problem in elements)
+            // ITEM_TREE[id2] (so its attribute items) and DV_TEXT[id40] have no terms
+            listOf(
+                problemElement(IkmElementKind.OBJECT, "/data[id2]"),
+                problemElement(IkmElementKind.ATTRIBUTE, "/data[id2]/items"),
+                problemElement(IkmElementKind.OBJECT, "/data[id2]/items[id3]/value[id40]")
+            ).forEach { it -> assertTrue(it !in elements && model.filter(it, null, null).isEmpty(), "$it is written") }
+            // the nodes written are linked over those that are not
+            assertEquals(data, Models.objectIRI(model.filter(problem, vocab.parent, null)).get())
+            assertTrue(problem in model.filter(data, vocab.children, null).objects())
+            // no primitive objects, by default
+            val aomTypes = model.filter(null, vocab.aomType, null).objects().map { it -> it.stringValue() }.toSet()
+            assertTrue(aomTypes.none { it -> it in PRIMITIVE_AOM_TYPES }, aomTypes.toString())
+            assertElementsAreOwnedAndLinked(model)
+        }
+    }
+
+    @Test
+    fun primitiveObjectsAreWrittenOnRequest() {
+        withExport(templateLibrary(), optDefinitions = false, primitiveObjects = true) { model, _ ->
+            // the code of the severity, under DV_CODED_TEXT[id44], which has no term, so under the attribute value of ELEMENT[id6]
+            val code = problemElement(IkmElementKind.OBJECT, "/data[id2]/items[id6]/value[id44]/defining_code[id9999]")
+            val value = problemElement(IkmElementKind.ATTRIBUTE, "/data[id2]/items[id6]/value")
+            assertEquals("C_TERMINOLOGY_CODE", Models.objectLiteral(model.filter(code, vocab.aomType, null)).get().label)
+            assertEquals(value, Models.objectIRI(model.filter(code, vocab.parent, null)).get())
+            assertTrue(code in model.filter(value, vocab.children, null).objects())
+            assertTrue(model.filter(problemElement(IkmElementKind.OBJECT, "/data[id2]/items[id6]/value[id44]"), null, null).isEmpty())
+            assertElementsAreOwnedAndLinked(model)
+        }
+    }
+
     // ---- Checks ----
 
     /** Every RM type and attribute linked to is one the IKM publisher writes for the model: a class, and a property of the class that declares it. */
@@ -371,10 +408,13 @@ class IkmExportTest {
     }
 
     /** [check] the ontology exported from the library of [libraryInterface] (to a temporary directory), read back. */
-    private fun withExport(libraryInterface: ArchetypeLibraryInterface, optDefinitions: Boolean, languages: List<String> = emptyList(), check: (Model, ArchetypeReportSummary) -> Unit) {
+    private fun withExport(
+        libraryInterface: ArchetypeLibraryInterface, optDefinitions: Boolean, languages: List<String> = emptyList(),
+        primitiveObjects: Boolean = false, check: (Model, ArchetypeReportSummary) -> Unit
+    ) {
         val outputDir = Files.createTempDirectory("ikm-export").toFile()
         try {
-            val summary = libraryInterface.exportIkm(outputDir = outputDir, optDefinitions = optDefinitions, languages = languages)
+            val summary = libraryInterface.exportIkm(outputDir = outputDir, optDefinitions = optDefinitions, languages = languages, primitiveObjects = primitiveObjects)
             assertEquals(0, summary.failed, "export failures: $summary")
             val files = outputDir.listFiles().orEmpty().filter { it -> IkmLibraryExporter.isOntologyFile(it, libraryInterface.ikmLibraryName) }
             assertEquals(listOf("ikm-org.openehr_domain-healthcare-adl2-tpl.owl"), files.map { it -> it.name })
@@ -385,6 +425,9 @@ class IkmExportTest {
             outputDir.deleteRecursively()
         }
     }
+
+    /** The element of [kind] at [path] of the archetype [PROBLEM_ID]. */
+    private fun problemElement(kind: IkmElementKind, path: String): IRI = iri(iris.elementIri(kind, PROBLEM_ID, path))
 
     private fun subjectsOf(model: Model, kind: IkmArtefactKind): Set<Resource> = model.filter(null, RDF.TYPE, vocab.artefactClass(kind)).subjects()
 
@@ -419,6 +462,11 @@ class IkmExportTest {
     companion object {
         private const val LIBRARY_NAME = "ADL2-TPL"
         private const val PROBLEM_ID = "openEHR-EHR-EVALUATION.problem.v1.0.0"
+
+        /** The AOM types of the primitive object constraints. */
+        private val PRIMITIVE_AOM_TYPES: Set<String> = setOf(
+            "C_STRING", "C_INTEGER", "C_REAL", "C_BOOLEAN", "C_DATE", "C_TIME", "C_DATE_TIME", "C_DURATION", "C_TERMINOLOGY_CODE"
+        )
         private const val ADDRESS_ID = "openEHR-DEMOGRAPHIC-ADDRESS.address.v1.0.0"
         private const val PROCEDURE_ID = "openEHR-EHR-ACTION.procedure.v1.4.3"
         private const val PROBLEM_DIAGNOSIS_ID = "openEHR-EHR-EVALUATION.problem-diagnosis.v1.0.0"

@@ -136,7 +136,7 @@ The archetype tools read the config file of all the SPLASH tools, `~/.config/spl
     "current_library_name": "my-library"
   },
   "archetype_tools": {
-    "kg": { "form": "differential", "ikm": false }
+    "kg": { "form": "differential", "ikm": false, "ikm_primitive_objects": false }
   }
 }
 ----

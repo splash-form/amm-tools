@@ -47,6 +47,9 @@ import java.io.File
  * Each artefact has its descriptions and terminology (an OPT, those of its template), in the
  * [languages], or if none (the default), in its original language.
  *
+ * Only the constraints of the definitions whose final code is in the terminology are written;
+ * primitive object constraints only if [primitiveObjects] (see [ArchetypeIkmMapper]).
+ *
  * The ontologies are streamed, one artefact at a time (each individual an `rdf:Description`, with
  * its types): an artefact whose mapping fails is left out (and counted in the summary), the
  * others are written. [sourceFile] gives the source file of an archetype (relative to the library
@@ -59,7 +62,8 @@ class IkmLibraryExporter(
     sourceFile: (ArchLibAuthoredArchetype) -> String? = { _ -> null },
     optDefinitions: Boolean = false,
     languages: List<String> = emptyList(),
-    scheme: IkmIriScheme = IkmIriScheme.default
+    scheme: IkmIriScheme = IkmIriScheme.default,
+    primitiveObjects: Boolean = false
 ) {
 
     companion object {
@@ -110,6 +114,9 @@ class IkmLibraryExporter(
 
     /** Languages of the terms and descriptions exported (and their variants, e.g. `en-gb` for `en`); if none, the original language of each artefact. */
     val languages: List<String> = languages
+
+    /** True if the primitive object constraints of the definitions are written. */
+    val primitiveObjects: Boolean = primitiveObjects
 
     val vocab: IkmVocab = IkmVocab(scheme)
 
@@ -180,7 +187,7 @@ class IkmLibraryExporter(
             Logger.error { "IKM: archetypes of ${model.modelId} not exported: ${it.message}" }
             return ArchetypeReportSummary(failed = alas.size)
         }
-        val mapper = ArchetypeIkmMapper(vocab, iris, RmLinks(model, rmIris), vocab.scheme.module(MODULE_ID), { it -> refTarget(it) }, languages)
+        val mapper = ArchetypeIkmMapper(vocab, iris, RmLinks(model, rmIris), vocab.scheme.module(MODULE_ID), { it -> refTarget(it) }, languages, primitiveObjects)
         val file = File(outputDir, iris.ontologyName(rmIris) + FILE_EXTENSION)
         var processed = 0
         var failed = 0
