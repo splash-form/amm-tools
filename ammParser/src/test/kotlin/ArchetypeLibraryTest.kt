@@ -29,7 +29,7 @@ class ArchetypeLibraryTest {
 
         // the amm_profile.json at the repo root should have been picked up by every loaded model
         val modelWithProfile = repository.bmmModels.values.firstOrNull { it -> it.ammProfile != null }
-        assertEquals("LOCATABLE", modelWithProfile?.ammProfile?.archetypeParentClass)
+        assertEquals("LOCATABLE", modelWithProfile?.ammProfile?.locatableClass)
 
         TestRepositories.registerCkm()
         val repositoryInterface = ArchetypeEnv.libraries.itemAtPath(TestRepositories.ckmRepoPath.absolutePath)

@@ -142,7 +142,7 @@ class ArchetypeReportingTest {
         assertTrue(archetypableNodes.total in 1..nodes.total)
         assertTrue(nodes.minimum in 1..nodes.maximum)
 
-        // the RM class breakdown, grouped by archetype parent class, data value class and primitive
+        // the RM class breakdown, grouped by locatable class, data value class and primitive
         val locatableGroup = modelStats.rmClassGroups.getValue("LOCATABLE")
         assertTrue(locatableGroup.containsKey("OBSERVATION") && locatableGroup.getValue("OBSERVATION").isArchetypeRootClass)
         assertTrue(modelStats.rmClassGroups.getValue("DATA_VALUE").containsKey("DV_CODED_TEXT"))

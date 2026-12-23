@@ -14,8 +14,8 @@ class ArchetypeStatisticalReport(refModel: BmmModel) {
 
     val refModel: BmmModel = refModel
 
-    /** Archetype parent class of the RM's AMM profile (e.g. `LOCATABLE`), or empty if none. */
-    val archetypeParentClass: String = refModel.ammProfile?.archetypeParentClass ?: ""
+    /** Locatable class of the RM's AMM profile (e.g. `LOCATABLE`), or empty if none. */
+    val locatableClass: String = refModel.ammProfile?.locatableClass ?: ""
 
     /** Archetype data value parent class of the RM's AMM profile (e.g. `DATA_VALUE`), or empty if none. */
     val archetypeDataValueParentClass: String = refModel.ammProfile?.archetypeDataValueParentClass ?: ""
@@ -47,10 +47,10 @@ class ArchetypeStatisticalReport(refModel: BmmModel) {
         // AMM profile ('LOCATABLE' and 'DATA_VALUE' or equivalents), plus a default table for the
         // other classes. Additionally create a primitive types table (for nodes that archetype RM
         // types like String, Integer etc), since this can always be detected. In the Eiffel
-        // original, the default table is the archetype parent class table, if there is one, so
+        // original, the default table is the locatable class table, if there is one, so
         // that e.g. CODE_PHRASE is reported as a LOCATABLE class; here it is always separate.
-        if (archetypeParentClass.isNotEmpty())
-            rmGroupedClassTable[archetypeParentClass] = linkedMapOf()
+        if (locatableClass.isNotEmpty())
+            rmGroupedClassTable[locatableClass] = linkedMapOf()
         if (archetypeDataValueParentClass.isNotEmpty())
             rmGroupedClassTable[archetypeDataValueParentClass] = linkedMapOf()
         rmGroupedClassTable[ArchetypeStatisticalDefinitions.RM_PRIMITIVE_GROUP_KEY] = linkedMapOf()
@@ -66,8 +66,8 @@ class ArchetypeStatisticalReport(refModel: BmmModel) {
             ArchetypeStatisticalDefinitions.isPrimitiveType(refModel, className) ->
                 rmGroupedClassTable.getValue(ArchetypeStatisticalDefinitions.RM_PRIMITIVE_GROUP_KEY)
 
-            ArchetypeStatisticalDefinitions.conformsTo(refModel, className, archetypeParentClass) ->
-                rmGroupedClassTable.getValue(archetypeParentClass)
+            ArchetypeStatisticalDefinitions.conformsTo(refModel, className, locatableClass) ->
+                rmGroupedClassTable.getValue(locatableClass)
 
             ArchetypeStatisticalDefinitions.conformsTo(refModel, className, archetypeDataValueParentClass) ->
                 rmGroupedClassTable.getValue(archetypeDataValueParentClass)
