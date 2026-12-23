@@ -71,7 +71,7 @@ class ArchetypeStatisticalAnalyser(target: Archetype, flatParent: Archetype?, re
     /** Count of nodes in [target]. */
     private var totalNodeCount: Int = 0
 
-    /** Count of nodes inheriting from the archetype parent class (e.g. `LOCATABLE`). */
+    /** Count of nodes inheriting from the locatable class (e.g. `LOCATABLE`). */
     private var locatableNodeCount: Int = 0
 
     /** Count of nodes inheriting from the archetype data value parent class (e.g. `DATA_VALUE`). */
@@ -84,7 +84,7 @@ class ArchetypeStatisticalAnalyser(target: Archetype, flatParent: Archetype?, re
 
             // capture LOCATABLE / DATA_VALUE node counts
             when {
-                ArchetypeStatisticalDefinitions.conformsTo(refModel, node.rmTypeName, stats.archetypeParentClass) ->
+                ArchetypeStatisticalDefinitions.conformsTo(refModel, node.rmTypeName, stats.locatableClass) ->
                     locatableNodeCount++
 
                 ArchetypeStatisticalDefinitions.conformsTo(refModel, node.rmTypeName, stats.archetypeDataValueParentClass) ->

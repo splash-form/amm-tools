@@ -115,7 +115,7 @@ only report that runs on templates' OPTs. The others select artefacts as in the 
     - the compilation counts: total, valid, specialised, client and supplier archetypes;
     - the per-RM archetype metrics, each with total, min, max and average: nodes, archetypable
       nodes, data value nodes, id/at/ac codes, and id/at/ac code bindings;
-    - the RM class and attribute breakdown, grouped by archetype parent class, data value parent
+    - the RM class and attribute breakdown, grouped by locatable class, data value parent
       class and primitive. The Eiffel only showed this in the GUI;
     - the terminology-bindings table: archetypes per terminology.
 - Metric names are the texts from the Eiffel message database, e.g. "Archetypable nodes".
@@ -125,7 +125,7 @@ only report that runs on templates' OPTs. The others select artefacts as in the 
 - **Gaps to fill in the Kotlin model:** `Archetype.semanticPath`, `pathMapMatchingRmType`,
   `pathsMatchingRmType`, `locatableDescriptions` and `interfaceDescriptions`, and in
   `ArchLibArchetype`, `locatablePathMap` and `locatableDescriptions`. These use the AMM profile's
-  `archetypeParentClass` from the BMM model.
+  `locatableClass` from the BMM model.
 - **Primitive types:** BMM `is_primitive_type` is now `BmmClass.isBuiltin`.
 - **Domain types:** the analyser's `C_DOMAIN_TYPE` branch (`constrained_rm_attributes`) is dropped,
   since the Kotlin AOM has no `CDomainType`.
@@ -137,7 +137,7 @@ only report that runs on templates' OPTs. The others select artefacts as in the 
 
 Deviations from the Eiffel found during implementation:
 
-- **RM class groups.** The Eiffel uses the archetype parent class table (e.g. `LOCATABLE`) as its
+- **RM class groups.** The Eiffel uses the locatable class table (e.g. `LOCATABLE`) as its
   default table, so classes that are neither data values nor primitives, e.g. `CODE_PHRASE`, are
   reported as `LOCATABLE` classes. Here they go in a separate `Any` group.
 - **Supplier archetype count.** An archetype's slot owners are only posted when the slot fillers

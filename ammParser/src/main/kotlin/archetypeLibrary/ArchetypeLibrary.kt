@@ -88,7 +88,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
      * (one per rm_package in the old BMM format) rather than from the archetypes' own ids.
      *
      * The RM class graph itself ([BmmClass.immediateDescendants], found by walking from whichever
-     * loaded model defines each distinct `archetypeParentClass` named by a [BmmModel.ammProfile],
+     * loaded model defines each distinct `locatableClass` named by a [BmmModel.ammProfile],
      * defaulting to `Any`) is shared/global across every component model — it crosses component
      * boundaries freely (there is exactly one `Any` class, in `representation`, that the rest of
      * the universe descends from) — so the same walk is simply repeated once per [ArchLibPackage].
@@ -306,7 +306,7 @@ class ArchetypeLibrary(libraryAccess: ArchetypeLibraryInterface) {
                 domainNode = semanticTree.childWithName(domain) as ArchLibDomain
 
             // ancClass will be something like LOCATABLE, or even just ANY, depending on the model
-            val ancClassName = model.ammProfile?.archetypeParentClass?.takeIf { it -> it.isNotEmpty() } ?: BasicDefinitions.ANY_TYPE_NAME
+            val ancClassName = model.ammProfile?.locatableClass?.takeIf { it -> it.isNotEmpty() } ?: BasicDefinitions.ANY_TYPE_NAME
             val ancClassDef = model.classDefinition(ancClassName)
 
             // we bypass the top package because it's the same as the model id, i.e. publisher:domain, and we

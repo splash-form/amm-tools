@@ -664,9 +664,9 @@ abstract class ArchLibArchetype(library: ArchetypeLibrary) : ArchLibItem(library
     protected open fun selectArchetype(differentialView: Boolean): Archetype =
         if (differentialView) safeDifferentialArchetype else safeFlatArchetype
 
-    /** Matcher of RM types conforming to the archetype parent class of [refModel]. */
+    /** Matcher of RM types conforming to the locatable class of [refModel]. */
     private fun locatableTypeMatcher(): (String) -> Boolean =
-        rmTypeMatcher(refModel.ammProfile?.archetypeParentClass)
+        rmTypeMatcher(refModel.ammProfile?.locatableClass)
 
     /** Matcher of RM types conforming to [className] in [refModel], or to `Any` if [className] is null or empty. */
     private fun rmTypeMatcher(className: String?): (String) -> Boolean {
