@@ -17,8 +17,8 @@ class ArchetypeStatisticalReport(refModel: BmmModel) {
     /** Locatable class of the RM's AMM profile (e.g. `LOCATABLE`), or empty if none. */
     val locatableClass: String = refModel.ammProfile?.locatableClass ?: ""
 
-    /** Archetype data value parent class of the RM's AMM profile (e.g. `DATA_VALUE`), or empty if none. */
-    val archetypeDataValueParentClass: String = refModel.ammProfile?.archetypeDataValueParentClass ?: ""
+    /** Data value class of the RM's AMM profile (e.g. `DATA_VALUE`), or empty if none. */
+    val dataValueClass: String = refModel.ammProfile?.dataValueClass ?: ""
 
     /** Archetype metrics (not relating to the RM), keyed by metric name. */
     val archetypeMetrics: MutableMap<String, StatisticalDatum> = linkedMapOf()
@@ -51,8 +51,8 @@ class ArchetypeStatisticalReport(refModel: BmmModel) {
         // that e.g. CODE_PHRASE is reported as a LOCATABLE class; here it is always separate.
         if (locatableClass.isNotEmpty())
             rmGroupedClassTable[locatableClass] = linkedMapOf()
-        if (archetypeDataValueParentClass.isNotEmpty())
-            rmGroupedClassTable[archetypeDataValueParentClass] = linkedMapOf()
+        if (dataValueClass.isNotEmpty())
+            rmGroupedClassTable[dataValueClass] = linkedMapOf()
         rmGroupedClassTable[ArchetypeStatisticalDefinitions.RM_PRIMITIVE_GROUP_KEY] = linkedMapOf()
         rmGroupedClassTable[BasicDefinitions.ANY_TYPE_NAME] = defaultRmClassTable
     }
@@ -69,8 +69,8 @@ class ArchetypeStatisticalReport(refModel: BmmModel) {
             ArchetypeStatisticalDefinitions.conformsTo(refModel, className, locatableClass) ->
                 rmGroupedClassTable.getValue(locatableClass)
 
-            ArchetypeStatisticalDefinitions.conformsTo(refModel, className, archetypeDataValueParentClass) ->
-                rmGroupedClassTable.getValue(archetypeDataValueParentClass)
+            ArchetypeStatisticalDefinitions.conformsTo(refModel, className, dataValueClass) ->
+                rmGroupedClassTable.getValue(dataValueClass)
 
             else -> defaultRmClassTable
         }

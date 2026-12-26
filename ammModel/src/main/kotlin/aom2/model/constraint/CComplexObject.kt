@@ -78,7 +78,7 @@ open class CComplexObject(rmTypeName: String, private val objectId: String) : CD
             }
         }
 
-    // -------- Status Report --------
+    // ------------------------ Status Report ------------------------
 
     /** True if any value allowed ('*' received in parsed input), i.e. no attributes and not prohibited. */
     override val anyAllowed: Boolean
@@ -111,6 +111,33 @@ open class CComplexObject(rmTypeName: String, private val objectId: String) : CD
     fun comparableAttributeTuple(tuple: CAttributeTuple): CAttributeTuple {
         require(hasComparableAttributeTuple(tuple)) { "has_comparable_attribute_tuple" }
         return attributeTuples.first { it -> it.isComparableTo(tuple) }
+    }
+
+    /** The objects directly below this node: the children of its attributes. */
+    val childObjects: List<CObject>
+        get() = attributes.flatMap { it -> it.children }
+
+    /** True if an object directly below this node (see [childObjects]) has an RM type for which [isRmType] is true. */
+    fun hasChildRmType(isRmType: (String) -> Boolean): Boolean = childObjects.any { it -> isRmType(it.rmTypeName) }
+
+    /**
+     * True if this node is a leaf 'info node', which means it is a constrainer for the info item type of its RM.
+     * For example, in openEHR, 'ELEMENT' is this type, and it is a leaf node simply if it has an attribute whose type is of the RM
+     * data value type. ELEMENT cannot contain more ELEMENTs below it.
+     *
+     * In Splash, Info_node can be a leaf, or may contain more Info_nodes below. We treat it as a leaf node if there are no
+     * further leaf nodes below.
+     *
+     * If true, this node's logical 'type' is the type of its contained Data_value_type.
+     *
+     * The types are tested by [isLeafNodeType] and [isDataValueType], e.g. conformance (in the RM) to
+     * the info item class and the data value class of the RM's AMM profile (`ELEMENT` and `DATA_VALUE` in
+     * openEHR), as the types of the objects conform to them (`ELEMENT`, `DV_QUANTITY`).
+     */
+    fun isInfoLeafNode(isLeafNodeType: (String) -> Boolean, isDataValueType: (String) -> Boolean): Boolean {
+        return isLeafNodeType(rmTypeName) &&
+                !hasChildRmType(isLeafNodeType) &&
+                hasChildRmType(isDataValueType)
     }
 
     // -------- Modification --------

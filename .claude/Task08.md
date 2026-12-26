@@ -115,7 +115,7 @@ only report that runs on templates' OPTs. The others select artefacts as in the 
     - the compilation counts: total, valid, specialised, client and supplier archetypes;
     - the per-RM archetype metrics, each with total, min, max and average: nodes, archetypable
       nodes, data value nodes, id/at/ac codes, and id/at/ac code bindings;
-    - the RM class and attribute breakdown, grouped by locatable class, data value parent
+    - the RM class and attribute breakdown, grouped by locatable class, data value
       class and primitive. The Eiffel only showed this in the GUI;
     - the terminology-bindings table: archetypes per terminology.
 - Metric names are the texts from the Eiffel message database, e.g. "Archetypable nodes".
