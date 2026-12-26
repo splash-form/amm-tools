@@ -625,11 +625,11 @@ abstract class ArchLibArchetype(library: ArchetypeLibrary) : ArchLibItem(library
         selectArchetype(differentialView).allPaths
 
     /**
-     * Paths of the objects of the selected archetype whose RM type conforms to the archetype
-     * data value parent class of the RM (e.g. `DATA_VALUE`), or to `Any` if the RM has none.
+     * Paths of the objects of the selected archetype whose RM type conforms to the data value
+     * class of the RM (e.g. `DATA_VALUE`), or to `Any` if the RM has none.
      */
     fun dataValuePaths(differentialView: Boolean): List<String> =
-        selectArchetype(differentialView).pathsMatchingRmType(rmTypeMatcher(refModel.ammProfile?.archetypeDataValueParentClass))
+        selectArchetype(differentialView).pathsMatchingRmType(rmTypeMatcher(refModel.ammProfile?.dataValueClass))
 
     /**
      * Paths of the objects of the selected archetype whose RM type conforms to the archetype

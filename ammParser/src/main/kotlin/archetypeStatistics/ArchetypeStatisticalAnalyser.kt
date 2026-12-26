@@ -74,7 +74,7 @@ class ArchetypeStatisticalAnalyser(target: Archetype, flatParent: Archetype?, re
     /** Count of nodes inheriting from the locatable class (e.g. `LOCATABLE`). */
     private var locatableNodeCount: Int = 0
 
-    /** Count of nodes inheriting from the archetype data value parent class (e.g. `DATA_VALUE`). */
+    /** Count of nodes inheriting from the data value class (e.g. `DATA_VALUE`). */
     private var dataValueNodeCount: Int = 0
 
     private fun nodeEnter(node: ArchetypeConstraint) {
@@ -87,7 +87,7 @@ class ArchetypeStatisticalAnalyser(target: Archetype, flatParent: Archetype?, re
                 ArchetypeStatisticalDefinitions.conformsTo(refModel, node.rmTypeName, stats.locatableClass) ->
                     locatableNodeCount++
 
-                ArchetypeStatisticalDefinitions.conformsTo(refModel, node.rmTypeName, stats.archetypeDataValueParentClass) ->
+                ArchetypeStatisticalDefinitions.conformsTo(refModel, node.rmTypeName, stats.dataValueClass) ->
                     dataValueNodeCount++
             }
 
