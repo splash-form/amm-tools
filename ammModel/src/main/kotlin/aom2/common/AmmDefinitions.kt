@@ -73,7 +73,7 @@ object AmmDefinitions {
      */
     val ADL_TAG_CHARACTER_REPLACEMENTS: Map<Char, String> = mapOf(
         '%' to "percent",
-        '=' to "equals",
+        '=' to "eq",
         '+' to "plus",
         '<' to "lt",
         '>' to "gt",
