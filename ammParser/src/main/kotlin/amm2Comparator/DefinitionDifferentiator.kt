@@ -326,14 +326,14 @@ class DefinitionDifferentiator(refModel: BmmModel, parentDepth: Int, adl14Mode: 
 
     /** The existence of the property [propName] of [typeName] in the reference model; null if it has no such property. */
     private fun rmExistence(typeName: String, propName: String): MultiplicityInterval? =
-        if (refModel.hasTypeClassDefinition(typeName) && refModel.hasProperty(typeName, propName))
+        if (refModel.hasTypeClassDefinition(typeName) && refModel.hasFlatProperty(typeName, propName))
             AmmValidationContext.toAmmInterval(refModel.propertyDefinition(typeName, propName).existence)
         else
             null
 
     /** The cardinality of the container property [propName] of [typeName] in the reference model; null if none. */
     private fun rmCardinality(typeName: String, propName: String): Cardinality? =
-        if (refModel.hasTypeClassDefinition(typeName) && refModel.hasProperty(typeName, propName))
+        if (refModel.hasTypeClassDefinition(typeName) && refModel.hasFlatProperty(typeName, propName))
             (refModel.propertyDefinition(typeName, propName) as? BmmContainerProperty)?.let { it ->
                 Cardinality(AmmValidationContext.toAmmInterval(it.objectMultiplicity))
             }

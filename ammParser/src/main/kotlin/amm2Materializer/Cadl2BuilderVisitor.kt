@@ -258,7 +258,7 @@ class Cadl2BuilderVisitor(
         //
         val computedProperty = bmmModel.computedPropertyDefinition(enclosing.rmTypeName, attrName)
         val isContainer = when {
-            bmmModel.hasTypeClassDefinition(enclosing.rmTypeName) && bmmModel.hasProperty(enclosing.rmTypeName, attrName) ->
+            bmmModel.hasTypeClassDefinition(enclosing.rmTypeName) && bmmModel.hasFlatProperty(enclosing.rmTypeName, attrName) ->
                 bmmModel.propertyDefinition(enclosing.rmTypeName, attrName).isContainer
 
             computedProperty != null -> {
@@ -550,7 +550,7 @@ class Cadl2BuilderVisitor(
         val result = CComplexObject(rmTypeName, Adl2TermCodeTools.PRIMITIVE_NODE_ID)
         attributes.forEach { attrCtx ->
             val name = attrCtx.rmAttributeId().text
-            val isContainer = bmmModel.hasTypeClassDefinition(rmTypeName) && bmmModel.hasProperty(rmTypeName, name) &&
+            val isContainer = bmmModel.hasTypeClassDefinition(rmTypeName) && bmmModel.hasFlatProperty(rmTypeName, name) &&
                 bmmModel.propertyDefinition(rmTypeName, name).isContainer
             when {
                 result.hasAttribute(name) -> reportError(attrCtx, AdlMessages.message("VCATU", name))
@@ -571,7 +571,7 @@ class Cadl2BuilderVisitor(
      * property is real (`magnitude matches {0}`); a term code a [CTerminologyCode] of the code.
      */
     private fun buildDefaultPrimitive(ctx: Cadl2Parser.PrimitiveValueContext, rmTypeName: String, attrName: String): CPrimitiveObject {
-        val propertyType = rmTypeName.takeIf { it -> bmmModel.hasTypeClassDefinition(it) && bmmModel.hasProperty(it, attrName) }
+        val propertyType = rmTypeName.takeIf { it -> bmmModel.hasTypeClassDefinition(it) && bmmModel.hasFlatProperty(it, attrName) }
             ?.let { it -> bmmModel.effectivePropertyType(it, attrName) }
         ctx.stringValue()?.let { return CString().also { it2 -> it2.addString(unquoteString(it)) } }
         ctx.integerValue()?.let { it ->

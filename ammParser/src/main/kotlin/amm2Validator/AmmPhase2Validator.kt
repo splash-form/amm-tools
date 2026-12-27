@@ -386,7 +386,7 @@ object AmmPhase2Validator {
 
     /** True if [aTypeName] has a property [aPropName], treating an unknown type as having none. */
     private fun rmHasProperty(ctx: AmmValidationContext, aTypeName: String, aPropName: String): Boolean =
-        ctx.refModel.hasTypeClassDefinition(aTypeName) && ctx.refModel.hasProperty(aTypeName, aPropName)
+        ctx.refModel.hasTypeClassDefinition(aTypeName) && ctx.refModel.hasFlatProperty(aTypeName, aPropName)
 
     /** Validate [node] against the reference model. */
     private fun rmNodeValidate(ctx: AmmValidationContext, node: ArchetypeConstraint, invalidTypes: MutableSet<String>) {

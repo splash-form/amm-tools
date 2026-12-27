@@ -248,7 +248,7 @@ class OetConstraints(
         if (node.rmTypeName.startsWith("DV_") && name == "value") return node.parent
         val obj = node as? CComplexObject ?: return null
         obj.attributes.firstOrNull { it -> it.rmAttributeName == name && !it.hasDifferentialPath }?.let { it -> return it }
-        if (!rmModel.hasTypeClassDefinition(obj.rmTypeName) || !rmModel.hasProperty(obj.rmTypeName, name)) return null
+        if (!rmModel.hasTypeClassDefinition(obj.rmTypeName) || !rmModel.hasFlatProperty(obj.rmTypeName, name)) return null
         return CAttribute.makeSingle(name).also { it ->
             obj.putAttribute(it)
             addedAttributes.add(it)

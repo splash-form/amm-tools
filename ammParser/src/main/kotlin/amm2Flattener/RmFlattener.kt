@@ -76,7 +76,7 @@ class RmFlattener private constructor(archetyped: Archetype, refModel: BmmModel)
     /** True if [ca] has a parent object, and is a (non-computed) property of its RM type. */
     private fun isRmProperty(ca: CAttribute): Boolean {
         val co = ca.parent ?: return false
-        return refModel.hasTypeClassDefinition(co.rmTypeName) && refModel.hasProperty(co.rmTypeName, ca.rmAttributeName)
+        return refModel.hasTypeClassDefinition(co.rmTypeName) && refModel.hasFlatProperty(co.rmTypeName, ca.rmAttributeName)
     }
 
     private fun rmPropertyObjectMultiplicity(aTypeName: String, aPropPath: String) =

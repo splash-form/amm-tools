@@ -688,13 +688,13 @@ class Adl14DefinitionBuilder(
     }
 
     private fun rmExistence(typeName: String, propName: String): MultiplicityInterval? =
-        if (rmModel.hasTypeClassDefinition(typeName) && rmModel.hasProperty(typeName, propName))
+        if (rmModel.hasTypeClassDefinition(typeName) && rmModel.hasFlatProperty(typeName, propName))
             AmmValidationContext.toAmmInterval(rmModel.propertyDefinition(typeName, propName).existence)
         else
             null
 
     private fun rmCardinality(typeName: String, propName: String): Cardinality? =
-        if (rmModel.hasTypeClassDefinition(typeName) && rmModel.hasProperty(typeName, propName))
+        if (rmModel.hasTypeClassDefinition(typeName) && rmModel.hasFlatProperty(typeName, propName))
             (rmModel.propertyDefinition(typeName, propName) as? BmmContainerProperty)?.let { it ->
                 Cardinality(AmmValidationContext.toAmmInterval(it.objectMultiplicity))
             }

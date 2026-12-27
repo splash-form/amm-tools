@@ -428,7 +428,7 @@ class OetTemplateConverter(context: TemplateConversionContext) {
                 if (name.contains("[") || name.isEmpty()) return null
                 val objectPath = path.substringBeforeLast("/")
                 val obj = (if (objectPath.isEmpty()) child.definition else findObject(objectPath)) as? CComplexObject ?: return null
-                if (!rmModel.hasTypeClassDefinition(obj.rmTypeName) || !rmModel.hasProperty(obj.rmTypeName, name)) return null
+                if (!rmModel.hasTypeClassDefinition(obj.rmTypeName) || !rmModel.hasFlatProperty(obj.rmTypeName, name)) return null
                 val attr = if (rmModel.propertyDefinition(obj.rmTypeName, name).isContainer) CAttribute.makeMultiple(name) else CAttribute.makeSingle(name)
                 obj.putAttribute(attr)
                 return attr

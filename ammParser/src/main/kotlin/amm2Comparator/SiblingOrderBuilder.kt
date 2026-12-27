@@ -61,7 +61,7 @@ class SiblingOrderBuilder(refModel: BmmModel, childDepth: Int) {
 
     /** True if the property [propName] of [typeName] is a container that is ordered, in the reference model. */
     private fun isOrderedContainer(typeName: String, propName: String): Boolean =
-        refModel.hasTypeClassDefinition(typeName) && refModel.hasProperty(typeName, propName) &&
+        refModel.hasTypeClassDefinition(typeName) && refModel.hasFlatProperty(typeName, propName) &&
             (refModel.propertyDefinition(typeName, propName) as? BmmContainerProperty)?.containerBmmType?.containerClass?.name in ORDERED_CONTAINERS
 
     /**
